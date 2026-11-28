@@ -72,6 +72,16 @@ decision, separate from the new switches:
    the period figure, so it shows the same albums as that period's chart.
    Low risk (it only picks which covers show).
 
+9. **Share images' top albums** (found by the search script, 2026-11-28) —
+   `shTally` in app.js ranks a period's albums on its own for the share
+   pictures. Fix: the helper's period figure, so the picture matches the
+   period's albums chart.
+10. **Soundtrack favourite album** (found by the search script, 2026-11-28) —
+   the featured artist's "favourite album" and the artist pop-up's album list
+   (`stRenderFeaturedArtist`, `stOpenArtistModal`) count on their own. Fix:
+   the helper's period figure, like the artist window's album rows. The album
+   play streak shown there stays the album's own plays.
+
 Playlists only use album names to pick a cover, so they are unaffected.
 
 ---
@@ -668,6 +678,20 @@ For switches 9–11: one song on a single, two EPs and two albums (the
    self-check (see "Keeping it from tangling"), save today's numbers as the
    copy to compare against, and close gaps 7 and 8 (Events anniversary
    order, Soundtrack album grid).
+   **Built 2026-11-28:**
+   - Helper: `rollupTargets(p, purpose)` / `rollupOn(purpose)` /
+     `rollupAllFor(p, purpose)` in app.js, purposes RU_PERIOD (period
+     charts), RU_TOTAL (All-Time, race, milestones), RU_CERT (plaques),
+     RU_PAGE (a release's own window). Every one of the ~40 places that asked
+     `rollupParentOf` now asks the helper; `rollupParentOf` is internal.
+   - `tools/rollup/rollup-scan.mjs` — the search; `OWN_PLAYS` names every
+     function allowed to count a release's own plays, with its reason.
+   - `tools/rollup/rollup-check.mjs` + `testlib.mjs` — the self-check: the
+     test library in the real app (fixed clock, no network, seeded random,
+     reduced motion so count-up numbers read their final value), ~250
+     probes per combination of settings, saved in `tools/rollup/baseline/`.
+     Save the copy from the last commit with a worktree and `ROLLUP_SITE`.
+   - Gaps 7, 8, 9 and 10 closed in their own commit after the helper.
 2. Settings: new "Album roll-up" group with the switches, all set to today's
    behaviour, plus the preview.
 3. "Only real albums take plays" fix (singles never feed an EP / deluxe,

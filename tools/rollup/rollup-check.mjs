@@ -175,6 +175,32 @@ async function readEverything() {
   out['autoscore'] = safe(() => { const c = _asBuild(); return snap(c.albums || c.album || c); });
   out['race.frames'] = safe(() => { const f = buildRaceFrames(); return snap(f && (f.albums || f)); });
 
+  // Share pictures: a period's top albums (shTally)
+  for (const [from, to] of [['2025-02-01', '2025-02-28'], ['2025-06-01', '2025-06-30'], ['2026-03-01', '2026-03-31']]) {
+    out[`share.${from}`] = safe(() => {
+      const a = +new Date(from + 'T00:00:00'), b = +new Date(to + 'T23:59:59');
+      return shTally(allPlays.filter(p => +p.date >= a && +p.date <= b)).albumList.map(x => `${x.key}=${x.n}`);
+    });
+  }
+
+  /* Soundtrack: the album band of chapter 1, the featured artist's favourite
+     album and the artist pop-up's albums, for a few months and a year */
+  for (const k of ['2025-03', '2025-06', '2026-03', '2025']) {
+    if (k.length === 4) stOpenYear(k); else stOpenMonth(k);
+    await wait(1500);
+    const tiles = [...document.querySelectorAll('#stYearMosaic .st-mosaic-tile')];
+    const order = [];
+    tiles.forEach(t => { const i = +t.dataset.a; if (order[i] === undefined) order[i] = t.title; });
+    out[`soundtrack.${k}.band`] = order;
+    const fav = document.getElementById('stFeaturedArtistName')?.closest('section, .st-chapter, .st-card');
+    out[`soundtrack.${k}.featured`] = text(fav);
+    if (typeof stOpenArtistModal === 'function') {
+      stOpenArtistModal('Nova Lane'); await wait(300);
+      out[`soundtrack.${k}.artist`] = text(document.getElementById('stArtistModal'));
+      document.getElementById('stArtistModal')?.classList.remove('open');
+    }
+  }
+
   // What is on screen: the albums chart (and its "All" view) for several periods
   const shot = async (period, offs) => {
     dcGoTab(period); await wait(300);

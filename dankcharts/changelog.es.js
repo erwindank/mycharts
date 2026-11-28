@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Singles now count toward their album in a few more places":
+    ["Los sencillos cuentan para su álbum en algunos sitios más",
+     "Si tienes activado que los sencillos cuenten para su álbum (Ajustes → Lanzamientos), el orden de los aniversarios en Eventos, las portadas y el álbum favorito de tu Banda Sonora y los álbumes principales de las imágenes para compartir también los cuentan ahora, así coinciden con tus rankings."],
   "Coming soon: you choose how albums count":
     ["Muy pronto: tú eliges cómo cuentan los álbumes",
      "Pronto podrás elegir cómo cuentan para su álbum las reproducciones de sencillos, EP y ediciones deluxe; por ejemplo, como lo hace Billboard. Cuando llegue, pueden cambiar algunos rankings de álbumes, certificaciones y récords. Verás qué se movió y podrás desactivar los nuevos ajustes. Por ahora no cambia nada, y tus reproducciones nunca se modifican."],

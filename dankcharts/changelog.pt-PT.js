@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Singles now count toward their album in a few more places":
+    ["Os singles contam agora para o álbum em mais alguns sítios",
+     "Se os singles contam para o álbum (Definições → Lançamentos), a ordem dos aniversários em Eventos, as capas e o álbum favorito da tua Trilha Sonora e os principais álbuns das imagens para partilhar também os contam agora, e batem certo com as tuas tabelas."],
   "Coming soon: you choose how albums count":
     ["Em breve: tu escolhes como os álbuns contam",
      "Em breve vais poder escolher como as reproduções de singles, EPs e edições deluxe contam para o álbum, por exemplo da forma como a Billboard conta. Quando chegar, algumas tabelas de álbuns, certificações e recordes podem mudar. Vais ver o que mudou e podes desligar as novas definições. Por agora nada muda, e as tuas reproduções nunca são alteradas."],

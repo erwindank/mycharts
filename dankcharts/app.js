@@ -17296,9 +17296,11 @@ function shTally(plays, start) {
     const s = songs[sk] || (songs[sk] = { key: sk, title: p.title.trim(), artist: p.artist.trim(), n: 0 });
     s.n++;
     for (const a of p.artists) artists[a] = (artists[a] || 0) + 1;
-    if (p.album && p.album !== '—') {
-      const ak = albumKeyOf(p);
-      const b = albums[ak] || (albums[ak] = { key: ak, album: p.album, artist: ak.slice(ak.indexOf('|||') + 3), n: 0 });
+    /* Every release the play counts for (the shared helper, a period figure):
+       the share picture's top albums match the period's albums chart */
+    for (const ak of rollupAllFor(p, RU_PERIOD)) {
+      const i = ak.indexOf('|||');
+      const b = albums[ak] || (albums[ak] = { key: ak, album: ak.slice(0, i), artist: ak.slice(i + 3), n: 0 });
       b.n++;
     }
   }
@@ -37054,15 +37056,21 @@ let _evTodayShown = { birthdays: [], releases: [], anniversaries: [] }; // what 
 
 /* Your plays of a release by its title and artist: an album counts the
    plays of its tracks, a single the plays of the song. Counted once per
-   library. */
+   library.
+   An album counts what its own window shows (the shared helper's page
+   figure, rollupAllFor RU_PAGE): while singles count toward their album,
+   the single's plays too, early ones included (ALBUM-ROLLUP-PLAN.md gap 7).
+   Counted again when the plays OR the release settings change — before,
+   only a different number of plays did, so a switch flip left it stale. */
 let _evPlayCounts = null;
-let _evPlayCountsLen = -1;
+let _evPlayCountsGen = null;
 function _evReleasePlays(title, artist) {
-  if (_evPlayCountsLen !== allPlays.length) {
+  const gen = allPlays.length + '|' + _playsVersion + '|' + _stampEpoch + '|' + _releaseEpoch + '|' + singleRollupLevel();
+  if (_evPlayCountsGen !== gen) {
     const albums = new Map(), tracks = new Map();
     for (const p of allPlays) {
-      if (p.album) {
-        const k = p.album.toLowerCase() + '|||' + albumArtist(p).toLowerCase();
+      for (const ak of rollupAllFor(p, RU_PAGE)) {
+        const k = ak.toLowerCase();
         albums.set(k, (albums.get(k) || 0) + 1);
       }
       for (const a of (p.artists && p.artists.length) ? p.artists : [p.artist]) {
@@ -37071,7 +37079,7 @@ function _evReleasePlays(title, artist) {
       }
     }
     _evPlayCounts = { albums, tracks };
-    _evPlayCountsLen = allPlays.length;
+    _evPlayCountsGen = gen;
   }
   const k = String(title || '').toLowerCase() + '|||' + String(artist || '').toLowerCase();
   return Math.max(_evPlayCounts.albums.get(k) || 0, _evPlayCounts.tracks.get(k) || 0);
@@ -60592,14 +60600,18 @@ function stRenderYearMosaic() {
   if (!head || !box) return;
   box.innerHTML = '';
 
-  // albums by plays in this period ("—" means no album: skipped)
+  /* albums by plays in this period ("—" means no album: skipped), counted
+     through the shared helper with the period figure, so the band shows the
+     same albums as that period's chart (ALBUM-ROLLUP-PLAN.md gap 8) */
   const counts = new Map();
   for (const p of _stCurrentPlays) {
-    if (!p.album || p.album === '—') continue;
-    const ar = albumArtist(p);
-    const k = ar.toLowerCase() + '|||' + p.album.toLowerCase();
-    const rec = counts.get(k) || { album: p.album, artist: ar, n: 0 };
-    rec.n++; counts.set(k, rec);
+    for (const ak of rollupAllFor(p, RU_PERIOD)) {
+      const i = ak.lastIndexOf('|||');
+      // Names that differ only in capitals stay one album, as before
+      const k = ak.toLowerCase();
+      const rec = counts.get(k) || { album: ak.slice(0, i), artist: ak.slice(i + 3), n: 0 };
+      rec.n++; counts.set(k, rec);
+    }
   }
   const albums = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, ST_MOSAIC_MAX);
   if (!albums.length) return;
@@ -61184,11 +61196,21 @@ function stRenderFeaturedArtist(periodPlays, artistName, totalCount) {
   // Favorite album: the one this artist was played from the most within the
   // period (by total plays, not by streak length), plus that specific album's
   // own play streak and day streak.
+  /* Counted through the shared helper (a period figure), like the album
+     rows of the artist window: while singles count toward their album, the
+     single's plays lift the album here too. The play streak below stays the
+     album's own plays — a streak is plays of that release itself. */
   const albumCounts = {};
   for (const p of artistPlays) {
-    if (!p.album || p.album === '—') continue;
-    const rec = albumCounts[p.album] || (albumCounts[p.album] = { count: 0, days: new Set() });
-    rec.count++; rec.days.add(dayKey(p.date));
+    const own = rollupAllFor(p, RU_PERIOD);
+    own.forEach((ak, i) => {
+      const name = ak.slice(0, ak.lastIndexOf('|||'));
+      const rec = albumCounts[name] || (albumCounts[name] = { count: 0, days: new Set() });
+      rec.count++;
+      // The day streak is days you played the album itself (i === 0: the
+      // play's own release), not days its single was played
+      if (i === 0) rec.days.add(dayKey(p.date));
+    });
   }
   let topAlbum = null, topAlbumRec = null;
   for (const alb in albumCounts) { if (!topAlbum || albumCounts[alb].count > topAlbumRec.count) { topAlbum = alb; topAlbumRec = albumCounts[alb]; } }
@@ -62147,11 +62169,14 @@ function stOpenArtistModal(artist) {
   }
   const topSongs = Object.values(songCounts).sort((a, b) => b.count - a.count).slice(0, 10);
 
+  // Through the shared helper (a period figure), like the featured artist
   const albumCounts = {};
   for (const p of artistPlays) {
-    if (!p.album || p.album === '—') continue;
-    if (!albumCounts[p.album]) albumCounts[p.album] = { album: p.album, artist: albumArtist(p), count: 0 };
-    albumCounts[p.album].count++;
+    for (const ak of rollupAllFor(p, RU_PERIOD)) {
+      const i = ak.lastIndexOf('|||'), name = ak.slice(0, i);
+      if (!albumCounts[name]) albumCounts[name] = { album: name, artist: ak.slice(i + 3), count: 0 };
+      albumCounts[name].count++;
+    }
   }
   const topAlbums = Object.values(albumCounts).sort((a, b) => b.count - a.count);
 

@@ -39,7 +39,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 521;
+const DC_CL_I18N_V = 522;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -487,6 +487,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-28', t: 'fix', a: 'charts',
+    title: "Singles now count toward their album in a few more places",
+    detail: "If you have singles count toward their album (Settings → Releases), the order of anniversaries in Events, the album covers and favourite album in your Soundtrack, and the top albums on share pictures now count them too, so they match your charts." },
   { d: '2026-11-28', t: 'change', a: 'charts',
     title: "Coming soon: you choose how albums count",
     detail: "Soon you'll be able to choose how plays from singles, EPs and deluxe editions count toward their album, for example the way Billboard counts them. When it arrives, some album charts, plaques and records may change. You'll see what moved, and you can turn the new settings off. Nothing changes yet, and your plays themselves are never changed." },
