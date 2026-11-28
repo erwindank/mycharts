@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Apple Music exports read properly again":
+    ["As exportações do Apple Music são lidas corretamente outra vez",
+     "As exportações novas da Apple deixam o artista de fora do histórico de plays, por isso muitos eram saltados. Agora o artista vem dos outros ficheiros da exportação e entram muito mais plays. A Apple costuma enviar dois ou três ZIPs: podes largá-los todos de uma vez e os que não têm música são ignorados. Se carregares um sem música, o site diz qual usar."],
   "Singles now count toward their album in a few more places":
     ["Os singles contam agora para o álbum em mais alguns sítios",
      "Se os singles contam para o álbum (Definições → Lançamentos), a ordem dos aniversários em Eventos, as capas e o álbum favorito da tua Trilha Sonora e os principais álbuns das imagens para partilhar também os contam agora, e batem certo com as tuas tabelas."],

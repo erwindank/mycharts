@@ -2904,6 +2904,10 @@ const TRANSLATIONS = {
     set_drop: "Drop your file here, or click to browse",
     set_file_parsing: "Parsing {{name}}…",
     set_file_none: "No valid records found.",
+    // Apple export: which file to send when this one has no music (app.js _readPlaysFromFile)
+    set_file_apple_part2: "This part of Apple's export has no music in it. Upload Part 1 — the bigger \"Apple Media Services Information\" ZIP — or drop all the files at once.",
+    set_file_apple_guides: "This ZIP only has Apple's guide PDFs. Upload the \"Apple Media Services Information\" ZIP instead — or drop all of Apple's files at once.",
+    set_file_apple_csv_only: "Apple's newer exports leave the artist out of this file. Upload the whole ZIP instead, so the artists can be found.",
     set_file_loaded: "✓ {{n}} plays loaded",
     set_file_unsupported: "Unsupported file type.",
     // Apple Music import + "add to current plays" switch (app.js importFileData)

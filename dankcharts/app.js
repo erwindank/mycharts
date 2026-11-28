@@ -38085,38 +38085,110 @@ function _isAppleHeader(h) {
 // Library index from "Apple Music Library Tracks.json": the play-activity file
 // has no album column, so albums come from here (and an artist, when a newer
 // export leaves Artist Name empty and the song title is unique in the library).
+//
+// Tested 2026-11-28 on a real 2026 export: its Play Activity file has
+// "Song Name" and "Album Name" but NO artist at all (Container Artist Name is
+// always empty). So the artist has to be looked up elsewhere. One index shape
+// is used for the library and for the "hint" files (see _appleAddHints):
+//   album          title|artist → album name
+//   artistsByTitle title → artists, artistsByTA title|album → artists,
+//   artistsByAlbum album → artists
+// A lookup only counts when exactly one artist comes back.
+function _appleIdx() {
+  return { album: new Map(), artistsByTitle: new Map(), artistsByTA: new Map(), artistsByAlbum: new Map() };
+}
+function _appleIdxAdd(idx, title, artist, album) {
+  title = String(title || '').trim(); artist = String(artist || '').trim(); album = String(album || '').trim();
+  if (!artist || /^n\/a$/i.test(artist)) return;
+  const put = (map, key) => { if (!map.has(key)) map.set(key, new Set()); map.get(key).add(artist); };
+  const al = album.toLowerCase();
+  if (album && !/^n\/a$/i.test(album)) put(idx.artistsByAlbum, al);
+  if (!title || /^n\/a$/i.test(title)) return;
+  const tl = title.toLowerCase();
+  put(idx.artistsByTitle, tl);
+  if (album && !/^n\/a$/i.test(album)) {
+    put(idx.artistsByTA, tl + '\u0001' + al);
+    if (!idx.album.has(tl + '\u0001' + artist.toLowerCase())) idx.album.set(tl + '\u0001' + artist.toLowerCase(), album);
+  }
+}
 function _appleLibIndex(list) {
-  const album = new Map(), artistsByTitle = new Map();
-  if (!Array.isArray(list)) return { album, artistsByTitle };
+  const idx = _appleIdx();
+  if (!Array.isArray(list)) return idx;
   for (const t of list) {
     if (!t || typeof t !== 'object') continue;
-    const title = String(t['Title'] || '').trim();
-    const artist = String(t['Artist'] || '').trim();
-    if (!title) continue;
-    const tl = title.toLowerCase();
-    if (artist && t['Album']) album.set(tl + '\u0001' + artist.toLowerCase(), String(t['Album']).trim());
-    if (artist) {
-      if (!artistsByTitle.has(tl)) artistsByTitle.set(tl, new Set());
-      artistsByTitle.get(tl).add(artist);
-    }
+    _appleIdxAdd(idx, t['Title'], t['Artist'], t['Album']);
+    // The album's own artist too, so a song missing from the library can
+    // still be placed by its album ("Album Artist" differs on features)
+    if (t['Album Artist'] && t['Album']) _appleIdxAdd(idx, '', t['Album Artist'], t['Album']);
   }
-  return { album, artistsByTitle };
+  return idx;
+}
+
+// "Artist - Song" / "Artist - Album" → [artist, rest]. Apple writes most of
+// its smaller history files this way; a value with no " - " has no artist.
+function _appleSplitDesc(s) {
+  s = String(s || '').trim();
+  const i = s.indexOf(' - ');
+  return i > 0 ? [s.slice(0, i).trim(), s.slice(i + 3).trim()] : ['', s];
+}
+// Adds artists from Apple's smaller history files to a hint index:
+//   Recently Played Tracks   Track Description "Artist - Song" + Container
+//                            Description "Artist - Album" (when it's an Album)
+//   Track Play History       Track Name "Artist - Song"
+//   Play History Daily Tracks Track Description "Artist - Song" (some rows song only)
+//   Container Details /      Container Description "Artist - Album" for ALBUM
+//   Recently Played Containers rows — this is what places album interludes
+// Columns are found by name, so any file without them simply adds nothing.
+function _appleAddHints(idx, text) {
+  const rows = _readCsvRows(text);
+  if (rows.length < 2) return;
+  const head = rows[0].map(h => String(h || '').trim().toLowerCase());
+  const cTrack = head.indexOf('track description') >= 0 ? head.indexOf('track description') : head.indexOf('track name');
+  const cCont  = head.indexOf('container description');
+  const cType  = head.indexOf('container type');
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const isAlbum = cType >= 0 && /^album$/i.test(String(r[cType] || '').trim());
+    const [contArtist, albumName] = (cCont >= 0 && isAlbum) ? _appleSplitDesc(r[cCont]) : ['', ''];
+    if (cTrack >= 0) {
+      const [artist, song] = _appleSplitDesc(r[cTrack]);
+      // Only take the album when the album's artist is the song's artist
+      // (a feature on someone else's album would point at the wrong album)
+      if (artist) _appleIdxAdd(idx, song, artist, contArtist && contArtist === artist ? albumName : '');
+    }
+    if (contArtist && albumName) _appleIdxAdd(idx, '', contArtist, albumName);
+  }
 }
 
 // Apple CSV text → [{ artist, album, track, date }], same shape as the
-// Spotify and Deezer readers. lib is an _appleLibIndex() result or null.
+// Spotify and Deezer readers. lib is an _appleIdx() index, a list of them
+// (library first, then hints — earlier ones are trusted more), or null.
+// parseAppleCsv.lastNoArtist = plays dropped because no artist could be found,
+// so the upload can say "send the whole ZIP" when only the CSV came in.
 function parseAppleCsv(text, lib) {
+  parseAppleCsv.lastNoArtist = 0;
   const rows = _readCsvRows(text);
   if (rows.length < 2) return [];
   const head = rows[0].map(h => String(h || '').trim().toLowerCase());
   const col = (...names) => { for (const n of names) { const i = head.indexOf(n); if (i !== -1) return i; } return -1; };
   const cell = (r, i) => (i >= 0 && r[i] != null) ? String(r[i]).trim() : '';
-  const albumFor = (title, artist, given) => given
-    || (lib && lib.album.get(title.toLowerCase() + '\u0001' + artist.toLowerCase())) || '—';
-  const artistFor = (title, given) => {
-    if (given || !lib) return given;
-    const set = lib.artistsByTitle.get(title.toLowerCase());
-    return set && set.size === 1 ? [...set][0] : ''; // only when there's no doubt
+  const idxs = (Array.isArray(lib) ? lib : [lib]).filter(Boolean);
+  const one = set => set && set.size === 1 ? [...set][0] : ''; // only when there's no doubt
+  const albumFor = (title, artist, given) => {
+    if (given) return given;
+    const k = title.toLowerCase() + '\u0001' + artist.toLowerCase();
+    for (const x of idxs) { const a = x.album.get(k); if (a) return a; }
+    return '—';
+  };
+  // Most exact first: song + album, then song alone, then the album's artist.
+  // Each step tries the library before the hint files.
+  const artistFor = (title, given, album) => {
+    if (given) return given;
+    const tl = title.toLowerCase(), al = String(album || '').toLowerCase();
+    if (al) for (const x of idxs) { const a = one(x.artistsByTA.get(tl + '\u0001' + al)); if (a) return a; }
+    for (const x of idxs) { const a = one(x.artistsByTitle.get(tl)); if (a) return a; }
+    if (al) for (const x of idxs) { const a = one(x.artistsByAlbum.get(al)); if (a) return a; }
+    return '';
   };
 
   // ── "Play Activity": one row per playback event ──
@@ -38142,8 +38214,8 @@ function parseAppleCsv(text, lib) {
       if (!title) continue;                            // radio / "non-catalog" time totals
       const date = parseDtStrImport(cell(r, cStart));
       if (!date) continue;
-      const artist = artistFor(title, cell(r, cArtist));
-      if (!artist) continue;
+      const artist = artistFor(title, cell(r, cArtist), cell(r, cAlbum));
+      if (!artist) { parseAppleCsv.lastNoArtist++; continue; }
       events.push({
         title, artist, album: cell(r, cAlbum), date,
         dur: cDur >= 0 ? (parseInt(cell(r, cDur), 10) || 0) : 30000, // no column → trust the row
@@ -38208,12 +38280,30 @@ function parseAppleCsv(text, lib) {
 // Apple ZIP: walks it (and ZIPs inside it, a few levels deep) for the
 // play-activity CSV, the daily-tracks CSV and the library JSON.
 // Returns null when the ZIP isn't Apple's, so Spotify's reader can take it.
+//
+// parseAppleZip.lastEmpty explains a ZIP of Apple's that has no music in it,
+// so the upload can say which file to send instead of "nothing found":
+//   'part2'  — "…Part 2 of 2": Apple splits big exports, the music is in Part 1
+//   'guides' — amp-app-stores.zip and the like: only "… - Guide.pdf" files
+//   ''       — not one of Apple's ZIPs (Spotify's reader gets it)
 async function parseAppleZip(zip, depth = 0) {
-  const found = { play: [], daily: [], lib: null };
+  const found = { play: [], daily: [], lib: null, hints: [] };
+  parseAppleZip.lastEmpty = '';
+  let names = 0, guides = 0, appleish = 0;
   async function walk(z, d) {
     for (const [name, entry] of Object.entries(z.files)) {
       if (entry.dir || /(^|\/)__MACOSX\//.test(name) || /(^|\/)\._/.test(name)) continue;
       const base = name.split('/').pop().toLowerCase();
+      if (d === 0) {
+        names++;
+        if (/ - guide\.pdf$/.test(base)) guides++;
+        if (/apple media services|apple_media_services|game center|apple music/i.test(name)) appleish++;
+      }
+      // Apple's smaller history files: they name the artist the play file leaves out
+      if (/(recently played tracks|track play history|container details|recently played containers)\.csv$/.test(base)) {
+        found.hints.push(await entry.async('string'));
+        continue;
+      }
       if (base.endsWith('.zip') && d < 3) {
         // Only open inner ZIPs that can hold music data; Apple's export also
         // ships zipped iCloud / App Store files that aren't needed here.
@@ -38229,9 +38319,17 @@ async function parseAppleZip(zip, depth = 0) {
     }
   }
   await walk(zip, depth);
-  if (!found.play.length && !found.daily.length) return null;
+  if (!found.play.length && !found.daily.length) {
+    if (names && guides / names > 0.6) parseAppleZip.lastEmpty = 'guides';
+    else if (appleish) parseAppleZip.lastEmpty = 'part2';
+    return null;
+  }
+  // The daily file names the artist on most rows, so it's a hint too
+  const hint = _appleIdx();
+  for (const txt of found.hints.concat(found.play.length ? found.daily : [])) _appleAddHints(hint, txt);
+  const idxs = [found.lib, hint];
   const texts = found.play.length ? found.play : found.daily;
-  return texts.flatMap(txt => parseAppleCsv(txt, found.lib));
+  return texts.flatMap(txt => parseAppleCsv(txt, idxs));
 }
 
 // After an Apple Music import, the "Search on Spotify" buttons switch to
@@ -38289,56 +38387,82 @@ async function refreshFileMergeRow() {
 
 // statusId: where the "Parsing… / ✓ N plays" line goes — the Settings upload
 // panel by default, or the start screen's upload box (initUploadZone)
+// Reads one uploaded file into plays (already autocorrected). Never touches
+// the charts on screen. Returns { plays, kind, why }:
+//   kind 'apple' turns the search buttons to Apple Music
+//   why  says what went wrong when plays is empty — a translation key
+async function _readPlaysFromFile(file) {
+  const fname = file.name.toLowerCase();
+  const toPlays = scrobbles => scrobbles.map(s => {
+    const ar = s.artist || '';
+    return { title: s.track || '', artist: ar, artists: splitArtists(ar), album: s.album || '—', date: s.date };
+  });
+  let plays = [], kind = '', why = 'set_file_none', autocorrected = false;
+  if (fname.endsWith('.csv')) {
+    const text = await readFileAsText(file);
+    const head = (text.replace(/^﻿/, '').split(/\r?\n/, 1)[0] || '').toLowerCase();
+    if (_isAppleHeader(head)) {
+      // Apple's play-activity CSV on its own: no library file, so no albums,
+      // and since 2026 no artists either — then only the whole ZIP will do
+      plays = toPlays(parseAppleCsv(text, null));
+      kind = 'apple';
+      if (parseAppleCsv.lastNoArtist) why = 'set_file_apple_csv_only';
+    } else {
+      // Any other CSV: parseCsv reads it into allPlays without drawing, then
+      // allPlays is put back — the caller decides what goes on screen
+      const before = allPlays;
+      if (parseCsv(text, false, { noFinalize: true })) plays = allPlays;
+      allPlays = before;
+      autocorrected = true; // parseCsv already ran the autocorrect rules
+    }
+  } else if (fname.endsWith('.zip')) {
+    plays = toPlays(await parseSpotifyZip(file));
+    kind = parseSpotifyZip.lastKind;
+    // One of Apple's ZIPs without the music: name the file to send instead
+    if (parseAppleZip.lastEmpty === 'part2') why = 'set_file_apple_part2';
+    else if (parseAppleZip.lastEmpty === 'guides') why = 'set_file_apple_guides';
+  } else if (fname.endsWith('.xlsx') || fname.endsWith('.xls')) {
+    plays = toPlays(await parseDeezerXlsx(file));
+  } else {
+    return { plays: [], kind: '', why: 'set_file_unsupported' };
+  }
+  plays = plays.filter(p => p.title && p.artist && p.date && !isNaN(p.date));
+  // Same autocorrect rules a reload applies, so merge keys match the saved plays
+  if (plays.length && !autocorrected) plays = applyAutocorrectRules(plays);
+  return { plays, kind, why };
+}
+
+// file: one File, or a list of them — Apple sends its export as several ZIPs
+// (Part 1, Part 2, amp-app-stores…), so people can drop them all at once and
+// the ones without music are skipped.
 async function importFileData(file, statusId = 'srcFileStatus') {
-  if (!file) return;
+  const files = file && file.length != null && !(file instanceof Blob) ? [...file] : (file ? [file] : []);
+  if (!files.length) return;
+  file = files[0];
   const statusEl = document.getElementById(statusId);
-  if (statusEl) statusEl.textContent = t('set_file_parsing', { name: file.name });
+  if (statusEl) statusEl.textContent = t('set_file_parsing', { name: files.map(f => f.name).join(', ') });
   try {
-    const fname = file.name.toLowerCase();
     // "Add to my current plays" — only offered (and only true) when a file is
     // already loaded; see refreshFileMergeRow()
     const mergeRow = document.getElementById('srcFileMergeRow');
     const mergeBox = document.getElementById('srcFileMerge');
     const merging = !!(mergeRow && !mergeRow.hidden && mergeBox && mergeBox.checked);
-    const toPlays = scrobbles => scrobbles.map(s => {
-      const ar = s.artist || '';
-      return { title: s.track || '', artist: ar, artists: splitArtists(ar), album: s.album || '—', date: s.date };
-    });
-    let plays = [];
-    let kind = '';          // 'apple' turns the search buttons to Apple Music
-    let autocorrected = false;
-    if (fname.endsWith('.csv')) {
-      const text = await readFileAsText(file);
-      const head = (text.replace(/^﻿/, '').split(/\r?\n/, 1)[0] || '').toLowerCase();
-      if (_isAppleHeader(head)) {
-        // Apple's play-activity CSV, uploaded on its own (no library file, so no albums)
-        plays = toPlays(parseAppleCsv(text, null));
-        kind = 'apple';
-      } else {
-        // Any other CSV: parseCsv reads it into allPlays. Told not to draw yet,
-        // because the plays may still be added to the ones already loaded.
-        const before = allPlays;
-        if (!parseCsv(text, false, { noFinalize: true })) {
-          allPlays = before;  // a failed read must not wipe the charts on screen
-          if (statusEl) statusEl.textContent = t('set_file_none');
-          return;
-        }
-        plays = allPlays;
-        autocorrected = true; // parseCsv already ran the autocorrect rules
+    let plays = [], kind = '', why = 'set_file_none';
+    const used = [];
+    for (const f of files) {
+      const r = await _readPlaysFromFile(f);
+      if (!r.plays.length) {
+        // Keep the most useful reason: an Apple hint beats "nothing found"
+        if (why === 'set_file_none' || files.length === 1) why = r.why;
+        continue;
       }
-    } else if (fname.endsWith('.zip')) {
-      plays = toPlays(await parseSpotifyZip(file));
-      kind = parseSpotifyZip.lastKind;
-    } else if (fname.endsWith('.xlsx') || fname.endsWith('.xls')) {
-      plays = toPlays(await parseDeezerXlsx(file));
-    } else {
-      if (statusEl) statusEl.textContent = t('set_file_unsupported');
-      return;
+      // Several files: the same play in two of them counts once
+      plays = used.length ? _mergeFilePlays(plays, r.plays).plays : r.plays;
+      if (r.kind === 'apple') kind = 'apple';
+      used.push(f.name);
     }
-    plays = plays.filter(p => p.title && p.artist && p.date && !isNaN(p.date));
-    if (!plays.length) { if (statusEl) statusEl.textContent = t('set_file_none'); return; }
-    // Same autocorrect rules a reload applies, so merge keys match the saved plays
-    if (!autocorrected) plays = applyAutocorrectRules(plays);
+    if (!plays.length) { if (statusEl) statusEl.textContent = t(why); return; }
+    file = { name: used.join(', ') };   // for the toast below
     let added = plays.length;
     if (merging) {
       const merged = _mergeFilePlays(await _loadSavedFilePlays(), plays);
@@ -38377,7 +38501,7 @@ async function importFileData(file, statusId = 'srcFileStatus') {
   const input = document.getElementById('csvFile');
   if (!input) return;
   input.addEventListener('change', () => {
-    if (input.files[0]) importFileData(input.files[0], 'uploadZoneStatus');
+    if (input.files.length) importFileData(input.files, 'uploadZoneStatus'); // several: Apple's parts
     input.value = '';
   });
 })();
@@ -38393,13 +38517,13 @@ function initSrcFileUpload() {
   // the file picker opens once per time the modal has ever been opened.
   if (_srcFileUploadReady) return;
   _srcFileUploadReady = true;
-  input.addEventListener('change', () => { if (input.files[0]) importFileData(input.files[0]); input.value = ''; });
+  input.addEventListener('change', () => { if (input.files.length) importFileData(input.files); input.value = ''; });
   zone.addEventListener('click', () => input.click());
   zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
   zone.addEventListener('drop', e => {
     e.preventDefault(); zone.classList.remove('dragover');
-    if (e.dataTransfer.files[0]) importFileData(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files.length) importFileData(e.dataTransfer.files); // all dropped files
   });
 }
 

@@ -2847,6 +2847,10 @@ TRANSLATIONS['es'] = Object.assign({
     set_drop: "Suelta tu archivo aquí o haz clic para buscarlo",
     set_file_parsing: "Leyendo {{name}}…",
     set_file_none: "No se encontraron registros válidos.",
+    // Apple export: which file to send when this one has no music (app.js _readPlaysFromFile)
+    set_file_apple_part2: "Esta parte de la exportación de Apple no tiene música. Sube la Parte 1 — el ZIP más grande, \"Apple Media Services Information\" — o suelta todos los archivos a la vez.",
+    set_file_apple_guides: "Este ZIP solo trae las guías en PDF de Apple. Sube el ZIP \"Apple Media Services Information\" — o suelta todos los archivos de Apple a la vez.",
+    set_file_apple_csv_only: "Las exportaciones nuevas de Apple no incluyen el artista en este archivo. Sube el ZIP completo para que se puedan encontrar los artistas.",
     set_file_loaded: "✓ {{n}} reproducciones cargadas",
     set_file_unsupported: "Tipo de archivo no compatible.",
     // Apple Music import + "add to current plays" switch (app.js importFileData)

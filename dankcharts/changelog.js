@@ -39,7 +39,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 522;
+const DC_CL_I18N_V = 523;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -489,6 +489,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-28', t: 'fix', a: 'data',
+    title: "Apple Music exports read properly again",
+    detail: "Apple's newer data exports leave the artist out of the play history, so many plays were skipped. Now the artist is found from the other files in the export, and far more of your plays come in. Apple often sends two or three ZIPs: you can drop them all in at once, and the ones without music are skipped. If you upload one that has no music, the site tells you which file to use instead." },
   { d: '2026-11-28', t: 'fix', a: 'charts',
     title: "Singles now count toward their album in a few more places",
     detail: "If you have singles count toward their album (Settings → Releases), the order of anniversaries in Events, the album covers and favourite album in your Soundtrack, and the top albums on share pictures now count them too, so they match your charts." },

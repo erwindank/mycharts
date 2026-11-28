@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Apple Music exports read properly again":
+    ["Las exportaciones de Apple Music se leen bien otra vez",
+     "Las exportaciones nuevas de Apple dejan fuera el artista en el historial de reproducciones, así que muchas se saltaban. Ahora el artista se saca de los otros archivos de la exportación y entran muchas más reproducciones. Apple suele enviar dos o tres ZIP: puedes soltarlos todos a la vez y los que no tienen música se ignoran. Si subes uno sin música, la web te dice cuál usar."],
   "Singles now count toward their album in a few more places":
     ["Los sencillos cuentan para su álbum en algunos sitios más",
      "Si tienes activado que los sencillos cuenten para su álbum (Ajustes → Lanzamientos), el orden de los aniversarios en Eventos, las portadas y el álbum favorito de tu Banda Sonora y los álbumes principales de las imágenes para compartir también los cuentan ahora, así coinciden con tus rankings."],
