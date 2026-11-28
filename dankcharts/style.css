@@ -53672,3 +53672,106 @@ button.sx-peer { cursor: pointer; }
 .dc-frame-foot-start a.dc-btn { text-decoration: none; }
 /* .dc-btn sets its own display, which beats the hidden attribute */
 .apple-step-btns [hidden] { display: none; }
+
+/* ---- Apple path icon: Apple's email arriving with your history -----------
+   Same drawn-in-CSS language as the three source-card icons (.sheets-grid,
+   .lastfm-vinyl, .upload-stack): the mark performs what the path does. An
+   envelope whose flap opens on hover while a page of plays rises out of it,
+   its data lines filling in like the upload card's front sheet. Violet is
+   its own identity (green Sheets, rose Last.fm, accent Upload), and --violet
+   already has a light-theme value. Sized in em, so font-size scales it:
+   1em = the cards' 2.3rem icon at font-size 1rem.
+   .is-open = drawn opened (the "did it arrive?" reminder). */
+.apple-mail {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 2.3em;
+  height: 2.3em;
+  font-size: 1rem;
+  filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--violet) 35%, transparent));
+}
+.apple-mail i { position: absolute; display: block; }
+/* Envelope back: the outline everything sits in */
+.apple-mail .am-back {
+  left: 0.1em; right: 0.1em; bottom: 0.2em; height: 1.45em;
+  border-radius: 0.2em;
+  border: 1.5px solid color-mix(in srgb, var(--violet) 65%, transparent);
+  background: color-mix(in srgb, var(--violet) 13%, var(--bg));
+}
+/* The page inside: opaque like the upload sheets, so it hides what's behind */
+.apple-mail .am-sheet {
+  left: 0.5em; width: 1.3em; bottom: 0.32em; height: 1.4em;
+  border-radius: 0.14em;
+  border: 1.5px solid color-mix(in srgb, var(--violet) 70%, transparent);
+  background: color-mix(in srgb, var(--violet) 20%, var(--bg2));
+  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 0.12s;
+}
+.apple-mail .am-sheet span {
+  position: absolute; left: 0.17em; height: 1.5px; border-radius: 1px;
+  background: color-mix(in srgb, var(--violet) 80%, transparent);
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.apple-mail .am-sheet span:nth-child(1) { top: 0.28em; width: 0.8em;  transition-delay: 0.32s; }
+.apple-mail .am-sheet span:nth-child(2) { top: 0.55em; width: 0.56em; transition-delay: 0.4s; }
+.apple-mail .am-sheet span:nth-child(3) { top: 0.82em; width: 0.7em;  transition-delay: 0.48s; }
+/* Front pocket: a V cut out of the top so the page shows inside. The V's
+   edge line comes from the drop-shadow on this wrapper (a clip-path on the
+   same element would clip its own shadow away) */
+.apple-mail .am-front {
+  left: 0.1em; right: 0.1em; bottom: 0.2em; height: 1.45em;
+  filter: drop-shadow(0 -1.5px 0 color-mix(in srgb, var(--violet) 65%, transparent));
+}
+.apple-mail .am-front::before {
+  content: ''; position: absolute; inset: 0;
+  border-radius: 0 0 0.2em 0.2em;
+  background: color-mix(in srgb, var(--violet) 24%, var(--bg2));
+  clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);
+}
+/* Flap: closed over the pocket at rest, flips up (and behind the page) */
+.apple-mail .am-flap {
+  left: 0.1em; right: 0.1em; top: 0.65em; height: 0.85em;
+  z-index: 2;
+  background: color-mix(in srgb, var(--violet) 42%, var(--bg2));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  transition: transform 0.36s cubic-bezier(0.4, 0, 0.2, 1), z-index 0s 0.18s;
+}
+.apple-mail .am-sheet { z-index: 1; }
+.apple-mail .am-front { z-index: 3; }
+
+.landing-apple-strip:hover .apple-mail .am-flap,
+.landing-apple-strip:focus-visible .apple-mail .am-flap,
+.apple-mail.is-open .am-flap { transform: rotateX(180deg); z-index: 0; }
+.landing-apple-strip:hover .apple-mail .am-sheet,
+.landing-apple-strip:focus-visible .apple-mail .am-sheet,
+.apple-mail.is-open .am-sheet { transform: translateY(-0.62em); }
+.landing-apple-strip:hover .apple-mail .am-sheet span,
+.landing-apple-strip:focus-visible .apple-mail .am-sheet span,
+.apple-mail.is-open .am-sheet span { transform: scaleX(1); }
+.landing-apple-strip:hover .apple-mail { transform: translateY(-2px) scale(1.06); }
+.landing-apple-strip .apple-mail { transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Where it sits: strip and reminder at full size, the window's head smaller */
+.landing-apple-strip .las-ico,
+.landing-apple-wait .law-ico { display: inline-flex; font-size: 1rem; }
+.apple-frame-ico .apple-mail { font-size: 0.72rem; filter: none; }
+/* The window header is the opened envelope too: you're in the Apple path */
+.apple-frame-ico .apple-mail .am-flap { transform: rotateX(180deg); z-index: 0; }
+.apple-frame-ico .apple-mail .am-sheet { transform: translateY(-0.42em); }
+.apple-frame-ico .apple-mail .am-sheet span { transform: scaleX(1); }
+.apple-frame-ico { background: color-mix(in srgb, var(--violet) 12%, transparent); }
+/* Strip hover border in the icon's violet, matching how each source card
+   lights up in its own colour */
+.landing-apple-strip:hover,
+.landing-apple-strip:focus-visible {
+  border-color: color-mix(in srgb, var(--violet) 60%, transparent);
+  background: color-mix(in srgb, var(--violet) 7%, transparent);
+}
+.landing-apple-strip .las-go { color: var(--violet); }
+.landing-apple-wait { border-color: var(--violet); background: color-mix(in srgb, var(--violet) 9%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .apple-mail *, .apple-mail, .landing-apple-strip .apple-mail { transition: none !important; }
+}
