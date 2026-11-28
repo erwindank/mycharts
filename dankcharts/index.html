@@ -27,7 +27,7 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1128">
+  <link rel="stylesheet" href="style.css?v=1129">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=5">
   <!-- All scripts are deferred so the page paints without waiting on them.
@@ -141,7 +141,7 @@
     <!-- Reminder while waiting for Apple's email (apple-setup.js, dc_apple_wait).
          Up here, above the source choice, so a returning user sees it first. -->
     <div class="landing-apple-wait" id="landingAppleWait" hidden>
-      <span class="law-ico"><span class="apple-mail is-open" aria-hidden="true"><i class="am-back"></i><i class="am-flap"></i><i class="am-sheet"><span></span><span></span><span></span></i><i class="am-front"></i></span></span>
+      <span class="law-ico"><span class="apple-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><g class="at-note"><ellipse cx="7.6" cy="17.2" rx="2.7" ry="2.05" transform="rotate(-20 7.6 17.2)"/><ellipse cx="16.6" cy="15.2" rx="2.7" ry="2.05" transform="rotate(-20 16.6 15.2)"/><rect x="9.45" y="6.4" width="1.5" height="10.9" rx=".4"/><rect x="18.45" y="4.4" width="1.5" height="10.9" rx=".4"/><polygon points="9.45,6.4 19.95,3.9 19.95,7 9.45,9.5"/></g></svg></span></span>
       <div class="law-text">
         <strong data-i18n="ap_wait_title">Did your Apple export arrive?</strong>
         <span id="landingAppleWaitSub"></span>
@@ -283,7 +283,7 @@
          The card above the strip is the reminder: it shows while they're
          waiting for Apple's email (dc_apple_wait) and takes the files. -->
     <button type="button" class="landing-apple-strip" onclick="dcAppleOpen()">
-      <span class="las-ico"><span class="apple-mail" aria-hidden="true"><i class="am-back"></i><i class="am-flap"></i><i class="am-sheet"><span></span><span></span><span></span></i><i class="am-front"></i></span></span>
+      <span class="las-ico"><span class="apple-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><g class="at-note"><ellipse cx="7.6" cy="17.2" rx="2.7" ry="2.05" transform="rotate(-20 7.6 17.2)"/><ellipse cx="16.6" cy="15.2" rx="2.7" ry="2.05" transform="rotate(-20 16.6 15.2)"/><rect x="9.45" y="6.4" width="1.5" height="10.9" rx=".4"/><rect x="18.45" y="4.4" width="1.5" height="10.9" rx=".4"/><polygon points="9.45,6.4 19.95,3.9 19.95,7 9.45,9.5"/></g></svg></span></span>
       <span class="las-text"><strong data-i18n="ap_strip_t">Use Apple Music?</strong> <span data-i18n="ap_strip_p">Apple can't send your plays here by itself. Here's the easiest way in.</span></span>
       <span class="las-go" aria-hidden="true">→</span>
     </button>
@@ -2709,7 +2709,7 @@
   <div class="modal-overlay" id="appleModal" onclick="if(event.target===this)dcAppleClose()" role="dialog" aria-modal="true" aria-labelledby="appleTitle">
     <div class="dc-modal dc-frame apple-box">
       <div class="dc-frame-head">
-        <span class="dc-frame-icon apple-frame-ico"><span class="apple-mail" aria-hidden="true"><i class="am-back"></i><i class="am-flap"></i><i class="am-sheet"><span></span><span></span><span></span></i><i class="am-front"></i></span></span>
+        <span class="dc-frame-icon apple-frame-ico"><span class="apple-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><g class="at-note"><ellipse cx="7.6" cy="17.2" rx="2.7" ry="2.05" transform="rotate(-20 7.6 17.2)"/><ellipse cx="16.6" cy="15.2" rx="2.7" ry="2.05" transform="rotate(-20 16.6 15.2)"/><rect x="9.45" y="6.4" width="1.5" height="10.9" rx=".4"/><rect x="18.45" y="4.4" width="1.5" height="10.9" rx=".4"/><polygon points="9.45,6.4 19.95,3.9 19.95,7 9.45,9.5"/></g></svg></span></span>
         <div class="dc-frame-titles">
           <h3 class="dc-frame-title" id="appleTitle" data-i18n="ap_title">Charts from Apple Music</h3>
           <p class="dc-frame-sub" data-i18n="ap_sub">Asking Apple takes a minute. Apple then needs a few days to send your history.</p>
