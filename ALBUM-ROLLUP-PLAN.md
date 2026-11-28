@@ -149,7 +149,7 @@ With albums / Apart / Left out — like singles and EPs*
   Albums chart; its page still shows its rating and awards.
 
 ### 6. What a deluxe counts
-*All its songs / Only its new songs*
+*All its songs / Only its new songs / Merge into the album (added 2026-11-28)*
 
 - **All its songs:** every deluxe play stays on the deluxe. Songs that are
   also on the main album count for the album too (the same "also counts" as
@@ -161,12 +161,45 @@ With albums / Apart / Left out — like singles and EPs*
   Nothing is double, so it works even with Deluxe set With albums.
   Built with the same per-song move the "Lover" single/album split already
   uses (_rsApply); never written back to the sheet, Last.fm or Raw Data.
+- **Merge into the album** (Billboard's way — it folds editions into the
+  original album, e.g. SZA's *SOS* with its deluxe): every deluxe play,
+  bonus songs too, also counts for the main album. The deluxe gets no chart
+  row and no plaques of its own (acts as Left out on charts), but keeps its
+  page, rating, cover and awards. Nothing is renamed — an "also counts", not
+  a move — so it works with Deluxe set to any of With / Apart / Left out.
+- **What the windows show (all three choices):** the deluxe window always
+  shows its own (pure) plays, never mixed with the album's, plus a line:
+  "also counts for: Bright" (All) / "the shared songs count on Bright"
+  (Only new) / "counted inside Bright on the charts" (Merge). The album
+  window shows its own plays + what the deluxe gives; with Merge, the
+  deluxe's bonus songs appear in Tracks marked "from the deluxe".
 - **Check:** a deluxe with 2 shared + 1 bonus song — "All": deluxe = all
   three, album gains the two shared; "Only new": deluxe = bonus only, album =
-  its own + the shared deluxe plays, no song counted twice anywhere.
+  its own + the shared deluxe plays; "Merge": deluxe off every chart, album =
+  its own + all three; no song counted twice anywhere.
+
+### 5b. How a deluxe finds its main album (added 2026-11-28)
+
+Not every deluxe says "Deluxe" ("Midnights (3am Edition)", "Future
+Nostalgia: The Moonlight Edition", "The Tortured Poets Department: The
+Anthology"). Three layers:
+1. **Title words** — _isDeluxeAlbum already knows Deluxe / Expanded /
+   Anniversary / … Edition; add ": The … Edition", "The Anthology" and similar.
+2. **Song overlap** — a release by the same artist that holds most of an
+   album's songs (≥ 70%) plus extra songs, first played later, is suggested
+   as "looks like a deluxe of Midnights", whatever its title.
+3. **The user confirms** — the Deluxe mark stores **which album** it belongs
+   to ("Deluxe of: [pick album]"), set or changed by hand in the release
+   manager / album page. Once set, the title is never guessed again.
+Auto-detect only suggests; nothing becomes a deluxe without the user.
+Synced like the other marks.
 
 ### 7. Greatest hits and compilations get single plays
-*On / Off (suggested default: off)*
+*Off / From the best-of's release date on (added 2026-11-28, RIAA rule) / On*
+
+- **From its release date on:** the RIAA rule — a song counts for the studio
+  album **or** the best-of, never both, and the best-of only gets plays
+  from its own release date on; earlier plays stay with the studio album.
 
 - **How:** inside the shared step, a compilation can't be picked as the album.
 - **Decided (user, 2026-11-23):** an artist's own best-of gets its own mark,
@@ -223,6 +256,11 @@ repeats, each getting +1. "Same song" = the app's song key (title + artist);
 | 10. EPs share with each other | EP A and EP B give each other their own plays | EPs keep their own |
 | 11. Albums share with each other | Album X and Album Y give each other their own plays (and a single gives to both) | one album gets them (switch 3) |
 
+Switch 11 has a middle choice (added 2026-11-28, RIAA rule): **Off / Only
+duets on each artist's own album / All albums**. "Only duets": a song with
+two lead artists counts for each artist's own album (the RIAA allows this
+when both are primary artists); everything else stays one album.
+
 Example (all of one song "Sunrise"): single 50, EP A 80, EP B 20, Album X 30,
 Album Y 10.
 
@@ -260,6 +298,66 @@ the song exactly once: 30 + 10 + 50 + 80 + 20 = 190.)
 - Each EP / deluxe goes up by exactly the single's plays of its songs (9).
 - Turning a switch off puts every chart, record and plaque back exactly.
 
+### 12. Songs count for their single from any release (added 2026-11-28)
+*Off / Single page only / Charts too*
+
+The other direction: today a single (the release) only counts plays made
+from that single. (The **song** already counts every play from every
+release — song chart and song window are not touched by this switch.)
+
+- **Per song, not a lump sum:** each song on the single counts its plays
+  from every release that has that song. A B-side only on the single keeps
+  its own plays. The single's total = the sum of its song rows, like albums.
+- **Several singles:** a song on two singles (the single and a later
+  "… (The Remixes)" single) counts for both, once each.
+- **One-step rule:** album / EP / deluxe plays go straight to the single,
+  once; they never pass on from the single to anything else. Album and EP
+  numbers never change.
+- **Guard:** at Charts too it needs Singles Apart or Left out; otherwise it
+  acts as Single page only.
+- **Later singles** (a "third single" months after the album): on period
+  charts the single only counts other releases' plays **from the single's
+  own release date on** (typed → found online → its first play, the same
+  start-date row as albums, on the single's page). Plaques count every play.
+- **Real life:** RIAA single awards count the song across its versions, not
+  just the single release → Billboard default **On** (Charts too, Singles
+  Apart).
+
+Example: single "Sunrise" holds Sunrise (50 from the single; 80 from EP A,
+30 from the album) and Moonlight (B-side, 10, only on the single).
+
+| | Off | On |
+|---|---|---|
+| Single — Sunrise row | 50 | 160 |
+| Single — Moonlight row | 10 | 10 |
+| Single total | 60 | **170** |
+| EP A / Album | 80 / 160 | 80 / 160 (unchanged) |
+| Song "Sunrise" | 160 | 160 (always was) |
+
+**Checks:** the single total = sum of its rows; album / EP / song numbers
+unchanged; a third single doesn't chart before its own release date; off
+puts everything back.
+
+### 13. Versions count for the original song — LATER, own project
+*Off / For the single only / Everywhere*
+
+Today "Sunrise (Remix)", "Sunrise - Acoustic", "Sunrise (Sped Up)" are
+separate songs (own key, row, plays). The app already recognises these tags
+(RS_VERSION_RE in app.js) but only to keep a remix out of the wrong place.
+The RIAA (single awards) and Billboard (Hot 100) both **combine** versions
+with the original.
+
+- **For the single only:** the single's "Sunrise" row also counts the
+  remix / acoustic / sped-up plays. Song charts unchanged.
+- **Everywhere:** version plays also count for the song "Sunrise" on song
+  charts, runs, records and plaques. **This is the big one** — it is the only
+  switch that touches the **song** charts, so every song run, record and
+  plaque can move. Needs its own plan, its own self-check (song side) and its
+  own before/after, after everything here is finished.
+- Open questions for that project: which tags count (live? covers never),
+  versions by a different lead artist, the 90-second length rule the RIAA
+  uses, and how the song window lists its versions.
+
 ---
 
 ## Warnings on the switches (user, 2026-11-23)
@@ -295,6 +393,11 @@ Shown only for the choices that trigger it; the in-site warning window
 - **Albums share with each other (11), on:** "Albums with the same song share
   its plays, so both can chart and certify from the same plays. Records like
   #1s can count those plays for both."
+- **Songs count for their single (12), on:** "Your singles will count every
+  play of their songs, so a single's row and plaques will match the song's.
+  The Singles chart will look a lot like the Songs chart."
+- **Versions (13), Everywhere:** "Remixes and other versions will count for
+  the original song, so song charts, records and plaques can change."
 - Any switch that can move charts: a one-line preview of what changes
   ("12 albums go up, 3 new plaques, 2 chart #1s change") inside the warning.
 
@@ -555,11 +658,117 @@ For switches 9–11: one song on a single, two EPs and two albums (the
 7. Switch 4 (plays before release).
 8. Switch 8 (certifications setting).
 9. Deluxe release type (5) and what a deluxe counts (6).
-10. Switches 9, 10 and 11 (sharing between releases).
+10. Switches 9, 10 and 11 (sharing between releases) and 12 (songs count
+    for their single, with the single's own start date).
 11. No-burst notifications, album window "where these plays come from" line,
     translations (ES / PT), What's New card, changelog.
 12. Charts Guide lesson "Releases & album counting" (see below), in all four
     languages, with its scenario search.
+13. Billboard defaults for new users + saving current users' settings,
+    Friday week, the update window / Notifications entry / Releases dot,
+    and the setup guide step (see "Billboard defaults and the rollout").
+    Last, once everything above works and the lesson exists to link to.
+Later, own project: switch 13 (versions), with its own plan.
+
+## Billboard defaults and the rollout (user, 2026-11-28)
+
+When everything above is done, **new users** start with the switches set
+the way Billboard and the RIAA count. **Current users keep every setting they
+have**; only switches that did not exist before start at the Billboard
+setting for them. Anyone can change anything afterwards.
+
+### What the rules say (looked up 2026-11-28)
+
+| Topic | Rule | Default |
+|---|---|---|
+| Chart week | Billboard / Luminate track **Friday → Thursday** (since July 2015) | Friday |
+| Singles → album, charts | Billboard counts an album's song streams **from the album's release on** | singles count at Charts too, Singles **Apart** (Hot 100 is separate), period charts from release day |
+| Singles → album, plaques | RIAA album awards are "lifetime": plays before and after release count | early plays count on All-Time + plaques (switch 4 = today's) |
+| Each song its own album | units are counted per song | switch 2 On |
+| Which album | earlier plays stay with the original studio album | switch 3 = First album (by date) |
+| Deluxe | Billboard folds editions into the original album | Deluxe = **Merge into the album** |
+| EPs | EPs chart **with albums** on the Billboard 200 | EPs With albums; switch 1 = Album page only |
+| Greatest hits | RIAA: studio album **or** best-of, never both; best-of only from its release on | switch 7 = From its release date on |
+| Song on two albums | RIAA: one album only… | switch 11 = Only duets |
+| …duets | …unless both are lead artists: each artist's own album can count it | (same) |
+| Sharing | real charts never count one play twice | switches 9, 10 Off |
+| Plaques | RIAA counts song streams toward album plaques | switch 8 = Always / follow charts (On) |
+| Single plaques | RIAA single awards count the song across releases | switch 12 = Charts too (Singles Apart) |
+| Versions | RIAA + Hot 100 combine remixes / versions | switch 13 — later project; Off until built |
+
+**Not certain:** a song on an EP *and* a later album — no clear rule found.
+Best guess (EPs sit with albums, so they stay separate entries) is used, and
+the guide lesson says it is a guess.
+
+Sources: Luminate "Charts" help article; Billboard 2026 streaming weights
+announcement; RIAA Album Award audit requirements (2022, 2023); Billboard
+interview on RIAA's lifetime album awards; Wikipedia (Hot 100, Billboard 200,
+Bad 25); chartdata (April 2025 version rule).
+
+### Timezone
+
+The week **day** follows Billboard; the **clock** stays the device's
+timezone (automatic), like today. Billboard uses US Eastern time because it
+ranks one country; for users elsewhere that would push Friday's early hours
+into the previous week. Anyone who wants Billboard's exact clock sets the
+timezone to New York in Settings. Guide line: "Weeks run Friday to Thursday
+like Billboard, on your own clock. Want Billboard's exact clock? Set the
+timezone to New York."
+
+### Keeping current users' settings (the trap)
+
+Many settings are not saved until the user changes them — the app just uses
+the default. The chart week is one: `weekStartDay = 0` (Sunday) in app.js,
+and most users never set it. Changing the default to Friday would quietly
+move their weeks, and every past chart, run and record with them.
+
+**Fix:** a one-time step, before the new defaults are read: for a **current
+user** (has plays, or an account / Firestore user doc, or any saved dc_
+setting), write their present values down — week start, Singles / EPs
+setting, singles roll-up level, and every other setting whose default
+changes. Only then switch the defaults. Done once per account (a synced
+"defaults version" flag), so a second device does not redo or undo it.
+**New users** = no plays and no account data yet; they get the Billboard
+defaults straight away.
+
+### Telling current users (more than What's New)
+
+Shown once per **account**, not per device:
+1. **A one-time window** (the in-site warning window, never confirm()) on
+   the first open after the update: what's new; nothing they set before
+   changed; which new switches started at the Billboard settings; a preview
+   from their own library ("12 albums go up, 3 new plaques, 2 chart #1s
+   change"). Buttons: **Show me how** (opens the guide lesson) · **Keep
+   Billboard settings** · **Put the new ones back like before** · **Change
+   them myself** (opens Settings → Releases).
+2. **A Notifications panel entry** that stays until read, linking to the
+   lesson.
+3. **A dot on Settings → Releases** until visited once.
+4. **What's New card + changelog**, as usual.
+No notification burst: certifications and records the new settings create
+are marked as already told (see Safety rules).
+
+### New users: setup guide step
+
+A step in the setup guide (setup-guide-i18n.js / setup-scenes.js), after the
+data source is connected: explains in plain words that charts count like
+Billboard (Friday weeks on your clock; singles help the album from release
+day; deluxes fold into the album; plaques count every play), shows the
+"Sunrise" example, and walks through each switch with the ready-made setups
+from the lesson ("Like Billboard" · "I stream deluxes" · "Everything counts
+everywhere" · "Only the album page" · "Keep it simple"). They can keep the
+defaults or change them right there; a link opens the full lesson.
+
+### Checks
+
+- A current user with nothing saved keeps Sunday weeks and every chart,
+  run, record and plaque exactly as before the update.
+- A new user gets Friday weeks and every Billboard default.
+- The one-time step runs once per account; a second device neither repeats
+  it nor resets it.
+- "Put the new ones back like before" restores today's numbers exactly.
+- The window, the Notifications entry and the dot each show once and go
+  away when done; all four languages.
 
 ## Charts Guide lesson: "Releases & album counting" (user, 2026-11-28)
 
@@ -607,8 +816,8 @@ songs and 1 bonus song. Each card shows a small before / after table:
 
 Each with the exact switch positions and a picture of the result:
 - **Like before** (everything off).
-- **Like a real album chart:** singles + EPs count for the album, Apart,
-  from release day on, first album wins, compilations off.
+- **Like Billboard** (the new-user default): exactly the table in
+  "Billboard defaults and the rollout", Friday weeks on your own clock.
 - **I stream deluxes:** Deluxe Apart, "Only its new songs".
 - **Everything counts everywhere:** 9 + 10 + 11 on (with its warnings).
 - **Only the album page:** every type at Album page only, charts untouched.
@@ -647,6 +856,9 @@ setting. Searched by words in the title, the answer and extra tags (e.g.
 - My Dank 100 numbers don't follow my switches.
 - My other device shows different charts.
 - The Tracks list doesn't add up to the album total.
+- My single's numbers are the same as the song's.
+- A third single charted before it came out.
+- My remix counts as its own song.
 - I want everything back like before.
 
 ### 6. Quiz
