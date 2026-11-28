@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "An easy way in for Apple Music users":
+    ["Um jeito fácil de começar para quem usa o Apple Music",
+     "A tela inicial tem uma nova faixa Usa o Apple Music?. Ela abre uma janela com o caminho todo: peça à Apple seu histórico de escuta, mantenha suas paradas em dia com um app de scrobble se quiser, e adicione os arquivos da Apple quando o e-mail chegar. Toque em Já pedi à Apple e a tela inicial lembra você até os arquivos entrarem, em qualquer aparelho em que você estiver conectado."],
   "Apple Music exports read properly again":
     ["As exportações do Apple Music são lidas direito de novo",
      "As exportações novas da Apple deixam o artista de fora do histórico de plays, então muitos eram pulados. Agora o artista vem dos outros arquivos da exportação e entram muito mais plays. A Apple costuma mandar dois ou três ZIPs: você pode soltar todos de uma vez e os que não têm música são ignorados. Se você enviar um sem música, o site diz qual usar."],

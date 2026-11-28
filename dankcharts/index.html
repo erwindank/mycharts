@@ -27,13 +27,13 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1125">
+  <link rel="stylesheet" href="style.css?v=1127">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=5">
   <!-- All scripts are deferred so the page paints without waiting on them.
        defer preserves execution order, which matters: translations → Chart.js →
        hammer → zoom plugin → firebase SDKs → firebase.js → app.js (in body). -->
-  <script defer src="translations.js?v=498"></script>
+  <script defer src="translations.js?v=499"></script>
   <!-- Only the visitor's own language is downloaded (translations.js holds
        English). This writes a defer tag for the saved language right here, so
        it runs straight after translations.js and before app.js, and the page
@@ -41,7 +41,7 @@
        whenever translations.es / pt-BR / pt-PT .js change (setup-guide.html
        has the same line). -->
   <script>
-    window.DC_I18N_V = 175;
+    window.DC_I18N_V = 176;
     (function () {
       try {
         var l = localStorage.getItem('dankcharts-lang');
@@ -58,7 +58,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script defer src="firebase.js?v=39"></script>
+  <script defer src="firebase.js?v=40"></script>
 </head>
 
 <body>
@@ -138,6 +138,19 @@
       <p class="landing-signin-note" data-i18n="landing_signin_note">Your Google account only remembers your setup — it has no access to your music data.</p>
     </div>
 
+    <!-- Reminder while waiting for Apple's email (apple-setup.js, dc_apple_wait).
+         Up here, above the source choice, so a returning user sees it first. -->
+    <div class="landing-apple-wait" id="landingAppleWait" hidden>
+      <span class="law-ico" aria-hidden="true">📬</span>
+      <div class="law-text">
+        <strong data-i18n="ap_wait_title">Did your Apple export arrive?</strong>
+        <span id="landingAppleWaitSub"></span>
+      </div>
+      <div class="law-actions">
+        <button type="button" class="dc-btn dc-btn-main" onclick="dcAppleOpen(3)" data-i18n="ap_wait_add">Add the files</button>
+        <button type="button" class="dc-btn dc-btn-plain" onclick="dcAppleStopWaiting()" data-i18n="ap_wait_stop">I'm not waiting</button>
+      </div>
+    </div>
     <h2 class="landing-section-title" data-i18n="landing_import_title">How would you like to import your data?</h2>
 
     <div class="landing-demo-cta">
@@ -263,6 +276,17 @@
       </div>
 
     </div>
+
+    <!-- Apple Music path (2026-11-28, apple-setup.js). Apple can't send plays
+         anywhere by itself and its export comes by email days later, so Apple
+         users get their own window with the whole way in three steps.
+         The card above the strip is the reminder: it shows while they're
+         waiting for Apple's email (dc_apple_wait) and takes the files. -->
+    <button type="button" class="landing-apple-strip" onclick="dcAppleOpen()">
+      <span class="las-ico" aria-hidden="true">🍎</span>
+      <span class="las-text"><strong data-i18n="ap_strip_t">Use Apple Music?</strong> <span data-i18n="ap_strip_p">Apple can't send your plays here by itself. Here's the easiest way in.</span></span>
+      <span class="las-go" aria-hidden="true">→</span>
+    </button>
 
     <div class="landing-cta" id="landingCta" style="display:none;">
       <button class="landing-start-btn" onclick="startFromLanding()" data-i18n="landing_start_btn">Start Charting →</button>
@@ -2680,6 +2704,67 @@
   <!-- SHARE CEREMONY — creates / updates / removes the public link. Body is
        rendered by _cerShareRender() for whichever step the owner is on. -->
   <!-- Printable PDF of a chart (openPdfModal / createChartPdf in app.js) -->
+  <!-- Apple Music setup window (apple-setup.js). Opened from the start
+       screen's Apple strip and its "Did your Apple export arrive?" card. -->
+  <div class="modal-overlay" id="appleModal" onclick="if(event.target===this)dcAppleClose()" role="dialog" aria-modal="true" aria-labelledby="appleTitle">
+    <div class="dc-modal dc-frame apple-box">
+      <div class="dc-frame-head">
+        <span class="dc-frame-icon apple-frame-ico" aria-hidden="true">🍎</span>
+        <div class="dc-frame-titles">
+          <h3 class="dc-frame-title" id="appleTitle" data-i18n="ap_title">Charts from Apple Music</h3>
+          <p class="dc-frame-sub" data-i18n="ap_sub">Asking Apple takes a minute. Apple then needs a few days to send your history.</p>
+        </div>
+        <button class="dc-btn dc-btn-plain dc-btn-icon dc-modal-close" onclick="dcAppleClose()" aria-label="Close" data-i18n-aria="set_close">✕</button>
+      </div>
+      <div class="dc-frame-body">
+        <ol class="apple-steps">
+          <li class="apple-step" id="appleStep1">
+            <span class="apple-step-n" aria-hidden="true">1</span>
+            <div class="apple-step-body">
+              <h4 data-i18n="ap_s1_t">Ask Apple for your listening history</h4>
+              <p data-i18n-html="ap_s1_p">On privacy.apple.com, choose <strong>Request a copy of your data</strong>, tick <strong>Apple Media Services information</strong> and send it. Apple says it can take up to a week.</p>
+              <div class="apple-step-btns">
+                <a class="dc-btn dc-btn-main" href="https://privacy.apple.com" target="_blank" rel="noopener"><span data-i18n="ap_s1_open">Open privacy.apple.com</span> ↗</a>
+                <button type="button" class="dc-btn dc-btn-plain" id="appleAskedBtn" onclick="dcAppleAsked()" data-i18n="ap_s1_asked">I've asked Apple</button>
+              </div>
+              <p class="apple-asked-note" id="appleAskedNote" hidden></p>
+            </div>
+          </li>
+          <li class="apple-step" id="appleStep2">
+            <span class="apple-step-n" aria-hidden="true">2</span>
+            <div class="apple-step-body">
+              <h4 data-i18n="ap_s2_t">Want charts that keep up? (optional)</h4>
+              <p data-i18n-html="ap_s2_p">The export is a snapshot of the past. To chart what you play from now on, an app sends your Apple Music plays to Last.fm: <strong>Marvis Pro</strong> or <strong>QuietScrob</strong> on iPhone, or the <strong>Last.fm app</strong> on a Mac. Then pick Last.fm on the start screen.</p>
+              <div class="apple-step-btns">
+                <a class="dc-btn dc-btn-plain" href="setup-guide.html?tab=lastfm" target="_blank" rel="noopener"><span data-i18n="ap_s2_guide">Last.fm setup guide</span> ↗</a>
+              </div>
+            </div>
+          </li>
+          <li class="apple-step" id="appleStep3">
+            <span class="apple-step-n" aria-hidden="true">3</span>
+            <div class="apple-step-body">
+              <h4 data-i18n="ap_s3_t">When Apple's email comes, add the files</h4>
+              <p data-i18n-html="ap_s3_p">Download <strong>every</strong> ZIP the email links to (often Part 1, Part 2 and more) and don't unpack them. Add them all here at once. The ones without music are skipped.</p>
+              <!-- A <label> around the input: a tap opens the picker, also on iPhone -->
+              <label class="set-dropzone apple-drop" id="appleDrop">
+                <input type="file" id="appleDropInput" accept=".zip,.csv" multiple class="apple-drop-input">
+                <span class="apple-drop-t" data-i18n="ap_drop_t">Drop Apple's ZIPs here, or tap to choose</span>
+                <span class="apple-drop-p" data-i18n="ap_drop_p">On iPhone: tap, then Browse → Downloads, and select all the files.</span>
+              </label>
+              <p class="src-modal-hint apple-drop-status" id="appleDropStatus" role="status"></p>
+            </div>
+          </li>
+        </ol>
+      </div>
+      <div class="dc-frame-foot">
+        <div class="dc-frame-foot-start">
+          <a class="dc-btn dc-btn-plain" href="setup-guide.html?tab=file" target="_blank" rel="noopener" data-i18n="ap_foot_guide">Guide with pictures</a>
+        </div>
+        <button class="dc-btn dc-btn-main" onclick="dcAppleClose()" data-i18n="ap_done">Done</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="pdfModal" onclick="if(event.target===this)closePdfModal()" role="dialog" aria-modal="true" aria-labelledby="pdfTitle">
     <div class="dc-modal dc-frame pdf-box">
       <div class="dc-frame-head">
@@ -4914,7 +4999,7 @@
        the whole start. app.js reads this tag's content and loads the file once
        the page has finished loading, or straight away when What's New opens
        (dcClEnsureData). Bump ?v= here exactly as before. -->
-  <meta id="dcChangelogSrc" name="dc-changelog-src" content="changelog.js?v=617">
+  <meta id="dcChangelogSrc" name="dc-changelog-src" content="changelog.js?v=618">
   <!-- Community board tab (suggestions / bugs / discussion). Loaded before
        app.js so window.dcBoard exists when app.js opens a #t=board/<id> link. -->
   <!-- Glow kit: the drawn, glowing icons for titles, Records headings, Guide cards and stat tiles -->
@@ -4927,7 +5012,7 @@
   <!-- One behaviour and one icon set for every pop-up window (phase 10); before
        app.js so dcIco() is there when app.js draws a window -->
   <script defer src="popups.js?v=14"></script>
-  <script defer src="app.js?v=870"></script>
+  <script defer src="app.js?v=871"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
   <script defer src="songchart.js?v=2"></script>
   <!-- The song / album / artist details side panel (phase 10 step 3); wraps app.js's open functions -->
@@ -6510,6 +6595,7 @@ function deleteGenreTriggers() {
 
 <!-- Contact Support form (replaces the Zoho Desk widget) - see support.js -->
 <script defer src="support.js?v=4"></script>
+<script defer src="apple-setup.js?v=1"></script>
 
   <!-- STREAK DETAILS MODAL -->
   <div id="streakModal" class="modal-overlay" onclick="if(event.target===this)closeStreakModal()">

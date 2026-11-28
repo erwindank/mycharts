@@ -53580,3 +53580,95 @@ button.sx-peer { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .dp-body .sx-bar > i, .dp-body .sx-peer { animation: none; }
 }
+
+/* ── Apple Music path (2026-11-28, apple-setup.js) ─────────────────────────────
+   The strip under the start screen's source cards, the "Did your Apple export
+   arrive?" reminder card above it, and the three-step window. The strip
+   matches the Setup Guide banner below it, so the two read as a pair. */
+.landing-apple-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: min(100%, 640px);
+  margin: 1.4rem auto 0;
+  padding: 0.85rem 1.1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border2);
+  background: color-mix(in srgb, var(--bg3) 55%, transparent);
+  color: var(--text2);
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.landing-apple-strip:hover,
+.landing-apple-strip:focus-visible {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  transform: translateY(-2px);
+}
+.landing-apple-strip strong { color: var(--text); }
+.landing-apple-strip .las-ico { font-size: 1.5em; line-height: 1; }
+.landing-apple-strip .las-text { flex: 1; }
+.landing-apple-strip .las-go { color: var(--accent); font-weight: 700; transition: transform 0.2s; }
+.landing-apple-strip:hover .las-go { transform: translateX(4px); }
+
+/* Reminder: solid accent edge all round so it reads as "this is for you now" */
+.landing-apple-wait {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem 0.9rem;
+  width: min(100%, 640px);
+  margin: 1.4rem auto 0;
+  padding: 0.95rem 1.1rem;
+  border-radius: 14px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text2);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.landing-apple-wait[hidden] { display: none; }
+.landing-apple-wait .law-ico { font-size: 1.6em; line-height: 1; }
+.landing-apple-wait .law-text { flex: 1 1 14rem; display: flex; flex-direction: column; gap: 0.1rem; }
+.landing-apple-wait .law-text strong { color: var(--text); }
+.landing-apple-wait .law-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+/* The window */
+.apple-box { width: min(560px, calc(100vw - 32px)); }
+.apple-frame-ico { font-size: 1.25rem; }
+.apple-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1.1rem; }
+.apple-step { display: flex; gap: 0.85rem; align-items: flex-start; }
+.apple-step-n {
+  flex: none;
+  width: 1.9rem; height: 1.9rem;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+/* Step 1 done ("I've asked Apple"): the number turns into a tick */
+.apple-step.done .apple-step-n { background: var(--accent); color: var(--on-accent); font-size: 0; }
+.apple-step.done .apple-step-n::after { content: '✓'; font-size: 0.95rem; }
+.apple-step-body { flex: 1; min-width: 0; }
+.apple-step-body h4 { margin: 0.25rem 0 0.3rem; font-size: 0.98rem; color: var(--text); }
+.apple-step-body p { margin: 0 0 0.6rem; font-size: 0.88rem; line-height: 1.5; color: var(--text2); }
+.apple-step-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.apple-step-btns a.dc-btn { text-decoration: none; }
+.apple-asked-note { margin: 0.5rem 0 0 !important; font-size: 0.85rem !important; color: var(--accent) !important; font-weight: 600; }
+.apple-asked-note[hidden] { display: none; }
+.apple-drop { display: flex; flex-direction: column; gap: 0.25rem; padding: 1.2rem var(--sp-4, 1rem); }
+.apple-drop-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.apple-drop:focus-within { border-color: var(--accent); }
+.apple-drop-t { font-size: 0.92rem; color: var(--text); font-weight: 600; }
+.apple-drop-p { font-size: 0.8rem; color: var(--text3); }
+.apple-drop-status:empty { display: none; }
+.apple-drop-status { margin-top: 0.5rem; }
+.dc-frame-foot-start a.dc-btn { text-decoration: none; }
+/* .dc-btn sets its own display, which beats the hidden attribute */
+.apple-step-btns [hidden] { display: none; }

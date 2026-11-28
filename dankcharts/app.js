@@ -38435,7 +38435,10 @@ async function _readPlaysFromFile(file) {
 // file: one File, or a list of them — Apple sends its export as several ZIPs
 // (Part 1, Part 2, amp-app-stores…), so people can drop them all at once and
 // the ones without music are skipped.
-async function importFileData(file, statusId = 'srcFileStatus') {
+// opts.onLoaded runs once the plays are in, just before the charts are drawn
+// (apple-setup.js swaps the start screen for the charts there).
+// Returns true when plays were loaded.
+async function importFileData(file, statusId = 'srcFileStatus', opts = {}) {
   const files = file && file.length != null && !(file instanceof Blob) ? [...file] : (file ? [file] : []);
   if (!files.length) return;
   file = files[0];
@@ -38487,10 +38490,15 @@ async function importFileData(file, statusId = 'srcFileStatus') {
       // A second toast, after the first, so both can be read
       setTimeout(() => setSyncStatus(t('set_file_apple_search'), 'ok', { toast: true }), 3500);
     }
+    // The Apple export came in: the start screen's "Did it arrive?" card can go
+    if (kind === 'apple' && typeof dcAppleImported === 'function') dcAppleImported();
+    if (typeof opts.onLoaded === 'function') opts.onLoaded();
     finalizeLoad();
+    return true;
   } catch (e) {
     if (statusEl) statusEl.textContent = t('set_error', { msg: e.message });
   }
+  return false;
 }
 
 // The upload box shown after picking Upload File on the start screen. Its input

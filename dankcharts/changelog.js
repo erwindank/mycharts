@@ -39,7 +39,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 523;
+const DC_CL_I18N_V = 524;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -489,6 +489,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-28', t: 'feature', a: 'data',
+    title: "An easy way in for Apple Music users",
+    detail: "The start screen has a new Use Apple Music? strip. It opens one window with the whole way in: ask Apple for your listening history, keep your charts current with a scrobbler app if you like, and add Apple's files when its email comes. Tap I've asked Apple and the start screen reminds you until the files are in, on any device you're signed in on." },
   { d: '2026-11-28', t: 'fix', a: 'data',
     title: "Apple Music exports read properly again",
     detail: "Apple's newer data exports leave the artist out of the play history, so many plays were skipped. Now the artist is found from the other files in the export, and far more of your plays come in. Apple often sends two or three ZIPs: you can drop them all in at once, and the ones without music are skipped. If you upload one that has no music, the site tells you which file to use instead." },

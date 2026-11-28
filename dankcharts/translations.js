@@ -2908,6 +2908,32 @@ const TRANSLATIONS = {
     set_file_apple_part2: "This part of Apple's export has no music in it. Upload Part 1 — the bigger \"Apple Media Services Information\" ZIP — or drop all the files at once.",
     set_file_apple_guides: "This ZIP only has Apple's guide PDFs. Upload the \"Apple Media Services Information\" ZIP instead — or drop all of Apple's files at once.",
     set_file_apple_csv_only: "Apple's newer exports leave the artist out of this file. Upload the whole ZIP instead, so the artists can be found.",
+    // Apple Music path: start-screen strip, reminder card, window (apple-setup.js)
+    ap_strip_t: "Use Apple Music?",
+    ap_strip_p: "Apple can't send your plays here by itself. Here's the easiest way in.",
+    ap_title: "Charts from Apple Music",
+    ap_sub: "Asking Apple takes a minute. Apple then needs a few days to send your history.",
+    ap_s1_t: "Ask Apple for your listening history",
+    ap_s1_p: "On privacy.apple.com, choose <strong>Request a copy of your data</strong>, tick <strong>Apple Media Services information</strong> and send it. Apple says it can take up to a week.",
+    ap_s1_open: "Open privacy.apple.com",
+    ap_s1_asked: "I've asked Apple",
+    ap_asked_note: "✓ Asked on {{date}}. We'll remind you here on the start screen.",
+    ap_s2_t: "Want charts that keep up? (optional)",
+    ap_s2_p: "The export is a snapshot of the past. To chart what you play from now on, an app sends your Apple Music plays to Last.fm: <strong>Marvis Pro</strong> or <strong>QuietScrob</strong> on iPhone, or the <strong>Last.fm app</strong> on a Mac. Then pick Last.fm on the start screen.",
+    ap_s2_guide: "Last.fm setup guide",
+    ap_s3_t: "When Apple's email comes, add the files",
+    ap_s3_p: "Download <strong>every</strong> ZIP the email links to (often Part 1, Part 2 and more) and don't unpack them. Add them all here at once. The ones without music are skipped.",
+    ap_drop_t: "Drop Apple's ZIPs here, or tap to choose",
+    ap_drop_p: "On iPhone: tap, then Browse → Downloads, and select all the files.",
+    ap_foot_guide: "Guide with pictures",
+    ap_done: "Done",
+    ap_wait_title: "Did your Apple export arrive?",
+    ap_wait_add: "Add the files",
+    ap_wait_stop: "I'm not waiting",
+    ap_wait_today: "You asked Apple today. It can take up to a week; the email comes from Apple.",
+    ap_wait_days_one: "You asked Apple yesterday. It can take up to a week.",
+    ap_wait_days: "You asked Apple {{n}} days ago. It can take up to a week.",
+    ap_wait_late: "You asked Apple {{n}} days ago. Check your email, and the spam folder, for a message from Apple. Its download link only works for a short time.",
     set_file_loaded: "✓ {{n}} plays loaded",
     set_file_unsupported: "Unsupported file type.",
     // Apple Music import + "add to current plays" switch (app.js importFileData)
@@ -5764,7 +5790,7 @@ const TRANSLATIONS = {
     landing_lastfm_full_setup: 'Want the full setup? Connect your own API key to fix and push scrobbles.',
     landing_lastfm_setup_guide: '📄 Last.fm setup guide →',
     landing_file_title: 'Upload File',
-    landing_file_desc: 'Import from CSV, Last.fm export, Spotify ZIP, or Deezer XLSX',
+    landing_file_desc: 'Import from CSV, Last.fm export, Spotify or Apple Music ZIP, or Deezer XLSX',
     landing_file_hint: "You'll choose your file on the next screen",
 
     landing_file_setup_guide: '📘 Step-by-step setup guide',
@@ -7465,6 +7491,7 @@ function setLanguage(lang) {
   applyI18n();
   // Settings text that depends on state (Last.fm connection, script viewer)
   if (typeof refreshSettingsI18n === 'function') refreshSettingsI18n();
+  if (typeof dcAppleRefreshWait === 'function') dcAppleRefreshWait(); // apple-setup.js reminder line
 
   // The What's New list is built once and cached, so it has to be told to
   // rebuild (and fetch the new language's entries) rather than being re-stamped.

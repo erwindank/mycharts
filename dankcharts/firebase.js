@@ -48,6 +48,7 @@ const SYNC_KEYS = [
   'dc_album_release_dates',   // album release dates for singles counted toward albums (app.js ALBUM_RD_KEY)
   'dc_release_separation', 'dc_release_autodetect', 'dc_single_rollup',
   'dc_no_artist_split', 'dc_tm_api_key',
+  'dc_apple_wait',   // day the user asked Apple for their export (apple-setup.js)
   'dc_tm_toggles',
   'dc_events_type_filter', 'dc_cal_view', 'dc_events_view_modes',
   'dc_sectionDisplayToggles', 'dc_subChartToggles',
@@ -1278,6 +1279,7 @@ _auth.onAuthStateChanged(async (user) => {
   if (typeof updateMastheadDynamic === 'function') updateMastheadDynamic();
   if (typeof updateLfmAuthStatus   === 'function') updateLfmAuthStatus();
   if (typeof updateScrobbleBtn     === 'function') updateScrobbleBtn();
+  if (typeof dcAppleRefreshWait    === 'function') dcAppleRefreshWait(); // Apple reminder card
 
   // If the landing screen is visible and config is now complete, go to main app.
   // Otherwise, re-sync in place so any "no config" banner from page-load clears.
