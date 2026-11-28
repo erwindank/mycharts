@@ -537,6 +537,27 @@ with every type Apart). Most mix-up bugs show between two switches.
    the album window.
 8. **Sync.** Every new setting and mark goes in the synced settings list
    (firebase.js), or two devices show different charts.
+9. **Deluxe as a third type.** Code assumes the separable types are only
+   singles and EPs (`SEPARABLE_TYPES = ['single', 'ep']` in app.js): Records
+   per-type columns, per-type chart runs, cert ladders, filter chips, the
+   Soundtrack Number ones pills. Each must learn 'deluxe', or a deluxe set
+   Apart ends up with no history.
+10. **Best Deluxe award.** It picks by title words; the Deluxe type is a mark
+    the user sets. One rule: follow the mark (title words only suggest it),
+    so an unmarked release is no longer nominated as a deluxe.
+
+### Already safe (checked in the code 2026-11-28)
+
+- **Notifications:** new-certification notices only fire for certs dated
+  after the last one told (`certAt` in notifications.js). Plaques a switch
+  adds in the past stay quiet by themselves; only recent ones would notify —
+  the "marked as already told" rule covers those.
+- **Saved awards:** picks are stored by album; the deluxe keeps its own
+  name, so they stay.
+- **Moves:** a moved play ("Only its new songs") leaves the deluxe, so it is
+  never counted twice.
+- **Past weeks:** weeks from before an album came out stay as they are, as
+  long as switch 4 and the release-date rule do not change for period charts.
 
 ## Safety rules for every step
 
