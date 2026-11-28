@@ -97,7 +97,8 @@ function dyHistory() {
 
   const byDay = {};   // ds → { plays, songs: {k: e}, artists: {k: e}, albums: {k: e}, list: [plays] }
   let timedN = 0;
-  const roll = rollupAffectsCharts();
+  // Daily charts are period charts (app.js rollupTargets, RU_PERIOD)
+  const roll = rollupOn(RU_PERIOD);
   for (const p of allPlays) {
     const ds = dayStrOf(p);
     const ms = msOf(p);

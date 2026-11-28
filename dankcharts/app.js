@@ -1961,12 +1961,13 @@ function applyAlbumsFilterByKey(counts) {
    `make(key)` builds a fresh entry in whatever shape the caller keeps. */
 /* `full` = a running total (the All-Time chart): the single's plays from
    before the album's release count too. Left out on period charts. */
+/* `roll` = rollupOn(…) read once by the caller before its loop. The other
+   releases a play counts for come from the shared helper (rollupTargets). */
 function tallyAlbumPlay(map, p, roll, make, full) {
   if (!p.album || p.album === '—') return;
   const ak = albumKeyOf(p);
   (map[ak] || (map[ak] = make(ak, p))).count++;
-  const par = roll ? rollupParentOf(p, full) : null;
-  if (par && par !== ak) (map[par] || (map[par] = make(par, p))).count++;
+  if (roll) for (const par of rollupTargets(p, full ? RU_TOTAL : RU_PERIOD)) (map[par] || (map[par] = make(par, p))).count++;
 }
 
 /* Is the albums chart on screen the combined "All" one while something is
@@ -2146,7 +2147,8 @@ function rollupMap() {
   return _rollupCache;
 }
 
-/* The album a play should ALSO be credited to, or null. Called once per play
+/* INSIDE THE HELPER ONLY — screens ask rollupTargets() below, never this.
+   The album a play should ALSO be credited to, or null. Called once per play
    inside the chart loops at the 'charts' level, so the off path is one string
    comparison and the on path is one Map.get plus one Set.has.
 
@@ -2169,12 +2171,6 @@ function rollupParentOf(p, full) {
   return e.parent;
 }
 
-// Does this play roll up into that particular album? The album modal's filter
-// — the page shows the whole total, so plays from before the release count.
-function rollupBelongsTo(p, albumKey) {
-  return rollupParentOf(p, true) === albumKey;
-}
-
 /* A stand-in for a single's play, filed under the album it rolls up into:
    the album name and key are the album's, everything else (date, song,
    artist, stamps) is read through from the real play. For counting code that
@@ -2187,6 +2183,65 @@ function rolledPlayAs(p, albumKey) {
   r._ak = albumKey;
   r._aa = albumKey.slice(i + 3);
   return r;
+}
+
+/* ─── ONE PLACE THAT DECIDES WHAT A PLAY ALSO COUNTS FOR ─────────────────
+   (ALBUM-ROLLUP-PLAN.md, "Keeping it from tangling" → 1)
+
+   Every screen that adds up plays per release asks this, and nothing counts
+   singles / EPs / deluxes toward an album by itself. That is what lets the
+   switches (each song its own album, EPs, deluxe, sharing between releases,
+   the certification setting…) be built HERE once and reach every chart,
+   record, plaque and window together. tools/rollup/rollup-scan.mjs lists any
+   function that tallies albums without asking; tools/rollup/rollup-check.mjs
+   compares every number against a saved copy.
+
+   rollupTargets(p, purpose) → the OTHER releases (album keys) this play also
+   counts for, besides the release it was played from. Never repeats one, and
+   never holds the play's own release — so `+1 for each` can't count a play
+   twice. Usually empty (the same frozen array every time).
+   rollupOn(purpose) → can anything count for this purpose at all right now?
+   Read once before a loop over the plays; when false, skip the question.
+
+   purpose — what the figure is for, because the rules differ:
+     RU_PERIOD  week / month / day / year charts and everything built from
+                them (runs, peaks, Records, Bubbling Under, New Entries…):
+                a single's play only counts for the album from the album's
+                start date on, so an album can't chart before it existed.
+     RU_TOTAL   running totals on the charts: All-Time, the chart race,
+                insights, play milestones — every play, early ones too.
+     RU_CERT    certifications: plaques, cert wall and badges, notifications.
+                Today the same as RU_TOTAL; switch 8 gives it its own setting.
+     RU_PAGE    a release's own window (total, Tracks, Song Chart, Listening
+                Score, Events order): counts already at "Album page only".
+   Today (no new switch yet) every purpose answers with the one album a
+   single rolls up into, exactly as rollupParentOf() did — only RU_PAGE
+   answers at the "Album page only" level as well. */
+const RU_PERIOD = 'period', RU_TOTAL = 'total', RU_CERT = 'cert', RU_PAGE = 'page';
+const _RU_NONE = Object.freeze([]);
+// One frozen one-item list per album, so the hot chart loops allocate nothing
+const _ruOne = new Map();
+
+function rollupOn(purpose) {
+  return purpose === RU_PAGE ? rollupAffectsModal() : rollupAffectsCharts();
+}
+
+function rollupTargets(p, purpose) {
+  if (!rollupOn(purpose)) return _RU_NONE;
+  const par = rollupParentOf(p, purpose !== RU_PERIOD);
+  if (!par || par === albumKeyOf(p)) return _RU_NONE;
+  let one = _ruOne.get(par);
+  if (!one) { one = Object.freeze([par]); _ruOne.set(par, one); }
+  return one;
+}
+
+/* Every release this play counts for, its own first — for the loops that
+   just add 1 to each. Plays with no album count for nothing. */
+function rollupAllFor(p, purpose) {
+  if (!p.album || p.album === '—') return _RU_NONE;
+  const own = albumKeyOf(p);
+  const more = rollupTargets(p, purpose);
+  return more.length ? [own, ...more] : [own];
 }
 
 // The singles counted toward one album, for the line the album page shows.
@@ -2388,7 +2443,7 @@ async function _ardLookup(album, artist) {
    so it covers every data source and runs once the library is in. Two at a
    time; the charts redraw once, at the end, if any date was found. */
 async function _ardQueueLookups() {
-  if (_ardBusy || !rollupAffectsCharts() || _ardTried.size >= ARD_SESSION_MAX) return;
+  if (_ardBusy || !rollupOn(RU_PERIOD) || _ardTried.size >= ARD_SESSION_MAX) return;
   const map = _ardMap(), now = Date.now(), want = [];
   const parents = new Set();
   for (const e of rollupMap().values()) parents.add(e.parent);
@@ -10006,7 +10061,8 @@ function buildRecords() {
   // (albumBucketsOn: a left-out type has to be dropped here too)
   const _recSepOn = albumBucketsOn();
   // Read once: do singles lend their plays to their album on the charts?
-  const _recRoll = rollupAffectsCharts();
+  // (the shared helper, rollupTargets — period charts here)
+  const _recRoll = rollupOn(RU_PERIOD);
   function buildPeriodRecords(pt, playsMap, keys, sizeSongs, sizeArtists, sizeAlbums) {
     let prevSong = {}, prevArtist = {}, prevAlbum = {};
     const everSong = new Set(), everArtist = new Set(), everAlbum = new Set();
@@ -10035,8 +10091,7 @@ function buildRecords() {
              period, exactly as _buildChartRunFull() does. Without it the
              albums #1 here could differ from the one on the weekly chart. The
              single keeps its own entry and figure. */
-          const par = _recRoll ? rollupParentOf(p) : null;
-          if (par && par !== ak) {
+          if (_recRoll) for (const par of rollupTargets(p, RU_PERIOD)) {
             if (!lc[par]) {
               const pi = par.lastIndexOf('|||');
               lc[par] = { count: 0, album: par.slice(0, pi), artist: par.slice(pi + 3), firstAchieved: p.date };
@@ -10239,8 +10294,7 @@ function buildRecords() {
           if (nl[ak]) nl[ak].plays++;
           // A new album also gets the plays its singles lend it, as on the
           // New Albums chart (renderNewEntries' _neCredit).
-          const par = _recRoll ? rollupParentOf(p) : null;
-          if (par && par !== ak && nl[par]) nl[par].plays++;
+          if (_recRoll) for (const par of rollupTargets(p, RU_PERIOD)) if (nl[par]) nl[par].plays++;
         }
       }
       for (const pk of keys) {
@@ -10437,8 +10491,7 @@ function buildRecords() {
       /* While singles count toward their album on the charts, the album's
          play milestones count them too — a running total, so the single's
          early plays as well, the same figure the album certifies on. */
-      const par = _recRoll ? rollupParentOf(p, true) : null;
-      if (par && par !== ak) albumMilestone(par, p);
+      if (_recRoll) for (const par of rollupTargets(p, RU_TOTAL)) albumMilestone(par, p);
     }
   }
 
@@ -10618,7 +10671,7 @@ function buildRecords() {
      another Diamond on the same record, the way the album modal already
      labels 2× and 3× Diamond. Gold and Platinum are earned once. */
   const certSongItems = {}, certAlbumItems = {};
-  const _certRoll = rollupAffectsCharts();
+  const _certRoll = rollupOn(RU_CERT);
   const certCross = function (n, cfg) {
     // Diamond is tested first so a configuration where plat === diamond still
     // awards the higher tier instead of stopping at Platinum.
@@ -10679,8 +10732,7 @@ function buildRecords() {
          separately off the same listening. */
       if (_certRoll) {
         // Certifications count every play, from before the release too.
-        const par = rollupParentOf(p, true);
-        if (par && par !== ak) {
+        for (const par of rollupTargets(p, RU_CERT)) {
           const pi = par.lastIndexOf('|||');
           const pAlbum = par.slice(0, pi), pArtist = par.slice(pi + 3);
           const pKind = certKindFor(pAlbum, pArtist);
@@ -17971,7 +18023,7 @@ function renderNewEntries(plays, start, end) {
   const albumCounts = {};
   // A new album's figure includes the plays its singles lend it, as on the
   // albums chart above — otherwise the same album shows two different totals.
-  const _neRoll = rollupAffectsCharts();
+  const _neRoll = rollupOn(RU_PERIOD);
   const _neCredit = (ak, p) => {
     const first = albumFirst[ak];
     if (!(first && first >= start && first <= end)) return;
@@ -17988,8 +18040,7 @@ function renderNewEntries(plays, start, end) {
     if (!p.album || p.album === '—') continue;
     const ak = albumKeyOf(p);
     _neCredit(ak, p);
-    const par = _neRoll ? rollupParentOf(p) : null;
-    if (par && par !== ak) _neCredit(par, p);
+    if (_neRoll) for (const par of rollupTargets(p, RU_PERIOD)) _neCredit(par, p);
   }
   // New Entries follows the chart it sits under: while the singles bucket is
   // on show, a new album is not a new entry on it.
@@ -19061,14 +19112,13 @@ function renderAll() {
     const albumCounts21 = {};
     // Counted the way the albums chart counts: while singles count toward
     // their album, from the album's release on (a period, not a running total)
-    const _aotmRoll = rollupAffectsCharts();
+    const _aotmRoll = rollupOn(RU_PERIOD);
     for (const p of allPlays) {
       const d = tzDateOf(p);
       if (d >= albumotmStart && d <= end && p.album && p.album !== '—') {
         const ak = albumKeyOf(p);
         albumCounts21[ak] = (albumCounts21[ak] || 0) + 1;
-        const par = _aotmRoll ? rollupParentOf(p) : null;
-        if (par && par !== ak) albumCounts21[par] = (albumCounts21[par] || 0) + 1;
+        if (_aotmRoll) for (const par of rollupTargets(p, RU_PERIOD)) albumCounts21[par] = (albumCounts21[par] || 0) + 1;
       }
     }
     let albumotmKey = null, albumotmCount = 0;
@@ -19325,10 +19375,11 @@ function buildArtistsFull(plays, ms) {
 
 function buildAlbumsFull(plays, ms) {
   let counts = {};
-  const roll = rollupAffectsCharts();
   // Yearly is a period chart (singles count from the album's release on);
   // All-Time is a running total and counts all of them.
   const rollFull = currentPeriod === 'alltime';
+  const rollFor = rollFull ? RU_TOTAL : RU_PERIOD;
+  const roll = rollupOn(rollFor);
   for (const p of plays) {
     if (!p.album || p.album === '—') continue;
     const k = albumKeyOf(p);
@@ -19339,8 +19390,7 @@ function buildAlbumsFull(plays, ms) {
        counted toward. Deliberate: the single keeps its own entry and its own
        figure, and the album's entry reflects the plays its song actually got.
        Nothing sums these rows, so the overlap stays on the entries. */
-    const par = roll ? rollupParentOf(p, rollFull) : null;
-    if (par && par !== k) {
+    if (roll) for (const par of rollupTargets(p, rollFor)) {
       if (!counts[par]) {
         const i = par.lastIndexOf('|||');
         counts[par] = { album: par.slice(0, i), artist: par.slice(i + 3), count: 0, tracks: new Set(), firstAchieved: p.date };
@@ -21041,7 +21091,7 @@ function _crBucketAlbums(albums) {
 function _buildChartRunFull(period) {
   const periodMap = {};
   const _isYear = period === 'year';
-  const _crRoll = rollupAffectsCharts();
+  const _crRoll = rollupOn(RU_PERIOD);
   for (const p of allPlays) {
     let key;
     if (period === 'week') key = playWeekKeyOf(p);
@@ -21069,8 +21119,8 @@ function _buildChartRunFull(period) {
        play happened in — which is why the roll-up is applied here rather than
        added to a finished total: a single played this week lifts the album
        this week, not across the whole run. */
-    const _par = (_crRoll && _hasAlbum) ? rollupParentOf(p) : null;
-    if (_par && _par !== ak) {
+    const _pars = (_crRoll && _hasAlbum) ? rollupTargets(p, RU_PERIOD) : _RU_NONE;
+    for (const _par of _pars) {
       if (!pm.albums[_par]) {
         const _i = _par.lastIndexOf('|||');
         pm.albums[_par] = { count: 0, firstAchieved: p.date, _album: _par.slice(0, _i), _artist: _par.slice(_i + 3) };
@@ -21094,7 +21144,7 @@ function _buildChartRunFull(period) {
         if (!pm.yrMonths.albums[ak]) pm.yrMonths.albums[ak] = new Set();
         pm.yrMonths.albums[ak].add(mo);
       }
-      if (_par && _par !== ak) {
+      for (const _par of _pars) {
         if (!pm.yrMonths.albums[_par]) pm.yrMonths.albums[_par] = new Set();
         pm.yrMonths.albums[_par].add(mo);
       }
@@ -21440,7 +21490,7 @@ function _crLive() {
   if (_crLiveCache && _crLiveCache.sig === sig) return _crLiveCache;
   const day = { songs: {}, artists: {}, albums: {} }, pace = { songs: {}, artists: {}, albums: {} };
   const since = Date.now() - CR_PACE_DAYS * 86400000;
-  const roll = rollupAffectsCharts();
+  const roll = rollupOn(RU_PERIOD);
   const bump = (m, k) => { m[k] = (m[k] || 0) + 1; };
   for (const p of allPlays) {
     if (+p.date < since) continue;
@@ -21449,9 +21499,9 @@ function _crLive() {
     bump(pace.songs, sk); if (isDay) bump(day.songs, sk);
     for (const a of p.artists) { bump(pace.artists, a); if (isDay) bump(day.artists, a); }
     if (p.album && p.album !== '—') {
-      const ak = albumKeyOf(p), par = roll ? rollupParentOf(p) : null;
+      const ak = albumKeyOf(p);
       bump(pace.albums, ak); if (isDay) bump(day.albums, ak);
-      if (par && par !== ak) { bump(pace.albums, par); if (isDay) bump(day.albums, par); }
+      if (roll) for (const par of rollupTargets(p, RU_PERIOD)) { bump(pace.albums, par); if (isDay) bump(day.albums, par); }
     }
   }
   // Days left in each period, counting what is left of today
@@ -22538,7 +22588,7 @@ function navigateToCrChart(period, periodKey) {
 // Handles 'week', 'month' and 'year' — All-Time has no previous period.
 function buildPeriodStats(period) {
   const now = tzNow();
-  const _bpRoll = rollupAffectsCharts();
+  const _bpRoll = rollupOn(RU_PERIOD);
   let curKey, prevKey;
 
   if (period === 'week') {
@@ -22770,7 +22820,7 @@ function buildAllTimePeaks(forView) {
 
   // Albums — rank within top chartSizeAllTime
   const lp = {};
-  const _atRoll = rollupAffectsCharts();
+  const _atRoll = rollupOn(RU_TOTAL);
   // All-Time is a running total, so the early single plays count (full).
   for (const p of allPlays) tallyAlbumPlay(lp, p, _atRoll, () => ({ count: 0, firstAchieved: p.date }), true);
   /* Separated types are their own all-time chart, so a single's all-time rank
@@ -22805,7 +22855,7 @@ function buildPeriodPeaks(period) {
   }
 
   const periodMap = {};
-  const _ppRoll = rollupAffectsCharts();
+  const _ppRoll = rollupOn(RU_PERIOD);
 
   for (const p of allPlays) {
     // All three branches read a cached stamp; none needs a Date object built.
@@ -22900,7 +22950,7 @@ function buildCumulativeMapsForPeriod(endDate) {
      early ones too (full), the same figure the album page, the All-Time chart
      and Records certify on. Was the album's own plays only, so a period chart
      showed a lower plaque than everywhere else. */
-  const roll = rollupAffectsCharts();
+  const roll = rollupOn(RU_CERT);
   for (const p of allPlays) {
     if (p.date > endDate) continue;
     const sk = songKey(p);
@@ -22908,8 +22958,7 @@ function buildCumulativeMapsForPeriod(endDate) {
     for (const a of p.artists) artists[a] = (artists[a] || 0) + 1;
     const ak = albumKeyOf(p);
     albums[ak] = (albums[ak] || 0) + 1;
-    const par = roll ? rollupParentOf(p, true) : null;
-    if (par && par !== ak) albums[par] = (albums[par] || 0) + 1;
+    if (roll) for (const par of rollupTargets(p, RU_CERT)) albums[par] = (albums[par] || 0) + 1;
     if (!songAlbumCounts[sk]) songAlbumCounts[sk] = {};
     songAlbumCounts[sk][ak] = (songAlbumCounts[sk][ak] || 0) + 1;
   }
@@ -23173,15 +23222,14 @@ function renderArtists(plays, peaks, monthlyStats) {
 function renderAlbums(plays, peaks, monthlyStats) {
   _eaPeriodPlays = plays;   // the album ▶ sample plays its most played song in this period
   let counts = {};
-  const roll = rollupAffectsCharts();
+  const roll = rollupOn(RU_PERIOD);
   for (const p of plays) {
     const k = albumKeyOf(p);
     if (!counts[k]) counts[k] = { album: p.album, artist: albumArtist(p), count: 0, tracks: new Set(), firstAchieved: p.date };
     counts[k].count++;
     counts[k].tracks.add(p.title);
     // Same double-credit as buildAlbumsFull(); see the comment there.
-    const par = roll ? rollupParentOf(p) : null;
-    if (par && par !== k) {
+    if (roll) for (const par of rollupTargets(p, RU_PERIOD)) {
       if (!counts[par]) {
         const i = par.lastIndexOf('|||');
         counts[par] = { album: par.slice(0, i), artist: par.slice(i + 3), count: 0, tracks: new Set(), firstAchieved: p.date };
@@ -23299,7 +23347,7 @@ function _buildBuChartRunFull() {
 
   // Collect weekly play counts for all entries
   const periodMap = {};
-  const _buRoll = rollupAffectsCharts();
+  const _buRoll = rollupOn(RU_PERIOD);
   for (const p of allPlays) {
     const pk = playWeekKeyOf(p);
     if (!periodMap[pk]) periodMap[pk] = { songs: {}, artists: {}, albums: {} };
@@ -26089,7 +26137,7 @@ function renderOffChart(type, plays, periodStats, buPool, lowestChartCount) {
        lends its album. Without that credit an album sitting at #10 on screen
        was re-ranked here a couple of plays short, fell below the cutoff and
        was listed as having dropped out while still on the chart. */
-    const roll = rollupAffectsCharts();
+    const roll = rollupOn(RU_PERIOD);
     for (const p of plays) tallyAlbumPlay(counts, p, roll, () => ({ count: 0, firstAchieved: p.date }));
   }
   /* Off the Chart reports who fell out of the chart above it, so it has to be
@@ -31846,7 +31894,7 @@ function openArtistModal(artistName) {
      title lookup for song rows (songAlbumKey). */
   const albumCounts = {};
   const albumByName = {};
-  const _amRoll = rollupAffectsModal();   // same switch as the album page
+  const _amRoll = rollupOn(RU_PAGE);   // same switch as the album page
   for (const p of artistPlays) {
     if (!p.album || p.album === '—') continue;
     const k = albumKeyOf(p);
@@ -31868,8 +31916,7 @@ function openArtistModal(artistName) {
        plaque, the favourite album and the album certification count) uses the
        same figure as the album page: every play of its single, early ones too.
        The single keeps its own row and its own count. */
-    const par = _amRoll ? rollupParentOf(p, true) : null;
-    if (par && par !== k) {
+    if (_amRoll) for (const par of rollupTargets(p, RU_PAGE)) {
       if (!albumCounts[par]) {
         const pi = par.lastIndexOf('|||');
         const pAlbum = par.slice(0, pi), pCredit = par.slice(pi + 3);
@@ -31891,7 +31938,7 @@ function openArtistModal(artistName) {
   /* The figure each album certifies on — the same rule as the album window:
      the merged total at "Charts too", the album's own plays otherwise (at
      "Album page only" the row still shows the merged total). */
-  const _amCertRoll = rollupAffectsCharts();
+  const _amCertRoll = rollupOn(RU_CERT);
   for (const a of Object.values(albumCounts)) a.certCount = _amCertRoll ? a.count : a.ownCount;
   const everyAlbumSorted = Object.values(albumCounts).sort((a, b) => b.count - a.count);
   const allAlbumsSorted = everyAlbumSorted.filter(a => a.own);
@@ -32432,18 +32479,19 @@ function openAlbumModal(albumKey) {
      — first and last played, the track list, the streaks, the per-track share,
      the certification — comes out merged without any of them being told about
      it. Only shared tracks roll up, so the totals still add up down the page. */
-  const albumPlays = rollupAffectsModal()
-    ? allPlays.filter(p => albumKeyOf(p) === albumKey || rollupBelongsTo(p, albumKey))
+  const albumPlays = rollupOn(RU_PAGE)
+    ? allPlays.filter(p => albumKeyOf(p) === albumKey || rollupTargets(p, RU_PAGE).includes(albumKey))
     : allPlays.filter(p => albumKeyOf(p) === albumKey);
   const totalPlays = albumPlays.length;
   // The singles folded in, for the line under the title that says so.
-  const rolledSingles = rollupAffectsModal() ? rollupSourcesFor(albumKey) : [];
+  const rolledSingles = rollupOn(RU_PAGE) ? rollupSourcesFor(albumKey) : [];
   /* The figure the album certifies on. At "Charts too" that is the merged
      total, the same as Records and the wall. At "Album page only" the page
      still shows the single's plays, but the plaque counts the album's own
      plays — before, it counted the single too and so disagreed with Records. */
-  const certPlays = rollupAffectsCharts() ? totalPlays
-    : (rolledSingles.length ? albumPlays.filter(p => albumKeyOf(p) === albumKey).length : totalPlays);
+  const certPlays = rollupOn(RU_CERT)
+    ? allPlays.filter(p => albumKeyOf(p) === albumKey || rollupTargets(p, RU_CERT).includes(albumKey)).length
+    : albumPlays.filter(p => albumKeyOf(p) === albumKey).length;
   const ek = encodeURIComponent(albumKey);
 
   // Tracks — allPlays sorted newest→oldest, so first = lastPlayed, last = firstPlayed
@@ -32612,7 +32660,7 @@ function openAlbumModal(albumKey) {
        font and the reader's language; the real date box is hidden behind
        "Change", which opens the browser's picker. */
     let dateRow = '';
-    if (rolledSingles.length && rollupAffectsCharts()) {
+    if (rolledSingles.length && rollupOn(RU_PERIOD)) {
       const info = albumChartStartInfo(albumKey);
       if (info && isFinite(info.ms)) {
         const jsKey = esc(JSON.stringify(albumKey));
@@ -34139,7 +34187,7 @@ function buildRaceFrames() {
   const pickOf = {};
   // One play toward one album's bar (p may be a single's play filed under its
   // album, see rolledPlayAs)
-  const _raceRoll = raceType === 'albums' && rollupAffectsCharts();
+  const _raceRoll = raceType === 'albums' && rollupOn(RU_TOTAL);
   const raceAlbumPlay = p => {
     if (only && !only.has(albumKeyOf(p))) return;
     // Unless picked by hand, Apart / left-out singles and EPs don't race as albums
@@ -34172,8 +34220,7 @@ function buildRaceFrames() {
         /* While singles count toward their album on the charts, the album
            races on the same figure: the race is a running total, like the
            All-Time chart, so every play of the single counts (full). */
-        const par = (_raceRoll && p.album && p.album !== '—') ? rollupParentOf(p, true) : null;
-        if (par && par !== albumKeyOf(p)) raceAlbumPlay(rolledPlayAs(p, par));
+        if (_raceRoll && p.album && p.album !== '—') for (const par of rollupTargets(p, RU_TOTAL)) raceAlbumPlay(rolledPlayAs(p, par));
       }
     }
     const ranked = Object.entries(totals).sort((a, b) => b[1] - a[1]);
@@ -35439,7 +35486,7 @@ function buildCertTimeline() {
      included (full) — the same as Records (computeRecords) and the album page.
      Was the album's own plays only, so the wall, "Certified this period" and
      the notification came late or never for an album with a big lead single. */
-  const roll = rollupAffectsCharts();
+  const roll = rollupOn(RU_CERT);
 
   for (let i = allPlays.length - 1; i >= 0; i--) {
     const p = allPlays[i];
@@ -35457,8 +35504,7 @@ function buildCertTimeline() {
          Worked out once per release, on its first play. */
       touchAlbum(ak, p.album, aa, p);
       // The same play also counts toward the album its single rolled up into
-      const par = roll ? rollupParentOf(p, true) : null;
-      if (par && par !== ak) {
+      if (roll) for (const par of rollupTargets(p, RU_CERT)) {
         const pi = par.lastIndexOf('|||');
         touchAlbum(par, par.slice(0, pi), par.slice(pi + 3), p);
       }
@@ -48488,11 +48534,12 @@ function _altRanking(album, artist) {
   const all = currentPeriod === 'alltime';
   const range = all ? null : getDateRange();
   const s = all ? 0 : +range.start, e = all ? 0 : +range.end;
-  const roll = rollupAffectsCharts();
+  const rollFor = all ? RU_TOTAL : RU_PERIOD;
+  const roll = rollupOn(rollFor);
   const byTitle = new Map();
   for (const p of (all ? atPlays() : allPlays)) {
     // All-Time counts the single's early plays too; a period only from the release on
-    if (albumKeyOf(p) !== ak && !(roll && rollupParentOf(p, all) === ak)) continue;
+    if (albumKeyOf(p) !== ak && !(roll && rollupTargets(p, rollFor).includes(ak))) continue;
     if (!all) { const m = tzMsOf(p); if (m < s || m > e) continue; }
     let row = byTitle.get(p.title);
     if (!row) { row = { title: p.title, artist: p.artist, album: p.album, key: songKey(p), count: 0 }; byTitle.set(p.title, row); }
@@ -51152,13 +51199,13 @@ function _rk(p) { return _pk(p); }
    unchanged. Only albums proper receive them (a single or EP set Apart is not
    an album here). Empty when the switch is off. */
 function _awardsRolledPlays(plays) {
-  if (!rollupAffectsCharts()) return [];
+  if (!rollupOn(RU_PERIOD)) return [];
   const out = [];
   for (const p of plays) {
     if (!p.album || p.album === '—') continue;
-    const par = rollupParentOf(p);
-    if (!par || par === albumKeyOf(p) || !isAlbumProperKey(par)) continue;
-    out.push(rolledPlayAs(p, par));
+    for (const par of rollupTargets(p, RU_PERIOD)) {
+      if (isAlbumProperKey(par)) out.push(rolledPlayAs(p, par));
+    }
   }
   return out;
 }
@@ -60731,7 +60778,7 @@ function stRenderTopCharts(plays) {
   // Albums, the way the albums chart counts them: roll-up credit when singles
   // count toward their album on the charts, and singles / EPs that are
   // separated in Settings → Releases in lists of their own (not in Top Albums)
-  const roll = rollupAffectsCharts();
+  const roll = rollupOn(RU_PERIOD);
   const albumMap = {};
   for (const p of plays) tallyAlbumPlay(albumMap, p, roll, k => {
     const [album, artist] = k.split('|||');

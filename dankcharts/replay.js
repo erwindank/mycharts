@@ -102,8 +102,8 @@ function _crpCredits(type, p, roll, want) {
   if (type === 'artists') return p.artists || [];
   if (!p.album || p.album === '—') return [];
   const ak = albumKeyOf(p), out = [ak];
-  const par = roll ? rollupParentOf(p) : null;
-  if (par && par !== ak) out.push(par);
+  // A replay is a period chart (app.js rollupTargets, RU_PERIOD)
+  if (roll) for (const par of rollupTargets(p, RU_PERIOD)) out.push(par);
   return want ? out.filter(k => albumBucketOfKey(k) === want) : out;
 }
 
@@ -150,7 +150,7 @@ function _crpRange(plays, period, running) {
 }
 
 function _crpModel(type, d) {
-  const roll = type === 'albums' && rollupAffectsCharts();
+  const roll = type === 'albums' && rollupOn(RU_PERIOD);
   const want = type === 'albums' ? albumsFilterBucket() : null;
   const pr = _crpRange(d.prev, d.period, false);
   const cr = _crpRange(d.curr, d.period, true);

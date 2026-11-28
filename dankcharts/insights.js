@@ -184,7 +184,8 @@ function _atiCompute(type, items, N) {
   const cut = +yearAgo;
   const before = [];
   const uniq = new Set();
-  const roll = type === 'albums' && typeof rollupAffectsCharts === 'function' && rollupAffectsCharts();
+  // All-Time is a running total (app.js rollupTargets, RU_TOTAL)
+  const roll = type === 'albums' && typeof rollupOn === 'function' && rollupOn(RU_TOTAL);
   let earliest = Infinity;
   /* Plays that count toward any entry, each counted once. Summing the
      entries' play counts double-counts a duet on the artists chart (both
@@ -220,9 +221,11 @@ function _atiCompute(type, items, N) {
       if (e) e.times.push(m);
       // A single's play also counts toward its album when roll-up is on (as in buildAlbumsFull).
       // All-Time counts every play, from before the album's release too (full).
-      const par = roll ? rollupParentOf(p, true) : null;
-      const e2 = par && par !== k ? byKey.get(par) : null;
-      if (e2) e2.times.push(m);
+      let e2 = null;
+      if (roll) for (const par of rollupTargets(p, RU_TOTAL)) {
+        const x = byKey.get(par);
+        if (x) { x.times.push(m); e2 = x; }
+      }
       if (e || e2) playsOnce++;
     }
   }

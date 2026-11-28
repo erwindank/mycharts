@@ -186,7 +186,8 @@ function _asBuild() {
   const now = Date.now();
   const songs = new Map();   // songKey → raw facts
   const rels = new Map();    // albumKey → raw facts
-  const roll = (typeof rollupAffectsModal === 'function') && rollupAffectsModal();
+  // The album page's figure (app.js rollupTargets, RU_PAGE)
+  const roll = (typeof rollupOn === 'function') && rollupOn(RU_PAGE);
 
   // Walk 1: plays, first / last play, months, an album's tracks
   for (let i = 0; i < plays.length; i++) {
@@ -214,8 +215,7 @@ function _asBuild() {
     // A single's plays also count toward its album's certification when the
     // roll-up setting says so — the same total the album page shows
     if (roll) {
-      const par = rollupParentOf(p, true);
-      if (par && par !== ak) {
+      for (const par of rollupTargets(p, RU_PAGE)) {
         let pr = rels.get(par);
         if (!pr) rels.set(par, pr = { plays: 0, certPlays: 0, first: t, last: t, months: new Set(), late6: false, late12: false, tracks: new Map() });
         pr.certPlays++;

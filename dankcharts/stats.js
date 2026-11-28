@@ -120,7 +120,8 @@ function _sxTally(fromTs, toTs, trend) {
   const bArtists = trend ? Array.from({ length: nB }, () => new Set()) : null;
   const bAlbums = trend ? Array.from({ length: nB }, () => new Set()) : null;
   const dayKey = _sxDayKeyer();
-  const roll = rollupAffectsCharts();   // singles count toward their album
+  // Singles count toward their album: a period figure (app.js rollupTargets, RU_PERIOD)
+  const roll = rollupOn(RU_PERIOD);
   for (const p of allPlays) {
     const d = tzDateOf(p), ts = d.getTime();
     if (ts < fromTs || ts > toTs) continue;
@@ -142,8 +143,8 @@ function _sxTally(fromTs, toTs, trend) {
       /* While singles count toward their album on the charts, the top albums
          count them too — from the album's release on, like a period chart.
          The single still counts as its own release in the tile above. */
-      const par = roll ? rollupParentOf(p) : null;
-      if (par && par !== ak && isAlbumProperKey(par)) {
+      if (roll) for (const par of rollupTargets(p, RU_PERIOD)) {
+        if (!isAlbumProperKey(par)) continue;
         const ao = albumPlays.get(par);
         if (ao) ao.n++; else albumPlays.set(par, { n: 1, p: rolledPlayAs(p, par) });
       }

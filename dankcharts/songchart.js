@@ -141,8 +141,9 @@
     if (st.kind === 'artist') list = allPlays.filter(p => p.artists.includes(st.arg));
     else {
       const ak = st.arg;
-      list = (typeof rollupAffectsModal === 'function' && rollupAffectsModal())
-        ? allPlays.filter(p => albumKeyOf(p) === ak || rollupBelongsTo(p, ak))
+      // The album page's plays (app.js rollupTargets, RU_PAGE)
+      list = (typeof rollupOn === 'function' && rollupOn(RU_PAGE))
+        ? allPlays.filter(p => albumKeyOf(p) === ak || rollupTargets(p, RU_PAGE).includes(ak))
         : allPlays.filter(p => albumKeyOf(p) === ak);
     }
     return (st.plays = list.reverse());    // allPlays is newest first; this is oldest first
