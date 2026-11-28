@@ -49565,12 +49565,156 @@ html.lsx-open { overflow: hidden; }
    ═══════════════════════════════════════════════════════════════ */
 .dc-modal.nt-box { max-width: 500px; }
 .nt-box .dc-frame-icon { background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 8%, transparent)); }
-/* The one-time album-counting heads-up (notifications.js ntRollupSoonCheck):
-   same frame as Notifications, short paragraphs of plain text */
-.dc-modal.nt-soon-box { max-width: 460px; }
-.nt-soon-box .dc-frame-icon { background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 8%, transparent)); }
-.nt-soon-body p { margin: 0 0 12px; font-size: var(--fs-sm); line-height: 1.55; color: var(--text); }
-.nt-soon-body p:last-child { margin-bottom: 0; color: var(--text2); }
+/* ═══════════════════════════════════════════════════════════════
+   ALBUM-COUNTING HEADS-UP (#ntSoonModal, notifications.js ntRollupSoonCheck)
+   A one-time "coming soon" note, so it should feel like good news, not a
+   warning. Styled like a record-sleeve liner note: a small scene on top
+   (single / EP / deluxe records sending dotted lines into an album whose
+   vinyl slides out of its sleeve), then a pill, a big display headline and
+   three short points with emoji tiles. Every colour is a theme token, so
+   all themes (light ones too) follow; the vinyl is always near-black, like
+   a real record, mixed from --bg.
+   ═══════════════════════════════════════════════════════════════ */
+.dc-modal.nt-soon-box { max-width: 470px; position: relative; }
+
+/* ── The scene ───────────────────────────────────────────────── */
+.nt-soon-hero {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  height: 168px; flex-shrink: 0;
+  padding: 0 var(--sp-5);
+  overflow: hidden;
+  /* Stage light from the album side, a cooler wash from the records side,
+     plus a faint diagonal groove pattern like the inside of a gatefold */
+  background:
+    radial-gradient(120% 140% at 82% 50%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%),
+    radial-gradient(90% 120% at 8% 10%, color-mix(in srgb, var(--teal) 14%, transparent), transparent 55%),
+    repeating-linear-gradient(-12deg, transparent 0 7px, color-mix(in srgb, var(--text) 3%, transparent) 7px 8px),
+    var(--bg2);
+  border-bottom: 1px solid var(--border);
+}
+/* Film grain over it, so the gradients don't look flat */
+.nt-soon-hero::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+}
+.nt-soon-srcs { display: flex; flex-direction: column; gap: 10px; position: relative; z-index: 1; }
+.nt-soon-src { display: flex; align-items: center; gap: 8px; height: 30px; }
+.nt-soon-src b {
+  font: 600 10px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--c); min-width: 50px;
+}
+/* A record: coloured label, spindle hole ring, a shine, and grooves */
+.nt-soon-rec, .nt-soon-vinyl {
+  display: block; border-radius: 50%; flex-shrink: 0;
+  background:
+    radial-gradient(circle, var(--c, var(--accent)) 0 22%, color-mix(in srgb, var(--bg) 12%, #000) 23% 27%, transparent 28%),
+    conic-gradient(from 30deg, transparent 0 40deg, color-mix(in srgb, #fff 14%, transparent) 60deg, transparent 80deg 220deg, color-mix(in srgb, #fff 9%, transparent) 240deg, transparent 260deg),
+    repeating-radial-gradient(circle, color-mix(in srgb, var(--bg) 10%, #000) 0 1.5px, color-mix(in srgb, var(--bg) 24%, #000) 1.5px 2.5px);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c, var(--accent)) 45%, transparent),
+              0 4px 14px color-mix(in srgb, var(--c, var(--accent)) 28%, transparent);
+}
+.nt-soon-rec { width: 30px; height: 30px; }
+
+/* The dotted lines: each fades in after its record, then the dots keep
+   drifting toward the album, slowly, so the scene feels alive */
+.nt-soon-flow { width: 64px; height: 120px; flex-shrink: 0; overflow: visible; position: relative; z-index: 1; }
+.nt-soon-flow path {
+  fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round;
+  stroke-dasharray: 0.1 6; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 60%, transparent));
+}
+
+/* The album: a square sleeve with its record half out to the right */
+.nt-soon-album { position: relative; width: 138px; height: 96px; flex-shrink: 0; z-index: 1; }
+.nt-soon-vinyl { position: absolute; top: 4px; left: 44px; width: 88px; height: 88px; --c: var(--gold1); }
+.nt-soon-sleeve {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 96px;
+  border-radius: 6px;
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #fff 18%, transparent), transparent 40%),
+    linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 40%, transparent),
+              inset 0 0 0 1px color-mix(in srgb, #fff 18%, transparent);
+  display: flex; align-items: flex-end; padding: 9px;
+}
+.nt-soon-sleeve b { font: 800 15px/1 var(--font-display); letter-spacing: -.02em; color: var(--on-accent); }
+/* A little cover art so the sleeve isn't a blank square: a rising sun of
+   rings in the top corner and a thin rule over the title, both in the
+   sleeve's own text colour so they follow every theme */
+.nt-soon-sleeve { overflow: hidden; }
+.nt-soon-sleeve::before {
+  content: ''; position: absolute; top: -26px; right: -26px; width: 78px; height: 78px; border-radius: 50%;
+  background: repeating-radial-gradient(circle, color-mix(in srgb, var(--on-accent) 30%, transparent) 0 2px, transparent 2px 7px);
+}
+.nt-soon-sleeve::after {
+  content: ''; position: absolute; left: 9px; right: 9px; bottom: 30px; height: 2px; border-radius: 2px;
+  background: color-mix(in srgb, var(--on-accent) 45%, transparent);
+}
+.nt-soon-sleeve b { position: relative; }
+
+/* ── The words ───────────────────────────────────────────────── */
+/* The ✕ floats over the scene (no header row any more) */
+.nt-soon-x { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.nt-soon-body { padding-top: var(--sp-5); }
+.nt-soon-pill {
+  display: inline-block; margin-bottom: 10px; padding: 4px 9px; border-radius: 999px;
+  font: 600 10px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.nt-soon-title {
+  margin: 0 0 8px; font: 800 1.55rem/1.08 var(--font-display); letter-spacing: -.03em; color: var(--text);
+  text-wrap: balance;
+}
+.nt-soon-lede { margin: 0 0 var(--sp-4); font-size: var(--fs-sm); line-height: 1.55; color: var(--text2); text-wrap: pretty; }
+.nt-soon-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.nt-soon-points li {
+  display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px;
+  border-radius: var(--r-md); background: color-mix(in srgb, var(--bg3) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.nt-soon-emo {
+  display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0;
+  border-radius: 10px; font-size: 17px; line-height: 1;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.nt-soon-points b { display: block; font-size: var(--fs-sm); font-weight: 650; color: var(--text); margin: 1px 0 2px; }
+.nt-soon-points small { display: block; font-size: var(--fs-xs); line-height: 1.45; color: var(--text2); }
+
+/* ── One orchestrated entrance, only while the window opens ──────
+   sleeve pops → records pop in one by one → their lines appear → the vinyl
+   slides out of the sleeve → the three points rise in. Afterwards only the
+   dots keep drifting. */
+#ntSoonModal.open .nt-soon-rec { animation: ntSoonPop 420ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(120ms + var(--i) * 90ms); }
+#ntSoonModal.open .nt-soon-src b { animation: ntSoonFade 360ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: calc(200ms + var(--i) * 90ms); }
+#ntSoonModal.open .nt-soon-flow path {
+  animation: ntSoonFade 300ms ease both, ntSoonDrift 1.6s linear infinite;
+  animation-delay: calc(380ms + var(--i) * 90ms), 0s;
+}
+#ntSoonModal.open .nt-soon-sleeve { animation: ntSoonPop 460ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: 80ms; }
+#ntSoonModal.open .nt-soon-vinyl { animation: ntSoonSlide 900ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: 650ms; }
+#ntSoonModal.open .nt-soon-points li { animation: ntSoonRise 420ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: calc(300ms + var(--i) * 70ms); }
+@keyframes ntSoonPop   { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: none; } }
+@keyframes ntSoonFade  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ntSoonRise  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* Out of the sleeve, turning as it goes, like pulling out a real record */
+@keyframes ntSoonSlide { from { transform: translateX(-40px) rotate(-120deg); } to { transform: none; } }
+@keyframes ntSoonDrift { to { stroke-dashoffset: -12.2; } }
+@media (prefers-reduced-motion: reduce) {
+  #ntSoonModal.open .nt-soon-rec, #ntSoonModal.open .nt-soon-src b, #ntSoonModal.open .nt-soon-flow path,
+  #ntSoonModal.open .nt-soon-sleeve, #ntSoonModal.open .nt-soon-vinyl, #ntSoonModal.open .nt-soon-points li { animation: none; }
+}
+/* Small phones: a slightly smaller scene so it fits 360px screens */
+@media (max-width: 400px) {
+  .nt-soon-hero { height: 150px; padding: 0 var(--sp-3); }
+  .nt-soon-src b { min-width: 44px; font-size: 9px; }
+  .nt-soon-flow { width: 44px; }
+  .nt-soon-album { width: 124px; }
+  .nt-soon-sleeve { width: 84px; }
+  .nt-soon-vinyl { width: 76px; height: 76px; left: 42px; top: 10px; }
+  .nt-soon-title { font-size: 1.35rem; }
+}
 .nt-body { max-height: min(62vh, 580px); overflow-y: auto; padding: 0 var(--sp-3) var(--sp-3); }
 .nt-tabs {
   position: sticky;

@@ -27,13 +27,13 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1122">
+  <link rel="stylesheet" href="style.css?v=1124">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=5">
   <!-- All scripts are deferred so the page paints without waiting on them.
        defer preserves execution order, which matters: translations → Chart.js →
        hammer → zoom plugin → firebase SDKs → firebase.js → app.js (in body). -->
-  <script defer src="translations.js?v=496"></script>
+  <script defer src="translations.js?v=497"></script>
   <!-- Only the visitor's own language is downloaded (translations.js holds
        English). This writes a defer tag for the saved language right here, so
        it runs straight after translations.js and before app.js, and the page
@@ -41,7 +41,7 @@
        whenever translations.es / pt-BR / pt-PT .js change (setup-guide.html
        has the same line). -->
   <script>
-    window.DC_I18N_V = 173;
+    window.DC_I18N_V = 174;
     (function () {
       try {
         var l = localStorage.getItem('dankcharts-lang');
@@ -3730,24 +3730,42 @@
        charts, plaques and records move -->
   <div class="modal-overlay" id="ntSoonModal" onclick="if(event.target===this)ntSoonClose()" role="dialog" aria-modal="true" aria-labelledby="ntSoonTitle">
     <div class="dc-modal dc-frame nt-soon-box">
-      <div class="dc-frame-head">
-        <span class="dc-frame-icon" data-ico="disc"></span>
-        <div class="dc-frame-titles">
-          <h3 class="dc-frame-title" id="ntSoonTitle" data-i18n="nt_soon_title">A heads-up about your album charts</h3>
-          <p class="dc-frame-sub" data-i18n="nt_soon_sub">Coming soon</p>
+      <!-- The idea in one picture, before any words: a single, an EP and a
+           deluxe each send a dotted line into the album sleeve, whose record
+           slides out as the window opens (style.css .nt-soon-hero). Purely
+           decorative, so hidden from screen readers. -->
+      <div class="nt-soon-hero" aria-hidden="true">
+        <div class="nt-soon-srcs">
+          <span class="nt-soon-src" style="--c:var(--teal);--i:0"><i class="nt-soon-rec"></i><b data-i18n="nt_soon_l_single">Single</b></span>
+          <span class="nt-soon-src" style="--c:var(--amber);--i:1"><i class="nt-soon-rec"></i><b data-i18n="nt_soon_l_ep">EP</b></span>
+          <span class="nt-soon-src" style="--c:var(--rose);--i:2"><i class="nt-soon-rec"></i><b data-i18n="nt_soon_l_deluxe">Deluxe</b></span>
         </div>
-        <button class="dc-btn dc-btn-plain dc-btn-icon dc-modal-close" onclick="ntSoonClose()" aria-label="Close" data-i18n-aria="set_close">✕</button>
+        <svg class="nt-soon-flow" viewBox="0 0 64 120" preserveAspectRatio="none">
+          <path d="M2 20 C34 20 30 60 62 60" style="--c:var(--teal);--i:0"/>
+          <path d="M2 60 L62 60" style="--c:var(--amber);--i:1"/>
+          <path d="M2 100 C34 100 30 60 62 60" style="--c:var(--rose);--i:2"/>
+        </svg>
+        <div class="nt-soon-album">
+          <i class="nt-soon-vinyl"></i>
+          <span class="nt-soon-sleeve"><b data-i18n="nt_soon_l_album">Album</b></span>
+        </div>
       </div>
+      <button class="dc-btn dc-btn-plain dc-btn-icon dc-modal-close nt-soon-x" onclick="ntSoonClose()" aria-label="Close" data-i18n-aria="set_close">✕</button>
       <div class="dc-frame-body nt-soon-body">
-        <p data-i18n="nt_soon_p1">Soon you'll be able to choose how plays from singles, EPs and deluxe editions count toward their album — for example, the way Billboard counts them.</p>
-        <p data-i18n="nt_soon_p2">When it arrives, some album charts, plaques and records may change. We'll show you what moved, and you can turn the new settings off.</p>
-        <p data-i18n="nt_soon_p3">Nothing changes today, and your plays themselves are never changed.</p>
+        <span class="nt-soon-pill" data-i18n="nt_soon_sub">Coming soon</span>
+        <h3 class="nt-soon-title" id="ntSoonTitle" data-i18n="nt_soon_title">Something new is coming to your album charts</h3>
+        <p class="nt-soon-lede" data-i18n="nt_soon_p1">Soon you'll choose how plays from singles, EPs and deluxe editions count toward their album — the way Billboard does it, or your own way.</p>
+        <ul class="nt-soon-points">
+          <li style="--i:0"><span class="nt-soon-emo">🎛️</span><span><b data-i18n="nt_soon_r1_t">You're in charge</b><small data-i18n="nt_soon_r1_d">Every new setting can be switched on or off whenever you like.</small></span></li>
+          <li style="--i:1"><span class="nt-soon-emo">📈</span><span><b data-i18n="nt_soon_r2_t">Some numbers may move</b><small data-i18n="nt_soon_r2_d">Album charts, plaques and records can change. We'll show you exactly what moved.</small></span></li>
+          <li style="--i:2"><span class="nt-soon-emo">🔒</span><span><b data-i18n="nt_soon_r3_t">Your plays are safe</b><small data-i18n="nt_soon_r3_d">Nothing changes today, and your plays themselves are never touched.</small></span></li>
+        </ul>
       </div>
       <div class="dc-frame-foot">
         <div class="dc-frame-foot-start">
           <button class="dc-btn dc-btn-plain" onclick="ntSoonMore()" data-i18n="nt_soon_more">Read more</button>
         </div>
-        <button class="dc-btn dc-btn-main" onclick="ntSoonClose()" data-i18n="nt_soon_ok">Got it</button>
+        <button class="dc-btn dc-btn-main" onclick="ntSoonClose()" data-i18n="nt_soon_ok">Sounds good</button>
       </div>
     </div>
   </div>
