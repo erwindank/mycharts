@@ -260,6 +260,22 @@ async function readEverything() {
     await readWindow('artistModal', `window.artist.${a}`);
     closeAll(); await wait(30);
   }
+  /* Rule (checked on every run, whatever the saved copy says): one release,
+     one figure. Whenever the album page and certifications count the same
+     way (rollupOn agrees), an album window's TOTAL PLAYS must equal the
+     figure it certifies on. Listed: every album where they differ. */
+  out['rule.oneFigure'] = (() => {
+    if (rollupOn(RU_PAGE) !== rollupOn(RU_CERT)) return [];
+    const cert = buildCumulativeMapsForPeriod(new Date(Date.now() + 864e5)).albums;
+    const bad = [];
+    for (const k of albumKeys) {
+      const lines = (out[`window.album.${k}.overview`] || '').split('\n');
+      const i = lines.indexOf('TOTAL PLAYS');
+      const wt = i >= 0 ? +lines[i + 1].replace(/[^\d]/g, '') : NaN;
+      if (wt !== (cert[k] || 0)) bad.push(`${k}: window ${wt}, certifies on ${cert[k] || 0}`);
+    }
+    return bad;
+  })();
   // Invariant: artist totals and plays per day straight from the plays
   out['inv.artistTotals'] = (() => {
     const m = {};
@@ -330,7 +346,8 @@ function diffLines(a, b) {
     const cut = s => JSON.stringify(s.slice(Math.max(0, i - 60), i + 100));
     return `      was: …${cut(a)}\n      now: …${cut(b)}`;
   }
-  const A = JSON.stringify(a, null, 1).split('\n'), B = JSON.stringify(b, null, 1).split('\n');
+  // (a probe missing on one side reads as null)
+  const A = JSON.stringify(a ?? null, null, 1).split('\n'), B = JSON.stringify(b ?? null, null, 1).split('\n');
   const out = [];
   const n = Math.max(A.length, B.length);
   for (let i = 0; i < n && out.length < 8; i++) {
@@ -353,6 +370,11 @@ for (const [name, combo] of Object.entries(COMBOS)) {
               (errors.length ? `, page errors: ${errors.slice(0, 3).join(' | ')}` : '') +
               (errProbes.length ? `, probes that failed: ${errProbes.map(([k, v]) => k + ' (' + v + ')').join('; ')}` : ''));
   for (const k of Object.keys(data)) if (k.startsWith('inv.')) (invariants[k] = invariants[k] || []).push([name, JSON.stringify(data[k])]);
+  // Rules hold in every combination, saved copy or not
+  for (const k of Object.keys(data).filter(k => k.startsWith('rule.'))) {
+    if (Array.isArray(data[k]) && data[k].length) { bad++; console.log(`  RULE BROKEN ${k}:\n    ${data[k].slice(0, 8).join('\n    ')}`); }
+    else if (!Array.isArray(data[k])) { bad++; console.log(`  RULE could not run ${k}: ${data[k]}`); }
+  }
   const file = path.join(BASE_DIR, name + '.json.gz');
   if (SAVE) {
     fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(data)));
@@ -362,7 +384,8 @@ for (const [name, combo] of Object.entries(COMBOS)) {
   // (a copy saved before text() settled the genre line gets the same tidy-up)
   const base = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString().replace(/Looking up…/g, 'No genre yet'));
   const keys = [...new Set([...Object.keys(base), ...Object.keys(data)])].sort();
-  const moved = keys.filter(k => JSON.stringify(base[k]) !== JSON.stringify(data[k]));
+  // rule.* are checked above on their own, not against the copy
+  const moved = keys.filter(k => !k.startsWith('rule.') && JSON.stringify(base[k]) !== JSON.stringify(data[k]));
   if (!moved.length) { console.log('  same as the saved copy'); continue; }
   bad++;
   console.log(`  ${moved.length} probes differ:`);
