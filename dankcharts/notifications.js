@@ -102,6 +102,8 @@ const NT_KINDS = {
   // A one-time note from the site about a change that moved the user's
   // numbers (p.key names the text, nt_notice_<key>). The first one
   // (2026-11-09) explains the singles/EPs Records fix — see NT_NOTICE_REC_UNTIL.
+  // 'rollup_soon' (2026-11-28): the heads-up that album counting is coming,
+  // see ntRollupSoonCheck.
   notice: { emoji: '📣', cat: 'news', text: p => t('nt_notice_' + p.key) },
   // Rating fun (ratefun.js): the daily rating streak is at risk tonight (p.n days, p.left to go)
   rt_streak: { emoji: '🔥', cat: 'ratings', text: p => t('nt_rt_streak', { n: p.n, left: p.left }) },
@@ -451,6 +453,8 @@ function ntOpenItem(id) {
 
 function ntFollow(link) {
   if (!link || !link.tab) return;
+  // What's New (the album-counting heads-up, ntRollupSoonCheck)
+  if (link.tab === 'changelog') { if (typeof openChangelog === 'function') openChangelog(); return; }
   // A playlist: open it (app.js handles one deleted or renamed since)
   if (link.tab === 'playlists' && link.playlist) { dcPlOpenByName(link.playlist, false); return; }
   // A month's Soundtrack
@@ -1128,6 +1132,103 @@ function _ntOpenRecord(link) {
 // while the site is open and on screen
 setInterval(() => { if (!document.hidden) ntWatch(); }, NT_BOARD_EVERY);
 
+/* ─── Heads-up: album counting is coming (2026-11-28) ───────────────────────
+   ALBUM-ROLLUP-PLAN.md lets each user choose how plays from singles, EPs and
+   deluxe editions count toward their album. Some album charts, plaques and
+   records will move when it lands, so everyone with a library of their own
+   is told BEFORE any of it is built in:
+     • a one-time window (#ntSoonModal) — the only way to reach people who
+       aren't signed in (Sheet / file users),
+     • a "News" line in Notifications for signed-in users (kind 'notice',
+       key 'rollup_soon'), which links to What's New,
+     • a What's New card + list entry (changelog.js), which lights the badge.
+   Told once per account when signed in (notifyState.notices.rollupSoon, in a
+   transaction, so a second device never shows it again), else once per
+   browser (localStorage). Someone who saw the window signed out and signs in
+   later gets only the Notifications line, not the window a second time.
+   Not shown on the demo library or to a brand-new user with no plays (they
+   will simply start with the new settings), and not after the date below. */
+const NT_SOON_ROLLUP_UNTIL = Date.UTC(2027, 5, 30);
+const NT_SOON_ROLLUP_LS = 'dc_notice_rollup_soon';
+const NT_SOON_WAIT = 6000;        // after a load / sign-in, so the page settles first
+const NT_SOON_RETRY = 5000;       // another window is open: look again this much later
+const NT_SOON_TRIES = 60;         // …for about five minutes, then wait for the next visit
+let _ntSoonTimer = null;
+let _ntSoonBusy = false;
+
+// Called after every data load (app.js finalizeLoad) and on sign-in
+function ntRollupSoonCheck() {
+  clearTimeout(_ntSoonTimer);
+  _ntSoonTimer = setTimeout(() => _ntRollupSoon(0), NT_SOON_WAIT);
+}
+
+// The user's own plays are in (not the demo sheet, not an empty new account)
+function _ntOwnLibrary() {
+  if (typeof allPlays === 'undefined' || !allPlays || !allPlays.length) return false;
+  try {
+    if (getDataSource() === 'sheets' && (localStorage.getItem('dc_sheet_id') || '').indexOf(AP_SAMPLE_SHEET_ID) >= 0) return false;
+  } catch (e) {}
+  return true;
+}
+
+// Some other window, sheet or the landing screen is in the way
+function _ntSoonBlocked() {
+  if (document.hidden) return true;
+  if (document.querySelector('.modal-overlay.open, .ig-modal-overlay.open, .dc-sup-overlay.open, ' +
+                             '.bd-confirm-layer, .imgpk-overlay, .awards-picker-overlay')) return true;
+  const landing = document.getElementById('landingScreen');
+  return !!(landing && landing.offsetParent !== null);
+}
+
+async function _ntRollupSoon(tries) {
+  if (_ntSoonBusy || Date.now() > NT_SOON_ROLLUP_UNTIL || !_ntOwnLibrary()) return;
+  let seenHere = false;
+  try { seenHere = !!localStorage.getItem(NT_SOON_ROLLUP_LS); } catch (e) {}
+  const signedIn = typeof dcIsSignedIn === 'function' && dcIsSignedIn();
+  if (seenHere && !signedIn) return;
+  // Wait for a free screen before deciding, so it's only marked as told
+  // once it can actually be shown
+  if (!seenHere && _ntSoonBlocked()) {
+    if (tries < NT_SOON_TRIES) _ntSoonTimer = setTimeout(() => _ntRollupSoon(tries + 1), NT_SOON_RETRY);
+    return;
+  }
+  _ntSoonBusy = true;
+  try {
+    let show = !seenHere;
+    if (signedIn) {
+      const res = await dcUpdateNotifyState(cur => {
+        const notices = cur.notices || {};
+        if (notices.rollupSoon) return { state: null, out: 'done' };
+        return { state: Object.assign({}, cur, { notices: Object.assign({}, notices, { rollupSoon: Date.now() }) }), out: 'tell' };
+      });
+      if (res === 'done') show = false;   // told on another device already
+      else if (res === 'tell') dcNotify({ kind: 'notice', key: 'rollup_soon', once: 'notice_rollup_soon', link: { tab: 'changelog' } });
+      // 'error' (offline): show it on this device; the account is told next time
+    }
+    try { localStorage.setItem(NT_SOON_ROLLUP_LS, String(Date.now())); } catch (e) {}
+    if (show) ntSoonOpen();
+  } finally {
+    _ntSoonBusy = false;
+  }
+}
+
+function ntSoonOpen() {
+  const m = document.getElementById('ntSoonModal');
+  if (!m) return;
+  if (typeof dcFillIcons === 'function') dcFillIcons(m);
+  m.classList.add('open');
+}
+
+function ntSoonClose() {
+  document.getElementById('ntSoonModal')?.classList.remove('open');
+}
+
+// "Read more": the What's New card about it
+function ntSoonMore() {
+  ntSoonClose();
+  if (typeof openChangelog === 'function') openChangelog();
+}
+
 // ─── Loading ───────────────────────────────────────────────────────────────
 // Each sign-in loads that account's list; signing out empties it.
 document.addEventListener('DOMContentLoaded', () => {
@@ -1144,6 +1245,8 @@ document.addEventListener('DOMContentLoaded', () => {
       // Anything new since the last visit (the Board straight away; the
       // Soundtrack and certifications once the plays are loaded)
       ntWatch();
+      // The album-counting heads-up, told once per account
+      ntRollupSoonCheck();
     });
   } catch (e) {}
   // Coming back to the site (firebase.js): the account's list again, so the

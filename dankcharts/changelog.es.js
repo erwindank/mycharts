@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Coming soon: you choose how albums count":
+    ["Muy pronto: tú eliges cómo cuentan los álbumes",
+     "Pronto podrás elegir cómo cuentan para su álbum las reproducciones de sencillos, EP y ediciones deluxe; por ejemplo, como lo hace Billboard. Cuando llegue, pueden cambiar algunos rankings de álbumes, certificaciones y récords. Verás qué se movió y podrás desactivar los nuevos ajustes. Por ahora no cambia nada, y tus reproducciones nunca se modifican."],
   "Back where you were after your phone reloads the page":
     ["Vuelves a donde estabas cuando el móvil recarga la página",
      "En el móvil, Chrome cierra una página grande en segundo plano mientras usas otra app y la vuelve a cargar cuando regresas. Antes volvías a la pestaña correcta pero en la semana actual, sin la ventana de canción, álbum o artista que tenías abierta y otra vez arriba del todo. Ahora también vuelven la semana, el mes o el año que estabas mirando, la ventana abierta y tu sitio en la página. Si abres la web de nuevo, o desde un enlace compartido, empieza como siempre."],
@@ -4878,6 +4881,14 @@ window.DC_CHANGELOG_I18N['es'] = {
 /* Highlight cards (DC_CL_HIGHLIGHTS in changelog.js), keyed by id. */
 window.DC_CL_HIGHLIGHTS_I18N = window.DC_CL_HIGHLIGHTS_I18N || {};
 window.DC_CL_HIGHLIGHTS_I18N["es"] = {
+  "album-counting-soon": {
+    title: "Muy pronto: tú eliges cómo cuentan los álbumes",
+    intro: "Las reproducciones de sencillos, EP y ediciones deluxe podrán contar para su álbum, como tú elijas.",
+    points: [
+      "Cuando llegue, pueden cambiar algunos rankings de álbumes, certificaciones y récords.",
+      "Verás qué se movió y podrás desactivar los nuevos ajustes.",
+      "Por ahora no cambia nada."
+    ] },
   "song-chart": {
     title: "Cada artista y álbum tiene su propio ranking",
     intro: "Mira cómo compiten entre sí las canciones de un artista, o las de un álbum, con el tiempo.",

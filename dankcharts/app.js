@@ -9201,6 +9201,8 @@ function finalizeLoad() {
   // Notifications for a finished month's Soundtrack, new certifications and
   // Board replies (notifications.js)
   if (typeof ntWatch === 'function') ntWatch();
+  // One-time heads-up that album counting (ALBUM-ROLLUP-PLAN.md) is coming
+  if (typeof ntRollupSoonCheck === 'function') ntRollupSoonCheck();
   // Back where you were if Chrome reloaded the tab while it was in the background
   dcResumeRestore();
 }

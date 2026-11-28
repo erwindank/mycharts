@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Coming soon: you choose how albums count":
+    ["Em breve: você escolhe como os álbuns contam",
+     "Em breve você vai poder escolher como as reproduções de singles, EPs e edições deluxe contam para o álbum, por exemplo do jeito que a Billboard conta. Quando chegar, algumas paradas de álbuns, certificações e recordes podem mudar. Você vai ver o que mudou e pode desligar os novos ajustes. Por enquanto nada muda, e suas reproduções nunca são alteradas."],
   "Back where you were after your phone reloads the page":
     ["Você volta para onde estava quando o celular recarrega a página",
      "No celular, o Chrome fecha uma página grande em segundo plano enquanto você usa outro app e a carrega de novo quando você volta. Antes você voltava para a aba certa, mas na semana atual, sem a janela de música, álbum ou artista que estava aberta e de novo no topo. Agora também voltam a semana, o mês ou o ano que você estava vendo, a janela aberta e o seu lugar na página. Abrir o site do zero, ou por um link compartilhado, continua começando como sempre."],
@@ -4874,6 +4877,14 @@ window.DC_CHANGELOG_I18N['pt-BR'] = {
 /* Highlight cards (DC_CL_HIGHLIGHTS in changelog.js), keyed by id. */
 window.DC_CL_HIGHLIGHTS_I18N = window.DC_CL_HIGHLIGHTS_I18N || {};
 window.DC_CL_HIGHLIGHTS_I18N["pt-BR"] = {
+  "album-counting-soon": {
+    title: "Em breve: você escolhe como os álbuns contam",
+    intro: "As reproduções de singles, EPs e edições deluxe vão poder contar para o álbum, do jeito que você escolher.",
+    points: [
+      "Quando chegar, algumas paradas de álbuns, certificações e recordes podem mudar.",
+      "Você vai ver o que mudou e pode desligar os novos ajustes.",
+      "Por enquanto nada muda."
+    ] },
   "song-chart": {
     title: "Cada artista e álbum tem seu próprio ranking",
     intro: "Veja como as músicas de um artista, ou as faixas de um álbum, disputam entre si ao longo do tempo.",

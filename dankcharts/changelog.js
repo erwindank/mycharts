@@ -39,7 +39,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 520;
+const DC_CL_I18N_V = 521;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -98,6 +98,15 @@ const DC_CL_AREAS = {
    by id, as { title, intro, points }. A missing one shows in English.
    ------------------------------------------------------------------------- */
 const DC_CL_HIGHLIGHTS = [
+  { id: "album-counting-soon", d: "2026-11-28", a: "charts",
+    title: "Coming soon: you choose how albums count",
+    intro: "Plays from singles, EPs and deluxe editions will be able to count toward their album, the way you pick.",
+    points: [
+      "Some album charts, plaques and records may change when it arrives.",
+      "You'll see what moved, and you can turn the new settings off.",
+      "Nothing changes yet.",
+    ],
+    also: [] },
   { id: "song-chart", d: "2026-11-21", a: "charts", img: "whatsnew/song-chart.webp", go: "week", then: [["dcSongChartOpenTop", null]],
     title: "Every artist and album has its own chart",
     intro: "See how an artist's songs, or an album's tracks, rank against each other over time.",
@@ -478,6 +487,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-28', t: 'change', a: 'charts',
+    title: "Coming soon: you choose how albums count",
+    detail: "Soon you'll be able to choose how plays from singles, EPs and deluxe editions count toward their album, for example the way Billboard counts them. When it arrives, some album charts, plaques and records may change. You'll see what moved, and you can turn the new settings off. Nothing changes yet, and your plays themselves are never changed." },
   { d: '2026-11-25', t: 'change', a: 'mobile', h: 'd0beda8',
     title: "Back where you were after your phone reloads the page",
     detail: "On a phone, Chrome closes a big page in the background while you use another app, and loads it again when you come back. You used to land on the right tab but on the current week, with any open song, album or artist window gone and the page back at the top. Now the week, month or year you were looking at, the open window and your place on the page come back too. Opening the site fresh, or from a shared link, still starts as usual." },
