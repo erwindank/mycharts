@@ -17635,6 +17635,8 @@ function shShareStats(btn) {
 }
 
 function animateModalCountup(containerEl) {
+  // Motion turned off: the numbers are already written in full, leave them
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   containerEl.querySelectorAll('[data-countup]').forEach(el => {
     const target = parseInt(el.dataset.countup, 10);
     if (!target) return;
@@ -45207,8 +45209,10 @@ function renderHeroStats() {
   // Switch to Graphs tab and scroll to heatmap when Days Listened is clicked
   el.querySelector('.hero-stat-days').addEventListener('click', dcGoHeatmap);
 
-  // Count-up animation for numeric values
-  el.querySelectorAll('[data-countup]').forEach(span => {
+  // Count-up animation for numeric values (not with motion turned off: the
+  // spans are already written with their final value)
+  const _heroStill = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!_heroStill) el.querySelectorAll('[data-countup]').forEach(span => {
     const target = parseInt(span.dataset.countup, 10);
     if (!target) return;
     const duration = 2200;
@@ -60674,6 +60678,10 @@ function stCountUp(id, target) {
   const el = document.getElementById(id);
   if (!el) return;
   if (target === 0) { el.textContent = '0'; return; }
+  // Motion turned off: the final number at once, no counting up
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.textContent = target.toLocaleString(); return;
+  }
   const dur = 900;
   const start = Date.now();
   const tick = () => {
