@@ -65999,7 +65999,8 @@ function dcClHighlightsHtml() {
     const also = (hl.also || []).map(x => byKey[x]).filter(Boolean);
     h += '<article class="cl-hl' + (isNew ? ' cl-hl-new' : '') + (n >= shown ? ' cl-hl-extra' : '') + '"' +
          (n >= shown ? ' hidden' : '') + '>' +
-      (hl.img ? '<div class="cl-hl-shot"><img src="' + esc(hl.img) + '" alt="" loading="lazy" decoding="async"></div>' : '') +
+      (hl.img ? '<div class="cl-hl-shot"><img src="' + esc(hl.img) + '" alt="" loading="lazy" decoding="async"></div>'
+        : (hl.scene && DC_CL_SCENES[hl.scene]) ? '<div class="cl-hl-shot cl-hl-scene">' + DC_CL_SCENES[hl.scene]() + '</div>' : '') +
       '<div class="cl-hl-body">' +
         '<div class="cl-hl-meta">' +
           (isNew ? '<span class="cl-hl-fresh">' + esc(t('cl_hl_new')) + '</span>' : '') +
@@ -66030,6 +66031,18 @@ function dcClHighlightsHtml() {
   }
   return h + '</section>';
 }
+
+/* Cards whose picture is a live drawn scene instead of a screenshot
+   (`scene` in DC_CL_HIGHLIGHTS): it follows the theme and the language, and
+   plays its entrance when What's New opens (style.css .cl-hl-scene).
+     rollup  the album-counting heads-up's record scene — copied from the
+             pop-up (#ntSoonModal), whose labels are already translated */
+const DC_CL_SCENES = {
+  rollup: () => {
+    const hero = document.querySelector('#ntSoonModal .nt-soon-hero');
+    return hero ? hero.outerHTML : '';
+  }
+};
 
 /* How many highlight cards show before "Show more". */
 const DC_CL_HL_SHOWN = 4;

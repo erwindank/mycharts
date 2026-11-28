@@ -86,7 +86,9 @@ const DC_CL_AREAS = {
      a       area (DC_CL_AREAS)
      img     screenshot in whatsnew/, 1200px wide .webp, taken with the
              sample data so it never shows anyone's real library
-     go      the data-period of the tab "Take me there" opens (optional)
+     scene   instead of img: a live drawn picture from DC_CL_SCENES in app.js
+             (follows the theme and language), e.g. 'rollup'
+     go     the data-period of the tab "Take me there" opens (optional)
      then    [function name, argument] calls made after that, for a
              sub-tab or a window, e.g. [['setStatsTab', 'compare']] (optional)
      title   headline, in plain words
@@ -98,7 +100,7 @@ const DC_CL_AREAS = {
    by id, as { title, intro, points }. A missing one shows in English.
    ------------------------------------------------------------------------- */
 const DC_CL_HIGHLIGHTS = [
-  { id: "album-counting-soon", d: "2026-11-28", a: "charts",
+  { id: "album-counting-soon", d: "2026-11-28", a: "charts", scene: "rollup",
     title: "Coming soon: you choose how albums count",
     intro: "Plays from singles, EPs and deluxe editions will be able to count toward their album, the way you pick.",
     points: [

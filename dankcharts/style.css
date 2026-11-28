@@ -49686,14 +49686,14 @@ html.lsx-open { overflow: hidden; }
    sleeve pops → records pop in one by one → their lines appear → the vinyl
    slides out of the sleeve → the three points rise in. Afterwards only the
    dots keep drifting. */
-#ntSoonModal.open .nt-soon-rec { animation: ntSoonPop 420ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(120ms + var(--i) * 90ms); }
-#ntSoonModal.open .nt-soon-src b { animation: ntSoonFade 360ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: calc(200ms + var(--i) * 90ms); }
-#ntSoonModal.open .nt-soon-flow path {
+#ntSoonModal.open .nt-soon-rec, .cl-hl-scene .nt-soon-rec { animation: ntSoonPop 420ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(120ms + var(--i) * 90ms); }
+#ntSoonModal.open .nt-soon-src b, .cl-hl-scene .nt-soon-src b { animation: ntSoonFade 360ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: calc(200ms + var(--i) * 90ms); }
+#ntSoonModal.open .nt-soon-flow path, .cl-hl-scene .nt-soon-flow path {
   animation: ntSoonFade 300ms ease both, ntSoonDrift 1.6s linear infinite;
   animation-delay: calc(380ms + var(--i) * 90ms), 0s;
 }
-#ntSoonModal.open .nt-soon-sleeve { animation: ntSoonPop 460ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: 80ms; }
-#ntSoonModal.open .nt-soon-vinyl { animation: ntSoonSlide 900ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: 650ms; }
+#ntSoonModal.open .nt-soon-sleeve, .cl-hl-scene .nt-soon-sleeve { animation: ntSoonPop 460ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: 80ms; }
+#ntSoonModal.open .nt-soon-vinyl, .cl-hl-scene .nt-soon-vinyl { animation: ntSoonSlide 900ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: 650ms; }
 #ntSoonModal.open .nt-soon-points li { animation: ntSoonRise 420ms cubic-bezier(0.4, 0, 0.2, 1) both; animation-delay: calc(300ms + var(--i) * 70ms); }
 @keyframes ntSoonPop   { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: none; } }
 @keyframes ntSoonFade  { from { opacity: 0; } to { opacity: 1; } }
@@ -49703,8 +49703,16 @@ html.lsx-open { overflow: hidden; }
 @keyframes ntSoonDrift { to { stroke-dashoffset: -12.2; } }
 @media (prefers-reduced-motion: reduce) {
   #ntSoonModal.open .nt-soon-rec, #ntSoonModal.open .nt-soon-src b, #ntSoonModal.open .nt-soon-flow path,
-  #ntSoonModal.open .nt-soon-sleeve, #ntSoonModal.open .nt-soon-vinyl, #ntSoonModal.open .nt-soon-points li { animation: none; }
+  #ntSoonModal.open .nt-soon-sleeve, #ntSoonModal.open .nt-soon-vinyl, #ntSoonModal.open .nt-soon-points li ,
+  .cl-hl-scene .nt-soon-rec, .cl-hl-scene .nt-soon-src b, .cl-hl-scene .nt-soon-flow path,
+  .cl-hl-scene .nt-soon-sleeve, .cl-hl-scene .nt-soon-vinyl { animation: none; }
 }
+/* The same scene as the picture of its What's New card (app.js
+   DC_CL_SCENES.rollup): drawn larger, no second border under it, and no
+   fade at the bottom edge — the screenshots fade, a drawing doesn't need to */
+.cl-hl-scene::after { display: none; }
+.cl-hl-scene .nt-soon-hero { zoom: 1.45; border-bottom: 0; }
+@media (max-width: 640px) { .cl-hl-scene .nt-soon-hero { zoom: 1.1; } }
 /* Small phones: a slightly smaller scene so it fits 360px screens */
 @media (max-width: 400px) {
   .nt-soon-hero { height: 150px; padding: 0 var(--sp-3); }
