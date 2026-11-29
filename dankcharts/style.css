@@ -54040,3 +54040,34 @@ button.sx-peer { cursor: pointer; }
 .bd-pred-table-h { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; color: var(--text3); margin-top: 6px; }
 .bd-pred-table li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 2px; border-top: 1px solid var(--border); color: var(--text2); }
 .bd-pred-table li span:last-child { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text1); }
+
+/* Step 13: badges by names, the badge shelf */
+.bd-badges { display: inline-flex; gap: 2px; margin-left: 2px; }
+.bd-badge { font-size: 0.85em; line-height: 1; cursor: default; }
+.bd-shelf {
+  border-radius: var(--r-md);
+  border: 1px solid var(--border); background: var(--surface1);
+  font-size: var(--fs-sm);
+}
+.bd-shelf > summary {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; cursor: pointer; color: var(--text2); list-style: none;
+}
+.bd-shelf > summary::-webkit-details-marker { display: none; }
+.bd-shelf > summary::after { content: '▾'; margin-left: auto; color: var(--text3); transition: transform .2s; }
+.bd-shelf[open] > summary::after { transform: rotate(180deg); }
+.bd-shelf > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-md); }
+.bd-shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; padding: 0 12px 10px; }
+.bd-shelf-b {
+  display: flex; flex-direction: column; gap: 2px; align-items: center; text-align: center;
+  padding: 10px 8px; border-radius: var(--r-md);
+  border: 1px dashed var(--border); color: var(--text3); opacity: .7;
+}
+.bd-shelf-b.on { opacity: 1; border-style: solid; border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: var(--surface2); color: var(--text2); }
+.bd-shelf-b .bd-shelf-e { font-size: 1.5rem; line-height: 1.2; }   /* beats .bd-shelf-b span */
+.bd-shelf-b:not(.on) .bd-shelf-e { filter: grayscale(1); }
+.bd-shelf-b b { color: var(--text1); font-size: var(--fs-sm); }
+.bd-shelf-b span { font-size: var(--fs-xs); }
+.bd-shelf-ok { color: var(--accent); font-weight: 600; }
+.bd-shelf .bd-note { margin: 0; padding: 0 12px 10px; }
+@media (prefers-reduced-motion: reduce) { .bd-shelf > summary::after { transition: none; } }

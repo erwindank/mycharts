@@ -236,8 +236,30 @@
       '</span>';
   }
 
-  // Small badges by a name (filled in by Board boost step 13)
-  function badgesHTML(uid) { return ''; }
+  /* ── Badges (Board boost step 13) ──
+     From boardStats/all, which the server works out at most hourly (so a
+     badge can take up to an hour to show). Per account: p posts, r replies,
+     s best answers, i ideas shipped, v upvotes given, o #1s predicted. Up
+     to three show by a name (the common "First post" only on the shelf). */
+  var BADGES = [
+    { id: 'shipped', e: '💡', ok: function (x) { return x.i >= 1; } },
+    { id: 'oracle',  e: '🔮', ok: function (x) { return x.o >= 3; } },
+    { id: 'helper',  e: '🤝', ok: function (x) { return x.s >= 1; } },
+    { id: 'voter',   e: '👍', ok: function (x) { return x.v >= 25; } },
+    { id: 'chatty',  e: '💬', ok: function (x) { return x.r >= 10; } },
+    { id: 'first',   e: '✍️', ok: function (x) { return x.p >= 1; } }
+  ];
+  var STATS_TTL = 10 * 60000;
+  var _stats = { users: null, at: 0, loading: false };
+  function statsOf(uid) { return (_stats.users && uid && _stats.users[uid]) || null; }
+  function badgesHTML(uid) {
+    var x = statsOf(uid); if (!x) return '';
+    var got = BADGES.filter(function (b) { return b.id !== 'first' && b.ok(x); }).slice(0, 3);
+    if (!got.length) return '';
+    return '<span class="bd-badges">' + got.map(function (b) {
+      return '<span class="bd-badge" title="' + esc(tr('bb_badge_' + b.id)) + '" aria-label="' + esc(tr('bb_badge_' + b.id)) + '">' + b.e + '</span>';
+    }).join('') + '</span>';
+  }
 
   function catLabel(c) { return tr('board_cat_' + c); }
   function statusLabel(s) { return tr('board_status_' + s); }
@@ -667,6 +689,7 @@
 
     if (S.composing && u) h += composerHTML(null);
     else if (S.loaded && !S.error) h += welcomeHTML();
+    h += shelfHTML();
 
     // List
     if (!S.loaded) {
@@ -732,8 +755,34 @@
     }).then(function (r) { if (r.ok) loadStats(true); })
       .catch(function (e) { console.warn('[dankcharts] Board tick failed:', e && e.message); });
   }
-  // Badge counts (step 13) are read here; filled in by that step
-  function loadStats() {}
+  // Badge counts (step 13): one small public document, read at most every
+  // 10 minutes (and again right after the server refreshed it)
+  function loadStats(force) {
+    if (_stats.loading || _sampleOn) return;
+    if (!force && _stats.users && Date.now() - _stats.at < STATS_TTL) return;
+    _stats.loading = true;
+    db().then(function (d) { return d.collection('boardStats').doc('all').get(); }).then(function (snap) {
+      var x = snap && snap.exists ? (snap.data() || {}) : {};
+      _stats.users = x.users && typeof x.users === 'object' ? x.users : {};
+      _stats.at = Date.now();
+      render();
+    }).catch(function () {}).then(function () { _stats.loading = false; });
+  }
+  // The signed-in user's badge shelf: every badge, earned or still to get
+  function shelfHTML() {
+    var u = user(); if (!u || !_stats.users) return '';
+    var x = statsOf(u.uid) || { p: 0, r: 0, s: 0, i: 0, v: 0, o: 0 };
+    var got = BADGES.filter(function (b) { return b.ok(x); }).length;
+    // (open/closed is kept through redraws)
+    return '<details class="bd-shelf"' + (_stats.open ? ' open' : '') + ' ontoggle="dcBoard.shelfToggle(this.open)"><summary><span aria-hidden="true">🏅</span> ' + esc(tr('bb_shelf', { n: got, of: BADGES.length })) +
+      badgesHTML(u.uid) + '</summary><div class="bd-shelf-grid">' +
+      BADGES.map(function (b) {
+        var on = b.ok(x);
+        return '<div class="bd-shelf-b' + (on ? ' on' : '') + '"><span class="bd-shelf-e" aria-hidden="true">' + b.e + '</span>' +
+          '<b>' + esc(tr('bb_badge_' + b.id)) + '</b><span>' + esc(tr('bb_badge_' + b.id + '_how')) + '</span>' +
+          (on ? '<span class="bd-shelf-ok">✓ ' + esc(tr('bb_badge_got')) + '</span>' : '') + '</div>';
+      }).join('') + '</div><p class="bd-note">' + esc(tr('bb_shelf_note')) + '</p></details>';
+  }
   // A moderator swaps the weekly topic for the next one in the list
   function nextTopic(id) {
     var p = findPost(id);
@@ -872,7 +921,16 @@
     return h + '</div>';
   }
   // The prediction table: who has called the most #1s (badge counts, step 13)
-  function predTableHTML() { return ''; }
+  function predTableHTML() {
+    if (!_stats.users) return '';
+    var rows = Object.keys(_stats.users).map(function (k) { return _stats.users[k]; })
+      .filter(function (x) { return x.o > 0; })
+      .sort(function (a, b) { return b.o - a.o; }).slice(0, 5);
+    if (!rows.length) return '';
+    return '<div class="bd-pred-table-h">' + esc(tr('bb_pred_table')) + '</div><ol class="bd-pred-table">' +
+      rows.map(function (x) { return '<li><span>' + (x.o >= 3 ? '🔮 ' : '') + esc(x.n || tr('board_anon')) + '</span><span>' + esc(tr('bb_pred_table_n', { n: x.o })) + '</span></li>'; }).join('') +
+      '</ol>';
+  }
   function savePrediction(postId) {
     var u = user(); if (!u) { promptSignIn(); return; }
     var p = findPost(postId), w = p && predWeekOf(p); if (!w) return;
@@ -1842,6 +1900,7 @@
     // Typing in the "something else" box picks that option
     predOther: function () { var r = document.querySelector('input[name="bdPred"][value="other"]'); if (r) r.checked = true; _predSel = 'other'; },
     predSel: function (v) { _predSel = String(v); },
+    shelfToggle: function (open) { _stats.open = !!open; },
     joinD100: function () {
       if (window.dcDank100 && dcDank100.openFromPromo) dcDank100.openFromPromo();
       else if (typeof dcGoTab === 'function') dcGoTab('dank100');
