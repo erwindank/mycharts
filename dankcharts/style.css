@@ -53818,3 +53818,28 @@ button.sx-peer { cursor: pointer; }
 .bd-starter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .bd-empty-first { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 .bd-empty-first p { margin: 0; }
+
+/* Step 3: reactions under posts and replies (🔥 😂 🎯 💯) */
+.bd-rxs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bd-rxs-sm { margin-top: 6px; }
+.bd-rx {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 28px; padding: 2px 9px;
+  font: inherit; font-size: var(--fs-sm); line-height: 1;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border); background: var(--surface2); color: var(--text2);
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s, transform .15s;
+}
+.bd-rx:hover { border-color: var(--border2); }
+.bd-rx:active { transform: scale(0.94); }
+.bd-rx.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface2));
+  color: var(--text1);
+}
+.bd-rx:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bd-rx-n { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); }
+.bd-rxs-sm .bd-rx { min-height: 24px; padding: 1px 7px; font-size: var(--fs-xs); }
+.bd-reply .bd-rxs { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .bd-rx { transition: none; } .bd-rx:active { transform: none; } }

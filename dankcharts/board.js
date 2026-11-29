@@ -42,6 +42,9 @@
   var STARTERS = [['bb_st_no1', 'showchart'], ['bb_st_like', 'recs'], ['bb_st_hot', 'hottake'],
                   ['bb_st_idea', 'suggestion'], ['bb_st_bug', 'bug']];
   var WELCOME_KEY = 'dc_board_welcome_off';
+  // Reactions (Board boost step 3): the field key and the emoji it shows.
+  // Kept in step with reactionsOk() in firestore.rules.
+  var RX = [['fire', '🔥'], ['lol', '😂'], ['hit', '🎯'], ['hundred', '💯']];
   var STATUSES   = ['open', 'planned', 'progress', 'done', 'declined'];
   // Kept in step with the size checks in firestore.rules.
   var MAX_TITLE = 120, MIN_TITLE = 3, MAX_BODY = 5000, MAX_REPLY = 3000;
@@ -412,6 +415,31 @@
     });
   }
 
+  /* A reaction on a post (replyId null) or a reply: the user's own uid in
+     or out of reactions.<k>. Shown at once (the snapshot confirms it), and
+     put back if the write fails. */
+  function toggleReaction(postId, replyId, k) {
+    var u = user();
+    if (!u) { promptSignIn(); return; }
+    var target = replyId ? ((S.replies[postId] || []).filter(function (r) { return r.id === replyId; })[0]) : findPost(postId);
+    if (!target) return;
+    target.reactions = target.reactions || {};
+    var list = Array.isArray(target.reactions[k]) ? target.reactions[k] : [];
+    var has = list.indexOf(u.uid) >= 0;
+    var before = list.slice();
+    target.reactions[k] = has ? list.filter(function (x) { return x !== u.uid; }) : list.concat([u.uid]);
+    render();
+    var upd = {};
+    return guard('rx:' + (replyId || postId) + ':' + k, function () {
+      return db().then(function (d) {
+        var ref = postRef(d, postId);
+        if (replyId) ref = ref.collection('replies').doc(replyId);
+        upd['reactions.' + k] = has ? FV().arrayRemove(u.uid) : FV().arrayUnion(u.uid);
+        return ref.update(upd);
+      }).catch(function (err) { target.reactions[k] = before; throw err; });
+    });
+  }
+
   // Reply + counter bump in one batch; the rules require them together.
   function addReply(id, body) {
     var u = user(); if (!u) return;
@@ -698,6 +726,24 @@
     return h;
   }
 
+  /* The reactions row. `full` (an open post, or a reply) shows all four
+     buttons; a closed post in the list shows only the ones somebody used,
+     so the list stays calm. */
+  function reactionsHTML(x, postId, replyId, full) {
+    var u = user(), r = x.reactions || {}, h = '';
+    RX.forEach(function (e) {
+      var list = Array.isArray(r[e[0]]) ? r[e[0]] : [];
+      if (!full && !list.length) return;
+      var mine = !!(u && list.indexOf(u.uid) >= 0);
+      var label = tr('bb_rx_' + e[0]);
+      h += '<button type="button" class="bd-rx' + (mine ? ' on' : '') + '" aria-pressed="' + mine + '"' +
+        ' title="' + esc(label) + '" aria-label="' + esc(label + (list.length ? ' · ' + list.length : '')) + '"' +
+        ' onclick="event.stopPropagation();dcBoard.react(\'' + jsId(postId) + '\',' + (replyId ? '\'' + jsId(replyId) + '\'' : 'null') + ',\'' + e[0] + '\')">' +
+        '<span aria-hidden="true">' + e[1] + '</span>' + (list.length ? '<span class="bd-rx-n">' + list.length + '</span>' : '') + '</button>';
+    });
+    return h ? '<div class="bd-rxs' + (full ? '' : ' bd-rxs-sm') + '">' + h + '</div>' : '';
+  }
+
   function postHTML(p) {
     var u = user();
     var voted = !!(u && p.votes.indexOf(u.uid) >= 0);
@@ -725,6 +771,7 @@
       var text = smartStrip(p.body);
       if (open) h += '<div class="bd-post-body">' + richText(text) + '</div>' + imagesHTML(p.images) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
       else if (text) h += '<div class="bd-post-snippet">' + esc(text.slice(0, 220)) + '</div>';
+      h += reactionsHTML(p, p.id, null, open);
     }
     h += '<div class="bd-meta">' + avatar(p.authorPhoto, p.authorName) +
       '<span class="bd-author">' + esc(p.authorName || tr('board_anon')) + '</span>' +
@@ -787,7 +834,8 @@
           (isOp ? '<span class="bd-op">' + esc(tr('board_op')) + '</span>' : '') +
           '<span class="bd-sep">·</span><span title="' + esc(new Date(toMs(r.createdAt)).toLocaleString()) + '">' + esc(ago(toMs(r.createdAt))) + '</span>' +
           (canDel ? '<button type="button" class="bd-link bd-reply-del" onclick="dcBoard.askDeleteReply(\'' + jsId(p.id) + '\',\'' + jsId(r.id) + '\')" aria-label="' + esc(tr('board_delete_reply')) + '">' + esc(tr('board_delete')) + '</button>' : '') +
-          '</div><div class="bd-reply-body">' + richText(r.body || '') + '</div>' + imagesHTML(r.images) + '</li>';
+          '</div><div class="bd-reply-body">' + richText(r.body || '') + '</div>' + imagesHTML(r.images) +
+          reactionsHTML(r, p.id, r.id, true) + '</li>';
       }).join('') + '</ul>';
     }
     if (u) {
@@ -1248,6 +1296,7 @@
       else openPost(id);
     },
     vote: function (id) { toggleVote(id); },
+    react: function (postId, replyId, k) { if (RX.some(function (e) { return e[0] === k; })) toggleReaction(postId, replyId, k); },
     reply: function (e, id) {
       e.preventDefault();
       var ta = document.getElementById('bdReplyInput');
