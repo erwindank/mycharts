@@ -54071,3 +54071,14 @@ button.sx-peer { cursor: pointer; }
 .bd-shelf-ok { color: var(--accent); font-weight: 600; }
 .bd-shelf .bd-note { margin: 0; padding: 0 12px 10px; }
 @media (prefers-reduced-motion: reduce) { .bd-shelf > summary::after { transition: none; } }
+
+/* Step 14: What's New / changelog links to the Board */
+.cl-credit {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 6px 8px 0 0; padding: 4px 10px;
+  border-radius: var(--r-sm); border: 0; cursor: pointer;
+  font: inherit; font-size: var(--fs-sm);
+  color: var(--good, #22c55e); background: color-mix(in srgb, var(--good, #22c55e) 13%, transparent);
+}
+.cl-credit:hover { background: color-mix(in srgb, var(--good, #22c55e) 22%, transparent); }
+.cl-credit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

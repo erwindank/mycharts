@@ -1291,6 +1291,11 @@
         h += '<label class="bd-status-pick"><span>' + esc(tr('board_category_label')) + '</span><select class="bd-input bd-select" onchange="dcBoard.setPostCategory(\'' + jsId(p.id) + '\', this.value)">' +
           CATEGORIES.map(function (c) { return '<option value="' + c + '"' + (p.category === c ? ' selected' : '') + '>' + esc(catLabel(c)) + '</option>'; }).join('') +
           '</select></label>';
+        // Board boost step 14: a Done suggestion → the two fields that give
+        // its changelog entry "💡 Idea from <name> on the Board" (changelog.js)
+        if (p.category === 'suggestion' && p.status === 'done' && !isBot(p)) {
+          h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.copyCredit(\'' + jsId(p.id) + '\')" title="' + esc(tr('bb_cl_copy_tip')) + '">💡 ' + esc(tr('bb_cl_copy')) + '</button>';
+        }
         // A genre suggestion from the Genre Library (its title starts with
         // 🏷️): one click opens the add-a-genre window with the name filled in
         if ((p.title || '').indexOf('🏷') === 0 && window.dcGenreLib) {
@@ -1890,6 +1895,14 @@
     vote: function (id) { toggleVote(id); },
     follow: function (id) { toggleFollow(id); },
     nextTopic: function (id) { nextTopic(id); },
+    // Moderators: copy  board: "<id>", by: "<name>"  for a changelog entry
+    copyCredit: function (id) {
+      var p = findPost(id); if (!p) return;
+      var line = 'board: "' + jsId(p.id) + '", by: ' + JSON.stringify(p.authorName || '');
+      var done = function () { toast(tr('bb_cl_copied')); };
+      if (navigator.clipboard) navigator.clipboard.writeText(line).then(done, function () { toast(line); });
+      else toast(line);
+    },
     // The Dank 100 thread's buttons (step 11)
     seeD100: function (week) {
       if (typeof dcGoTab === 'function') dcGoTab('dank100');

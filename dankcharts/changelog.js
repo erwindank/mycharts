@@ -15,6 +15,10 @@
      h      short commit hash, so any entry can be traced back to the code
      title  what changed, in the user's language, not the developer's
      detail longer explanation: what it does, and where it matters, why
+     board  (optional) the Board post that suggested it, and
+     by     (optional) its author's name: the entry then says
+            "💡 Idea from <by> on the Board" and opens that post (2026-11-28).
+            Moderators copy both from the post ("Copy changelog credit").
 
    -- Keeping it current -----------------------------------------------------
    New entries go at the TOP of DC_CHANGELOG (newest first). When adding one,
@@ -86,6 +90,8 @@ const DC_CL_AREAS = {
      a       area (DC_CL_AREAS)
      img     screenshot in whatsnew/, 1200px wide .webp, taken with the
              sample data so it never shows anyone's real library
+     board   (optional) a Board post id: the card gets a "Tell us what you
+             think" button that opens that thread (2026-11-28)
      scene   instead of img: a live drawn picture from DC_CL_SCENES in app.js
              (follows the theme and language), e.g. 'rollup'
      go     the data-period of the tab "Take me there" opens (optional)

@@ -66138,6 +66138,9 @@ function dcRenderChangelog() {
          '</button>' +
          '<div class="cl-entry-detail" id="cl-detail-' + i + '" hidden>' +
            '<p>' + esc(tx.detail) + '</p>' +
+           // Board boost step 14: the Board post that suggested it, and who
+           (e.board ? '<button type="button" class="cl-credit" onclick="dcClBoardPost(\'' + esc(String(e.board).replace(/[^A-Za-z0-9_-]/g, '')) + '\')">💡 ' +
+                      esc(e.by ? t('bb_cl_credit', { name: e.by }) : t('bb_cl_credit_anon')) + ' <span aria-hidden="true">&rarr;</span></button>' : '') +
            (e.h ? '<span class="cl-hash">' + esc(e.h) + '</span>' : '') +
          '</div>' +
        '</div>';
@@ -66207,6 +66210,9 @@ function dcClHighlightsHtml() {
         '<div class="cl-hl-actions">' +
           (hl.go || hl.then || hl.url ? '<button class="dc-btn dc-btn-main dc-btn-sm cl-hl-go" onclick="dcClGo(' + n + ')">' +
                    esc(t('cl_hl_go')) + ' <span aria-hidden="true">&rarr;</span></button>' : '') +
+          // Board boost step 14: a card can point at its feedback thread
+          (hl.board ? '<button class="dc-btn dc-btn-normal dc-btn-sm cl-hl-board" onclick="dcClBoard(' + n + ')">💬 ' +
+                   esc(t('bb_wn_feedback')) + ' <span aria-hidden="true">&rarr;</span></button>' : '') +
           (also.length ? '<button class="dc-btn dc-btn-plain dc-btn-sm cl-hl-more" aria-expanded="false" onclick="dcClToggleAlso(' + n + ',this)">' +
                          esc(t('cl_hl_also', { n: also.length })) + '</button>' : '') +
         '</div>' +
@@ -66300,6 +66306,20 @@ function dcClGo(n) {
   if (hl.then) setTimeout(() => {
     hl.then.forEach(c => { if (typeof window[c[0]] === 'function') window[c[0]](c[1]); });
   }, hl.go ? 350 : 0);
+}
+
+/* Board boost step 14: What's New / changelog → a Board post. A card's
+   `board` is its feedback thread; an entry's `board` (+ `by`) is the post
+   that suggested the change. Both close What's New and open that post. */
+function dcClBoard(n) {
+  const hl = (typeof DC_CL_HIGHLIGHTS !== 'undefined') ? DC_CL_HIGHLIGHTS[n] : null;
+  if (hl && hl.board) dcClBoardPost(hl.board);
+}
+function dcClBoardPost(id) {
+  id = String(id || '').replace(/[^A-Za-z0-9_-]/g, '');
+  if (!id || !window.dcBoard) return;
+  closeChangelog();
+  window.dcBoard.openFromLink(id);
 }
 
 /* Expand or collapse one entry's detail. */
