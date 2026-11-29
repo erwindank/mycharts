@@ -27,13 +27,13 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1136">
+  <link rel="stylesheet" href="style.css?v=1137">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=5">
   <!-- All scripts are deferred so the page paints without waiting on them.
        defer preserves execution order, which matters: translations → Chart.js →
        hammer → zoom plugin → firebase SDKs → firebase.js → app.js (in body). -->
-  <script defer src="translations.js?v=506"></script>
+  <script defer src="translations.js?v=507"></script>
   <!-- Only the visitor's own language is downloaded (translations.js holds
        English). This writes a defer tag for the saved language right here, so
        it runs straight after translations.js and before app.js, and the page
@@ -5006,17 +5006,17 @@
   <script defer src="glowkit.js?v=13"></script>
   <!-- logo drawing helpers: dcLogoSvg / dcLogoSpinner (before app.js) -->
   <script defer src="logo.js?v=5"></script>
-  <script defer src="board.js?v=25"></script>
+  <script defer src="board.js?v=26"></script>
   <!-- The Charts Guide's words in four languages (read by guide.js: the Reference tab and search) -->
   <script defer src="charts-guide-i18n.js?v=25"></script>
   <!-- One behaviour and one icon set for every pop-up window (phase 10); before
        app.js so dcIco() is there when app.js draws a window -->
   <script defer src="popups.js?v=14"></script>
-  <script defer src="app.js?v=872"></script>
+  <script defer src="app.js?v=873"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
   <script defer src="songchart.js?v=2"></script>
   <!-- The song / album / artist details side panel (phase 10 step 3); wraps app.js's open functions -->
-  <script defer src="panel.js?v=26"></script>
+  <script defer src="panel.js?v=27"></script>
   <!-- ▶ Animate Chart: the play-by-play chart replay (phase 7 step 11); app.js calls into it -->
   <script defer src="replay.js?v=3"></script>
   <!-- All-Time chart stats ("Inside your Top N"); reads app.js globals, so it loads after it -->
@@ -5038,7 +5038,7 @@
   <script defer src="cert-plaque.js?v=4"></script>
   <script defer src="stats.js?v=69"></script>
   <!-- The Dank 100: weekly entries for the shared community chart; reads app.js and firebase.js globals -->
-  <script defer src="dank100.js?v=37"></script>
+  <script defer src="dank100.js?v=38"></script>
   <script defer src="worldcharts.js?v=14"></script>
   <!-- TV-PLAN.md steps 6–8: phone as a remote for a TV in TV mode (same account); reads app.js + firebase.js globals -->
   <script defer src="tvremote.js?v=3"></script>

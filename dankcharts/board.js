@@ -689,6 +689,63 @@
     return h;
   }
 
+  /* ── "Discuss on the Board" (Board boost step 8) ──
+     An item is what a post is about: { k, t, a, x }
+       k  'song' | 'album' | 'artist' | 'award' | 'd100'
+       t  the title (song / album / artist name / award category)
+       a  the artist (songs, albums, Dank 100 songs and albums)
+       x  extra: the awards year, or the Dank 100 list type
+     It rides in the body as ⟦dc-item:…⟧ (see tails()) and its key is saved
+     in the post's `about` field, so a window can count the posts about it
+     with one small query. */
+  var ITEM_ICO = { song: '🎵', album: '💿', artist: '🎤', award: '🏆', d100: '📈' };
+  function aboutKey(it) {
+    var low = function (s) { return String(s || '').toLowerCase().trim(); };
+    return (it.k + ':' + low(it.t) + '|' + low(it.a) + (it.x ? '|' + low(it.x) : '')).slice(0, 200);
+  }
+  function cleanItem(it) {
+    if (!it || !ITEM_ICO[it.k] || !it.t) return null;
+    var o = { k: it.k, t: String(it.t).slice(0, 200) };
+    if (it.a) o.a = String(it.a).slice(0, 200);
+    if (it.x != null && it.x !== '') o.x = String(it.x).slice(0, 40);
+    return o;
+  }
+  // The play in the user's own library this item points at, if any
+  function libraryPlay(it) {
+    if (typeof allPlays === 'undefined' || !allPlays || !allPlays.length) return null;
+    var t = String(it.t || '').toLowerCase().trim(), a = String(it.a || '').toLowerCase().trim();
+    var k = it.k === 'd100' ? (it.x === 'artists' ? 'artist' : it.x === 'albums' ? 'album' : 'song') : it.k;
+    for (var i = 0; i < allPlays.length; i++) {
+      var p = allPlays[i];
+      if (k === 'artist' && String(p.artist || '').toLowerCase().trim() === t) return { k: k, p: p };
+      if (k === 'song' && String(p.title || '').toLowerCase().trim() === t && String(p.artist || '').toLowerCase().trim() === a) return { k: k, p: p };
+      if (k === 'album' && String(p.album || '').toLowerCase().trim() === t && String(p.artist || '').toLowerCase().trim() === a) return { k: k, p: p };
+    }
+    return null;
+  }
+  function itemLine(it) {
+    if (it.k === 'award') return tr('bb_item_award', { year: it.x || '' });
+    if (it.k === 'd100') return tr('nav_dank100') + (it.a ? ' · ' + it.a : '');
+    return it.a ? it.a : tr('bb_item_' + it.k);
+  }
+  // The card on an open post, and in the new-post form (with a remove button)
+  function itemCardHTML(it, postId, inForm) {
+    if (!it) return '';
+    var q = encodeURIComponent(it.a && it.k !== 'artist' ? it.t + ' ' + it.a : it.t);
+    var h = '<div class="bd-item"><span class="bd-item-ico" aria-hidden="true">' + ITEM_ICO[it.k] + '</span>' +
+      '<span class="bd-item-txt"><b>' + esc(it.t) + '</b><span>' + esc(itemLine(it)) + '</span></span>';
+    if (inForm) {
+      h += '<button type="button" class="bd-link" onclick="dcBoard.dropItem()">' + esc(tr('sp_share_remove')) + '</button>';
+    } else {
+      h += '<span class="bd-item-acts">' +
+        '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.openItem(\'' + jsId(postId) + '\')">' + esc(tr('bb_item_open')) + '</button>' +
+        (it.k !== 'award' ? '<a class="bd-link" href="https://www.youtube.com/results?search_query=' + q + '" target="_blank" rel="noopener">YouTube</a>' : '') +
+        '</span>';
+    }
+    return h + '</div>';
+  }
+  function itemOf(p) { var c = tails(p && p.body).item; return c ? cleanItem(b64d(c)) : null; }
+
   /* The welcome card (Board boost step 2): shown until it is hidden or the
      visitor posts for the first time. "Say hi" opens the server's Say hi
      thread (kind 'hello', made by functions/board) when it exists, or else
@@ -744,6 +801,8 @@
       h += '<div class="bd-smart-attach"><span aria-hidden="true">✨</span><span class="bd-smart-attach-txt">' + esc(tr('sp_share_attached', { name: post ? ((typeof spShareRead === 'function' && spShareRead(code)) || {}).name || '' : S.smart.name })) + '</span>' +
         (post ? '' : '<button type="button" class="bd-link" onclick="dcBoard.dropSmart()">' + esc(tr('sp_share_remove')) + '</button>') + '</div>';
     }
+    // The item this new post is about ("Discuss on the Board")
+    if (!post && S.item) h += itemCardHTML(S.item.d, null, true);
     h += attachHTML(pre, pre + 'Body');
     if (!post) h += pollEditorHTML();
     h += '<div class="bd-composer-foot"><span class="bd-note">' + (post ? '' : esc(tr('board_public_note'))) + '</span>' +
@@ -872,6 +931,7 @@
       (status !== 'open' ? '<span class="dc-chip bd-tag bd-status bd-status-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' : '') +
       (smartCode(p.body) ? '<span class="dc-chip bd-tag bd-tag-smart">✨ ' + esc(tr('sp_tag')) + '</span>' : '') +
       (p.poll ? '<span class="dc-chip bd-tag bd-tag-poll">📊 ' + esc(tr('bb_poll')) + '</span>' : '') +
+      (function () { var it = itemOf(p); return it ? '<span class="dc-chip bd-tag bd-tag-item">' + ITEM_ICO[it.k] + ' ' + esc(it.t.length > 40 ? it.t.slice(0, 39) + '…' : it.t) + '</span>' : ''; })() +
       (p.category === 'question' && p.solvedReply ? '<span class="dc-chip bd-tag bd-tag-solved">✓ ' + esc(tr('bb_solved')) + '</span>' : '') +
       '</div>';
     if (S.editingId === p.id) {
@@ -879,7 +939,8 @@
     } else {
       h += '<button type="button" class="bd-post-title" aria-expanded="' + open + '" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(p.title) + '</button>';
       var text = smartStrip(p.body);
-      if (open) h += '<div class="bd-post-body">' + richText(text) + '</div>' + (p.poll ? pollHTML(p) : '') + imagesHTML(p.images) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
+      if (open) h += itemCardHTML(itemOf(p), p.id, false) +
+        '<div class="bd-post-body">' + richText(text) + '</div>' + (p.poll ? pollHTML(p) : '') + imagesHTML(p.images) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
       else if (text) h += '<div class="bd-post-snippet">' + esc(text.slice(0, 220)) + '</div>';
       h += reactionsHTML(p, p.id, null, open);
     }
@@ -1344,6 +1405,55 @@
       }, 350);
     },
     dropSmart: function () { S.smart = null; render(); },
+
+    /* "Discuss on the Board" (step 8): the Board with the new-post form open,
+       the item attached as a card and a title filled in. From the song /
+       album / artist windows (panel.js), award categories and Dank 100 rows. */
+    discuss: function (raw) {
+      var it = cleanItem(raw);
+      if (!it) return false;
+      if (!user()) { toast(tr('board_signin_note')); return false; }
+      S.item = { code: b64e(it), about: aboutKey(it), d: it };
+      S.composing = true; S.editingId = null; S.openId = null;
+      S.cat = 'all';
+      S.newCat = it.k === 'award' || it.k === 'd100' ? 'discussion' : 'recs';
+      _drafts.bdNewTitle = tr('bb_discuss_title_' + it.k, { t: it.t, a: it.a || '', x: it.x || '' }).slice(0, MAX_TITLE);
+      _drafts.bdNewBody = '';
+      // Leave any open window first, so the Board is what shows
+      document.querySelectorAll('.modal-overlay.open, .dp-overlay.open').forEach(function (o) { o.classList.remove('open'); });
+      try { document.body.classList.remove('modal-open'); } catch (e) {}
+      if (_active) render();
+      else if (typeof dcGoTab === 'function') dcGoTab('board');
+      setTimeout(function () {
+        var c = document.querySelector('#boardView .bd-composer');
+        if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        var b0 = document.getElementById('bdNewBody'); if (b0) b0.focus({ preventScroll: true });
+      }, 350);
+      return true;
+    },
+    dropItem: function () { S.item = null; render(); },
+    // How many posts are about this item (for "2 posts about this"); 0 on error
+    countAbout: function (raw) {
+      var it = cleanItem(raw);
+      if (!it) return Promise.resolve(0);
+      return db().then(function (d) {
+        return d.collection('boardPosts').where('about', '==', aboutKey(it)).limit(20).get();
+      }).then(function (snap) { return snap.size || (snap.docs ? snap.docs.length : 0); }).catch(function () { return 0; });
+    },
+    // The card's Open button: the window for it, if it's in the user's
+    // library; the Dank 100 / Awards page for those; else a YouTube search
+    openItem: function (postId) {
+      var it = itemOf(findPost(postId)); if (!it) return;
+      if (it.k === 'award') { if (typeof dcGoTab === 'function') dcGoTab('awards'); return; }
+      var hit = libraryPlay(it);
+      if (hit) {
+        if (hit.k === 'song' && typeof openSongModal === 'function' && typeof songKey === 'function') return openSongModal(songKey(hit.p));
+        if (hit.k === 'album' && typeof openAlbumModal === 'function' && typeof albumKeyOf === 'function') return openAlbumModal(albumKeyOf(hit.p));
+        if (hit.k === 'artist' && typeof openArtistModal === 'function') return openArtistModal(hit.p.artist);
+      }
+      if (it.k === 'd100') { if (typeof dcGoTab === 'function') dcGoTab('dank100'); return; }
+      toast(tr('bb_item_not_yours'));
+    },
 
     /* The Genre Library's "Suggest on the Board" (genrelib.js, 2026-11-18):
        the Board with the new-post form open as a Suggestion, title and text

@@ -143,8 +143,23 @@
       // Search it on Spotify / YouTube / Last.fm, and the share card — the
       // same row as the Soundtrack's new-artist window
       h += '<div class="dp-links">' + searchLinks(kind, d)
-        + '<button type="button" class="dp-share-card" data-dp-act="share">' + svgConst('_ST_AM_SHARE_SVG') + '<span>' + esc(tt('st_am_share')) + '</span></button></div>';
+        + '<button type="button" class="dp-share-card" data-dp-act="share">' + svgConst('_ST_AM_SHARE_SVG') + '<span>' + esc(tt('st_am_share')) + '</span></button>'
+        // Board boost step 8: start a Board post about it; the count of
+        // posts already about it fills in when the Board answers
+        + (window.dcBoard && dcBoard.discuss ? '<button type="button" class="dp-share-card dp-discuss" data-dp-act="discuss" title="' + esc(tt('bb_discuss_tip')) + '">'
+          + '<span aria-hidden="true">💬</span><span>' + esc(tt('bb_discuss')) + '</span><span class="dp-discuss-n" hidden></span></button>' : '')
+        + '</div>';
       acts.innerHTML = h;
+      if (window.dcBoard && dcBoard.countAbout) {
+        var item = boardItem(kind, d), stamp = d.key;
+        dcBoard.countAbout(item).then(function (n) {
+          var el = acts.querySelector('.dp-discuss-n');
+          // still the same entry on screen?
+          if (!el || !n || (hero.getAttribute('data-ea-key') || '') !== stamp) return;
+          el.textContent = tt(n === 1 ? 'bb_discuss_n_one' : 'bb_discuss_n_other', { n: n });
+          el.hidden = false;
+        });
+      }
     }
     // an album says what kind of record it is: Single, EP, Live album…
     var word = tt('dp_kind_' + kind);
@@ -162,6 +177,13 @@
     if (name && barT) barT.textContent = name.textContent;
     o.classList.remove('dp-scrolled');
     watchCover(kind, o);
+  }
+
+  // What a Board post about this window's entry is about (board.js items)
+  function boardItem(kind, d) {
+    if (kind === 'song') return { k: 'song', t: d.title, a: d.artist };
+    if (kind === 'album') return { k: 'album', t: d.album, a: d.artist };
+    return { k: 'artist', t: d.artist };
   }
 
   // app.js's brand icons (top-level consts, so not on window)
@@ -421,6 +443,7 @@
     if (!d) return;
     if (act === 'playlist' && typeof _eaRunAction === 'function') _eaRunAction('playlist', hero);
     else if (act === 'rate' && typeof openRatingModal === 'function') openRatingModal(kind === 'album' ? 'album' : 'song', d.key);
+    else if (act === 'discuss' && window.dcBoard) dcBoard.discuss(boardItem(kind, d));
     else if (act === 'share') {
       if (kind === 'song' && typeof openCrIgModalFromPanel === 'function') openCrIgModalFromPanel('songs', encodeURIComponent(d.key));
       else if (kind === 'album' && typeof tpOpenCard === 'function') tpOpenCard();

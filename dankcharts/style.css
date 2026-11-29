@@ -53931,3 +53931,26 @@ button.sx-peer { cursor: pointer; }
   pointer-events: none;
 }
 #bottomTabs .bt-more-btn.has-board-dot::after { top: 8px; right: calc(50% - 16px); }
+
+/* Step 8: "Discuss on the Board" - the item card on a post / in the form,
+   the count on the window's Discuss button, the Dank 100 row button */
+.bd-item {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 8px 0; padding: 8px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border2); background: var(--surface2);
+  max-width: 560px;
+}
+.bd-item-ico { font-size: 1.3rem; line-height: 1; flex: none; }
+.bd-item-txt { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; }
+.bd-item-txt b { color: var(--text1); font-weight: 600; overflow-wrap: anywhere; }
+.bd-item-txt span { font-size: var(--fs-xs); color: var(--text3); }
+.bd-item-acts { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); }
+.bd-tag-item { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
+.dp-discuss-n {
+  margin-left: 2px; padding: 0 6px; border-radius: 8px;
+  font-size: var(--fs-xs); font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.dp-discuss-n[hidden] { display: none; }
+.d100-discuss { display: flex; justify-content: flex-end; padding: 0 var(--sp-3) var(--sp-3); }

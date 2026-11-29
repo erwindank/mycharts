@@ -54250,7 +54250,18 @@ function _awardsCatActionsHtml(cat, year, count) {
   const roBtn = (!cat.auto && count > 1)
     ? `<button class="dc-btn dc-btn-normal dc-btn-sm awards-cat-action-btn awards-cat-reorder-btn${on ? ' is-on' : ''}" onclick="awardsToggleReorder(${year},'${esc(cat.id)}')" aria-pressed="${on}" title="${esc(t(on ? 'awx_reorder_done_tip' : 'awx_reorder_tip'))}">${on ? '✓ ' + esc(t('awards_reorder_done')) : '⇅ ' + esc(t('awards_reorder'))}</button>`
     : '';
-  return genBtn + plBtn + roBtn;
+  // Board boost step 8: talk about this category on the Board
+  const bdBtn = window.dcBoard && window.dcBoard.discuss
+    ? `<button class="dc-btn dc-btn-normal dc-btn-sm awards-cat-action-btn" onclick="awardsDiscuss(${year},'${esc(cat.id)}')" title="${esc(t('bb_discuss_tip'))}">💬 ${esc(t('bb_discuss'))}</button>`
+    : '';
+  return genBtn + plBtn + roBtn + bdBtn;
+}
+
+// A Board post about an award category (Board boost step 8): the category's
+// name and the year, so the post says which ceremony it is about
+function awardsDiscuss(year, catId) {
+  if (!window.dcBoard || !window.dcBoard.discuss) return;
+  window.dcBoard.discuss({ k: 'award', t: t('awards_cat_' + catId), x: String(year) });
 }
 
 // Replaces the "click to crown" hint while a card is in reorder mode

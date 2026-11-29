@@ -876,9 +876,24 @@
     h += '<span class="d100-num d100-wk">' + r.wk + '</span>';
     h += '</button>';
     h += actsHTML(r);
-    if (open) h += runHTML(r);
+    if (open) {
+      h += runHTML(r);
+      // Board boost step 8: talk about this row on the Board
+      if (typeof window !== 'undefined' && window.dcBoard && window.dcBoard.discuss) {
+        h += '<div class="d100-discuss"><button type="button" class="dc-btn dc-btn-normal dc-btn-sm" data-k="' + esc(r.k) + '" onclick="dcDank100.discuss(this)">' +
+          '<span aria-hidden="true">💬</span> ' + esc(tr('bb_discuss')) + '</button></div>';
+      }
+    }
     h += '</li>';
     return h;
+  }
+  // The row's Discuss button: a new Board post about it
+  function discussRow(btn) {
+    var k = btn && btn.getAttribute('data-k');
+    var rows = (C.data && C.data[C.type]) || [];
+    var r = rows.filter(function (x) { return x.k === k; })[0];
+    if (!r || !window.dcBoard) return;
+    window.dcBoard.discuss({ k: 'd100', t: r.t, a: C.type === 'artists' ? '' : (r.a || ''), x: C.type });
   }
 
   // ── A row's three buttons: play a sample, search on Spotify, search on
@@ -2111,6 +2126,7 @@
     rerender: render,
     setType: setType,
     toggleRun: toggleRun,
+    discuss: discussRow,
     share: shareCard,
     exportPlaylist: exportPlaylist,
     pickWeek: pickWeek,
