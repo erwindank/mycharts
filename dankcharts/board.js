@@ -555,7 +555,7 @@
     var list = S.posts.filter(function (p) {
       if (S.cat !== 'all' && p.category !== S.cat) return false;
       if (S.status !== 'all' && (p.status || 'open') !== S.status) return false;
-      if (q && ((p.title || '') + ' ' + smartStrip(p.body) + ' ' + (p.authorName || '')).toLowerCase().indexOf(q) < 0) return false;
+      if (q && (titleOf(p) + ' ' + smartStrip(p.body) + ' ' + (p.authorName || '')).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
     list.sort(function (a, b) {
@@ -688,6 +688,73 @@
     h += '</div></div>';
     return h;
   }
+
+  /* ── Posts the site makes itself (Board boost steps 10–11) ──
+     functions/board/[[path]].js writes them, as "dankcharts":
+       kind 'weekly'  the weekly topic: `topic` is the number of its
+                      question (bb_topic_<n>), so it shows in the reader's
+                      language; `week` is its Monday
+       kind 'hello'   the Say hi thread
+       kind 'd100'    the Dank 100 thread for `week`, with `data` (see
+                      d100Summary in the function)
+     Their stored titles are only an English fallback. */
+  var TOPIC_COUNT = 52;   // bb_topic_0 … bb_topic_51; kept in step with the function
+  var TICK_KEY = 'dc_board_tick', TICK_EVERY = 5 * 60000;
+  // On localhost the Functions don't run, so ask the live site (like dank100.js)
+  var API = /^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(location.hostname) ? 'https://dankcharts.fm' : '';
+  function isBot(p) { return !!(p && p.kind && p.authorUid === 'dankcharts'); }
+  function d100Range(w) {
+    try { if (window.dcDank100 && dcDank100.weekRange) return dcDank100.weekRange(w); } catch (e) {}
+    return w || '';
+  }
+  // The title shown for a post (bot posts in the reader's language)
+  function titleOf(p) {
+    if (isBot(p) && p.kind === 'weekly' && typeof p.topic === 'number') {
+      var k = 'bb_topic_' + p.topic, s = tr(k);
+      return s !== k ? s : p.title;
+    }
+    if (isBot(p) && p.kind === 'hello') return tr('bb_hello_title');
+    if (isBot(p) && p.kind === 'd100') return tr('bb_d100_title', { range: d100Range(p.week) });
+    return p.title || '';
+  }
+  /* Ask the server to do what is due (new topic, Dank 100 thread, badge
+     counts). Signed in only, at most every 5 minutes per browser; nothing
+     here waits for it - the posts arrive through the live list. */
+  function tick(force) {
+    if (!user() || _sampleOn) return;
+    var last = 0;
+    try { last = +localStorage.getItem(TICK_KEY) || 0; } catch (e) {}
+    if (!force && Date.now() - last < TICK_EVERY) return;
+    try { localStorage.setItem(TICK_KEY, String(Date.now())); } catch (e) {}
+    var auth = typeof dcAuthHeader === 'function' ? dcAuthHeader() : Promise.resolve({});
+    auth.then(function (headers) {
+      return fetch(API + '/board/tick', { method: 'POST', headers: headers });
+    }).then(function (r) { if (r.ok) loadStats(true); })
+      .catch(function (e) { console.warn('[dankcharts] Board tick failed:', e && e.message); });
+  }
+  // Badge counts (step 13) are read here; filled in by that step
+  function loadStats() {}
+  // A moderator swaps the weekly topic for the next one in the list
+  function nextTopic(id) {
+    var p = findPost(id);
+    if (!p || p.kind !== 'weekly' || !S.isAdmin) return;
+    var n = ((p.topic || 0) + 1) % TOPIC_COUNT;
+    guard('topic:' + id, function () {
+      return db().then(function (d) { return postRef(d, id).update({ topic: n, title: p.title }); });
+    });
+  }
+  // The body of a bot post, when it is open
+  function botBodyHTML(p) {
+    if (p.kind === 'weekly') {
+      return '<div class="bd-post-body">' + esc(tr('bb_weekly_text')) + '</div>' +
+        (S.isAdmin ? '<div class="bd-bot-admin"><button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.nextTopic(\'' + jsId(p.id) + '\')">↻ ' + esc(tr('bb_weekly_next')) + '</button></div>' : '');
+    }
+    if (p.kind === 'hello') return '<div class="bd-post-body">' + esc(tr('bb_hello_text')) + '</div>';
+    if (p.kind === 'd100') return d100HTML(p);
+    return '';
+  }
+  // The Dank 100 thread's body (step 11)
+  function d100HTML(p) { return ''; }
 
   /* ── "Discuss on the Board" (Board boost step 8) ──
      An item is what a post is about: { k, t, a, x }
@@ -953,7 +1020,9 @@
     h += '<div class="bd-post-main">';
     h += '<div class="bd-tags">' +
       (p.pinned ? '<span class="dc-chip bd-tag bd-tag-pin">' + ico('pin') + esc(tr('board_pinned')) + '</span>' : '') +
-      '<span class="dc-chip bd-tag bd-tag-cat"><span class="bd-dot bd-cat-' + esc(p.category) + '"></span>' + esc(catLabel(p.category)) + '</span>' +
+      // a bot post says what it is instead of its category
+      (isBot(p) ? '<span class="dc-chip bd-tag bd-tag-bot bd-tag-bot-' + esc(p.kind) + '">' + esc(tr('bb_kind_' + p.kind)) + '</span>'
+        : '<span class="dc-chip bd-tag bd-tag-cat"><span class="bd-dot bd-cat-' + esc(p.category) + '"></span>' + esc(catLabel(p.category)) + '</span>') +
       (status !== 'open' ? '<span class="dc-chip bd-tag bd-status bd-status-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' : '') +
       (smartCode(p.body) ? '<span class="dc-chip bd-tag bd-tag-smart">✨ ' + esc(tr('sp_tag')) + '</span>' : '') +
       (p.poll ? '<span class="dc-chip bd-tag bd-tag-poll">📊 ' + esc(tr('bb_poll')) + '</span>' : '') +
@@ -964,16 +1033,20 @@
     if (S.editingId === p.id) {
       h += composerHTML(p);
     } else {
-      h += '<button type="button" class="bd-post-title" aria-expanded="' + open + '" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(p.title) + '</button>';
+      h += '<button type="button" class="bd-post-title" aria-expanded="' + open + '" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(titleOf(p)) + '</button>';
       var text = smartStrip(p.body);
-      if (open) h += itemCardHTML(itemOf(p), p.id, false) +
+      if (isBot(p)) {
+        if (open) h += botBodyHTML(p);
+        else if (p.kind === 'd100' && p.data && p.data.no1) h += '<div class="bd-post-snippet">' + esc(tr('bb_d100_snip', { t: p.data.no1.t, a: p.data.no1.a })) + '</div>';
+      } else if (open) h += itemCardHTML(itemOf(p), p.id, false) +
         '<div class="bd-post-body">' + richText(text) + '</div>' + (p.poll ? pollHTML(p) : '') + imagesHTML(p.images) +
         chartCardHTML(chartOf(p), p.id, false) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
       else if (text) h += '<div class="bd-post-snippet">' + esc(text.slice(0, 220)) + '</div>';
       h += reactionsHTML(p, p.id, null, open);
     }
-    h += '<div class="bd-meta">' + avatar(p.authorPhoto, p.authorName) +
+    h += '<div class="bd-meta">' + (isBot(p) ? '<span class="bd-avatar bd-avatar-dc" aria-hidden="true">d</span>' : avatar(p.authorPhoto, p.authorName)) +
       '<span class="bd-author">' + esc(p.authorName || tr('board_anon')) + '</span>' +
+      (isBot(p) ? '' : badgesHTML(p.authorUid)) +
       '<span class="bd-sep">·</span><span title="' + esc(new Date(toMs(p.createdAt)).toLocaleString()) + '">' + esc(ago(toMs(p.createdAt))) + '</span>' +
       (p.editedAt ? '<span class="bd-sep">·</span><span>' + esc(tr('board_edited')) + '</span>' : '') +
       // closed posts say how many pictures they hold; open ones show them
@@ -1373,6 +1446,8 @@
       if (postId) { S.openId = postId; subscribeReplies(postId); setHash(postId); }
       subscribePosts();
       refreshAdmin().then(render);
+      tick();        // let the server post what is due (steps 10–13)
+      loadStats();   // badge counts (step 13)
       render();
     },
     hide: function () {
@@ -1609,6 +1684,7 @@
     },
     vote: function (id) { toggleVote(id); },
     follow: function (id) { toggleFollow(id); },
+    nextTopic: function (id) { nextTopic(id); },
     // Best answer (step 6): replyId '' takes the mark off
     markBest: function (postId, replyId) {
       var p = findPost(postId), u = user();

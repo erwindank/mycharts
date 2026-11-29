@@ -53976,3 +53976,15 @@ button.sx-peer { cursor: pointer; }
 .bd-chart-t span { color: var(--text3); }
 .bd-chart-foot { padding: 0 12px 8px; font-size: var(--fs-sm); }
 .sh-board-btn { white-space: nowrap; }
+
+/* Step 10: posts the site makes itself (weekly topic, Say hi, Dank 100) */
+.bd-avatar-dc {
+  display: inline-grid; place-items: center;
+  background: var(--accent); color: var(--on-accent, #fff);
+  font-family: var(--font-display); font-weight: 800;
+}
+.bd-tag-bot { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.bd-tag-bot-weekly::before { content: '🗓️'; margin-right: 4px; }
+.bd-tag-bot-hello::before  { content: '👋'; margin-right: 4px; }
+.bd-tag-bot-d100::before   { content: '📈'; margin-right: 4px; }
+.bd-bot-admin { margin-top: 8px; }

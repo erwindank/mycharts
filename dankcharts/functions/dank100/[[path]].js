@@ -77,20 +77,20 @@ function weekStartOf(date) {
   const back = (d.getUTCDay() - WEEK_START_DOW + 7) % 7;
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back));
 }
-function weekIdOf(date) {
+export function weekIdOf(date) {
   const s = weekStartOf(date);
   return s.getUTCFullYear() + '-' + pad2(s.getUTCMonth() + 1) + '-' + pad2(s.getUTCDate());
 }
-function weekBounds(id) {
+export function weekBounds(id) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(id || '');
   if (!m) return null;
   const start = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   if (start.getUTCDay() !== WEEK_START_DOW || weekIdOf(start) !== id) return null;
   return { id, start, end: new Date(+start + WEEK_MS), closes: new Date(+start + WEEK_MS + GRACE_DAYS * DAY_MS) };
 }
-const prevWeek = id => weekIdOf(new Date(+weekBounds(id).start - DAY_MS));
+export const prevWeek = id => weekIdOf(new Date(+weekBounds(id).start - DAY_MS));
 // The newest week whose sending has closed.
-function latestClosedWeek(now) {
+export function latestClosedWeek(now) {
   let w = weekIdOf(now);
   while (!(now >= weekBounds(w).closes)) w = prevWeek(w);
   return w;
@@ -138,7 +138,7 @@ export async function googleToken(env, scope = 'https://www.googleapis.com/auth/
   return _token;
 }
 
-class HttpError extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
+export class HttpError extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
 
 // ── Firestore REST: values in and out ───────────────────────────────────────
 export function toFs(v) {
@@ -165,7 +165,7 @@ export function fromFs(v) {
 }
 function docData(doc) { const o = {}; const f = (doc && doc.fields) || {}; for (const k in f) o[k] = fromFs(f[k]); return o; }
 
-function fsClient(token) {
+export function fsClient(token) {
   const call = async (method, path, body) => {
     const r = await fetch(FS + path, {
       method,
@@ -220,6 +220,22 @@ function fsClient(token) {
       const byName = {};
       r.json.forEach(x => { if (x.found) byName[x.found.name] = docData(x.found); });
       return names.map(n => byName[n] || null);
+    },
+    // Change only the named fields of a document that exists (Board boost:
+    // unpinning last week's topic without rewriting the whole post).
+    async patch(col, id, data) {
+      const mask = Object.keys(data).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+      const r = await call('PATCH', `/${col}/${encodeURIComponent(id)}?${mask}&currentDocument.exists=true`, { fields: fieldsOf(data) });
+      if (r.status === 404 || r.status === 400 || r.status === 412) return false;
+      if (r.status !== 200) throw new HttpError(502, 'firestore-write');
+      return true;
+    },
+    // Any structured query from the root (allDescendants for a collection
+    // group such as every post's replies). [{ id, path, data }]
+    async query(structuredQuery) {
+      const r = await call('POST', ':runQuery', { structuredQuery });
+      if (r.status !== 200 || !Array.isArray(r.json)) throw new HttpError(502, 'firestore-query');
+      return r.json.filter(x => x.document).map(x => ({ id: x.document.name.split('/').pop(), path: x.document.name, data: docData(x.document) }));
     },
     // Ids in a (small) collection.
     async ids(col) {
@@ -430,7 +446,7 @@ async function lockAndBuild(db, week, have) {
 
 // The chart for a closed week: the saved one if current, otherwise built,
 // together with any earlier weeks that are out of date (a few per request).
-async function ensureChart(db, week, meta) {
+export async function ensureChart(db, week, meta) {
   meta = meta || await getMeta(db);
   const ids = [];
   for (let w = week; w >= FIRST_WEEK; w = prevWeek(w)) ids.unshift(w);
@@ -523,7 +539,7 @@ export async function onRequestPost(context) {
 // the token, so no key handling is needed here; the web key is the public
 // one from firebase.js.
 const FIREBASE_WEB_KEY = 'AIzaSyAftPCYx8Ja3z8n-gYAM5iDhJI_NfHwgTY';
-async function signedInUid(request) {
+export async function signedInUid(request) {
   const h = request.headers.get('Authorization') || '';
   const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
   if (!token || token.length > 4096) return null;
@@ -539,7 +555,7 @@ async function signedInUid(request) {
   } catch (e) { return null; }
 }
 
-function reply(body, status, maxAge) {
+export function reply(body, status, maxAge) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
