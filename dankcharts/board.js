@@ -782,8 +782,126 @@
     h += predictHTML(p);
     return h + '</div>';
   }
-  // "Predict next week's #1" (step 12)
-  function predictHTML(p) { return ''; }
+  /* ── "Predict next week's #1" (step 12) ──
+     Only in the newest Dank 100 thread. The pick is for the chart of the
+     week after the thread's week, and can be made or changed until that
+     week's entries close (Monday 00:00 UTC; firestore.rules checks the same
+     window). Picks live in boardPredictions/{week}_{uid}, public, so the
+     thread can say how many there are; the server scores them when the
+     chart comes out (functions/board d100Summary). Choices: this week's top
+     20, or any song from the user's own library. */
+  var _preds = {};      // week -> { loading, list: [{ uid, k, t, a, name }] }
+  var _predLib = null;  // "Title — Artist" -> { t, a, k }, from the library
+  var _predSel = null;  // the radio picked on screen (kept through redraws)
+  function predWeekOf(p) {
+    var D = window.dcDank100; if (!D || !D.weekBounds || !p.week) return null;
+    var b = D.weekBounds(p.week); if (!b) return null;
+    var next = D.weekIdOf(new Date(+b.start + 7 * 86400000));
+    var nb = D.weekBounds(next);
+    return nb ? { id: next, closes: +nb.closes, range: d100Range(next) } : null;
+  }
+  function latestD100() {
+    var best = null;
+    S.posts.forEach(function (p) { if (isBot(p) && p.kind === 'd100' && (!best || p.week > best.week)) best = p; });
+    return best;
+  }
+  function loadPreds(week, force) {
+    var c = _preds[week];
+    if (c && (c.loading || (c.list && !force))) return;
+    _preds[week] = { loading: true, list: c ? c.list : null };
+    db().then(function (d) {
+      return d.collection('boardPredictions').where('week', '==', week).get();
+    }).then(function (snap) {
+      _preds[week] = { loading: false, list: snap.docs.map(function (x) { return x.data(); }) };
+      render();
+    }).catch(function () { _preds[week] = { loading: false, list: [] }; });
+  }
+  // The user's 300 most played songs, for the "something else" box
+  function predLibrary() {
+    if (_predLib) return _predLib;
+    _predLib = {};
+    if (typeof allPlays === 'undefined' || !allPlays || !allPlays.length || !window.dcDank100) return _predLib;
+    var n = {}, first = {};
+    for (var i = 0; i < allPlays.length; i++) {
+      var p = allPlays[i]; if (!p.title || !p.artist) continue;
+      var lead = (p.artists && p.artists[0]) || p.artist;
+      var k = dcDank100.songMatchKey(p.title, lead);
+      n[k] = (n[k] || 0) + 1;
+      if (!first[k]) first[k] = { t: p.title, a: p.artist, k: k };
+    }
+    Object.keys(n).sort(function (x, y) { return n[y] - n[x]; }).slice(0, 300).forEach(function (k) {
+      _predLib[first[k].t + ' — ' + first[k].a] = first[k];
+    });
+    return _predLib;
+  }
+  function predictHTML(p) {
+    var latest = latestD100();
+    if (!latest || latest.id !== p.id) return '';
+    var w = predWeekOf(p);
+    if (!w) return '';
+    var now = Date.now();
+    if (!(now < w.closes && now >= w.closes - 7 * 86400000)) return '';
+    loadPreds(w.id);
+    var u = user(), c = _preds[w.id] || {}, list = c.list || [];
+    var mine = u ? list.filter(function (x) { return x.uid === u.uid; })[0] : null;
+    var when = new Date(w.closes).toLocaleString(undefined, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    var h = '<div class="bd-pred"><div class="bd-pred-h"><span aria-hidden="true">🔮</span> <b>' + esc(tr('bb_pred_title')) + '</b>' +
+      '<span class="bd-pred-when">' + esc(tr('bb_pred_closes', { when: when })) + '</span></div>';
+    h += '<p class="bd-pred-sub">' + esc(tr('bb_pred_sub', { range: w.range })) + ' ' +
+      esc(tr(list.length === 1 ? 'bb_pred_count_one' : 'bb_pred_count_other', { n: list.length })) + '</p>';
+    if (mine) h += '<p class="bd-pred-mine">' + esc(tr('bb_pred_yours')) + ' <b>' + esc(mine.t) + '</b> <span>' + esc(mine.a) + '</span></p>';
+    if (!u) return h + '<div class="bd-signin bd-signin-sm"><span>' + esc(tr('bb_pred_signin')) + '</span>' +
+      '<button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcSignIn()">' + esc(tr('board_signin_btn')) + '</button></div></div>';
+    var top = (p.data && Array.isArray(p.data.top)) ? p.data.top : [];
+    h += '<div class="bd-pred-list" role="radiogroup" aria-label="' + esc(tr('bb_pred_title')) + '">';
+    top.forEach(function (r, i) {
+      // the choice made on screen wins; else the saved pick
+      var on = _predSel != null ? _predSel === String(i) : !!(mine && mine.k === r[2]);
+      h += '<label class="bd-pred-opt"><input type="radio" name="bdPred" value="' + i + '"' + (on ? ' checked' : '') + ' onchange="dcBoard.predSel(this.value)">' +
+        '<span class="bd-pred-pos">#' + (i + 1) + '</span><span class="bd-pred-t"><b>' + esc(r[0]) + '</b> <span>' + esc(r[1]) + '</span></span></label>';
+    });
+    h += '<label class="bd-pred-opt bd-pred-other"><input type="radio" name="bdPred" value="other"' + (_predSel === 'other' ? ' checked' : '') + ' onchange="dcBoard.predSel(this.value)">' +
+      '<span class="bd-pred-t">' + esc(tr('bb_pred_other')) + '</span></label>';
+    h += '</div>';
+    h += '<input type="text" id="bdPredOther" data-draft class="bd-input" list="bdPredLib" placeholder="' + esc(tr('bb_pred_other_ph')) + '" aria-label="' + esc(tr('bb_pred_other_ph')) + '"' +
+      ' onfocus="dcBoard.predOther()" oninput="dcBoard.predOther()">';
+    h += '<datalist id="bdPredLib">' + Object.keys(predLibrary()).map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist>';
+    h += '<div class="bd-pred-foot"><button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcBoard.predict(\'' + jsId(p.id) + '\')"' +
+      (S.busy['pred:' + w.id] ? ' disabled' : '') + '>' + esc(tr(mine ? 'bb_pred_change' : 'bb_pred_lock')) + '</button></div>';
+    h += predTableHTML();
+    return h + '</div>';
+  }
+  // The prediction table: who has called the most #1s (badge counts, step 13)
+  function predTableHTML() { return ''; }
+  function savePrediction(postId) {
+    var u = user(); if (!u) { promptSignIn(); return; }
+    var p = findPost(postId), w = p && predWeekOf(p); if (!w) return;
+    var sel = document.querySelector('input[name="bdPred"]:checked');
+    if (!sel) { toast(tr('bb_pred_pick')); return; }
+    var pick = null;
+    if (sel.value === 'other') {
+      var v = ((document.getElementById('bdPredOther') || {}).value || '').trim();
+      pick = predLibrary()[v] || null;
+      if (!pick) { toast(tr('bb_pred_pick_list')); return; }
+    } else {
+      var r = ((p.data && p.data.top) || [])[+sel.value];
+      if (r) pick = { t: r[0], a: r[1], k: r[2] };
+    }
+    if (!pick || !pick.k) return;
+    guard('pred:' + w.id, function () {
+      return db().then(function (d) {
+        return d.collection('boardPredictions').doc(w.id + '_' + u.uid).set({
+          uid: u.uid, week: w.id, k: String(pick.k).slice(0, 420), t: String(pick.t).slice(0, 200), a: String(pick.a || '').slice(0, 200),
+          name: authorName(), at: FV().serverTimestamp()
+        });
+      }).then(function () {
+        delete _drafts.bdPredOther;
+        _predSel = null;
+        toast(tr('bb_pred_saved', { t: pick.t }));
+        loadPreds(w.id, true);
+      });
+    });
+  }
 
   /* ── "Discuss on the Board" (Board boost step 8) ──
      An item is what a post is about: { k, t, a, x }
@@ -1719,6 +1837,11 @@
       if (typeof dcGoTab === 'function') dcGoTab('dank100');
       setTimeout(function () { if (window.dcDank100 && dcDank100.pickWeek && week) dcDank100.pickWeek(week); }, 400);
     },
+    // Predictions (step 12)
+    predict: function (postId) { savePrediction(postId); },
+    // Typing in the "something else" box picks that option
+    predOther: function () { var r = document.querySelector('input[name="bdPred"][value="other"]'); if (r) r.checked = true; _predSel = 'other'; },
+    predSel: function (v) { _predSel = String(v); },
     joinD100: function () {
       if (window.dcDank100 && dcDank100.openFromPromo) dcDank100.openFromPromo();
       else if (typeof dcGoTab === 'function') dcGoTab('dank100');
