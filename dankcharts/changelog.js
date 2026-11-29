@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 526;
+const DC_CL_I18N_V = 527;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -505,6 +505,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-28', t: 'feature', a: 'ui',
+    title: "Pick any of your charts right from a Board post",
+    detail: "Choose Show your chart in a new Board post and an Add your chart box appears: pick Songs, Artists or Albums, the day, week, month, year or All-Time, and which one, and see its top 5 straight away. Make the picture opens that chart's share window and brings the picture back to your post with what you typed kept, or add just the top 10 list." },
   { d: '2026-11-28', t: 'feature', a: 'ui', h: '7165bc7',
     title: "Music talk on the Board, and a friendlier start",
     detail: "The Board has three new categories for music talk: Show your chart, Recommendations and Hot takes. New visitors see a welcome card with a Say hi button, and an empty new post offers one-tap starters such as My #1 this week is… so you never face a blank box." },

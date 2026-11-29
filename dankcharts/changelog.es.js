@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Pick any of your charts right from a Board post":
+    ["Elige cualquiera de tus rankings desde una publicación del Foro",
+     "Elige Muestra tu ranking en una publicación nueva del Foro y aparece el cuadro Añade tu ranking: elige Canciones, Artistas o Álbumes, el día, semana, mes, año o Histórico, y cuál, y mira su top 5 al momento. Crear la imagen abre la ventana para compartir de ese ranking y trae la imagen a tu publicación sin perder lo que escribiste; o añade solo la lista del top 10."],
   "Music talk on the Board, and a friendlier start":
     ["Música en el Foro y un comienzo más amable",
      "El Foro tiene tres categorías nuevas para hablar de música: Muestra tu ranking, Recomendaciones y Opiniones picantes. Quien llega por primera vez ve una tarjeta de bienvenida con un botón Saluda, y una publicación nueva vacía ofrece ideas de un toque como Mi #1 esta semana es… para que nunca empieces en blanco."],

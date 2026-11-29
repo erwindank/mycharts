@@ -1018,6 +1018,92 @@
   }
   function itemOf(p) { var c = tails(p && p.body).item; return c ? cleanItem(b64d(c)) : null; }
 
+  /* ── "Add your chart" in a Show your chart post (2026-11-28) ──
+     Right in the new-post form: pick Songs / Artists / Albums, the period
+     and which week (month, year…), and see that chart's top 5 at once,
+     counted from the user's own plays (any data source). Then either
+       • Make the picture → opens that chart's share window (app.js
+         dcBoardOpenShare); its Post to Board brings the picture and the
+         top 10 back here, with what was already typed kept, or
+       • Add just the list → the top 10 card, no picture.
+     S.cp = { type, period, offset }. */
+  var CP_TYPES = ['songs', 'artists', 'albums'];
+  var CP_PERIODS = ['day', 'week', 'month', 'year', 'alltime'];
+  var CP_BACK = { day: 14, week: 26, month: 24, year: 30, alltime: 1 };
+  var _cpCache = { key: '', rows: [] };
+  var _resume = false;   // a post is waiting for its picture from the share window
+  function hasPlays() { return typeof allPlays !== 'undefined' && allPlays && allPlays.length > 0; }
+  function cpRange(period, offset) {
+    try { return typeof dcBoardChartRange === 'function' ? dcBoardChartRange(period, offset) : null; } catch (e) { return null; }
+  }
+  function cpLabel(r) { return r ? String(r.sub || r.label || '') : ''; }
+  // How many periods back can be picked: a year needs plays that year
+  function cpCount(period) {
+    if (period !== 'year') return CP_BACK[period];
+    var oldest = allPlays[allPlays.length - 1], d = oldest && new Date(oldest.date);
+    var n = d && !isNaN(d) ? new Date().getFullYear() - d.getFullYear() + 1 : 1;
+    return Math.max(1, Math.min(CP_BACK.year, n));
+  }
+  // The chart's top 10 from the plays in range: [[name, sub], …]
+  function cpTop(type, period, offset) {
+    var key = type + '|' + period + '|' + offset + '|' + allPlays.length;
+    if (_cpCache.key === key) return _cpCache.rows;
+    var r = cpRange(period, offset), rows = [];
+    if (r) {
+      var s = +r.start, e = +r.end, n = {}, meta = {};
+      var msOf = typeof tzMsOf === 'function' ? tzMsOf : function (p) { return +p.date; };
+      for (var i = 0; i < allPlays.length; i++) {
+        var p = allPlays[i], m = msOf(p);
+        if (period !== 'alltime' && !(m >= s && m <= e)) continue;
+        var keys = [];
+        if (type === 'songs') keys.push([String(p.title).toLowerCase() + '|' + String(p.artist).toLowerCase(), p.title, p.artist]);
+        else if (type === 'artists') ((p.artists && p.artists.length) ? p.artists : [p.artist]).forEach(function (a) { if (a) keys.push([String(a).toLowerCase(), a, '']); });
+        else if (p.album && p.album !== '—') keys.push([String(p.album).toLowerCase() + '|' + String(p.artist).toLowerCase(), p.album, p.artist]);
+        keys.forEach(function (k) { n[k[0]] = (n[k[0]] || 0) + 1; if (!meta[k[0]]) meta[k[0]] = [k[1], k[2]]; });
+      }
+      rows = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 10).map(function (k) { return [meta[k][0], meta[k][1]]; });
+    }
+    _cpCache = { key: key, rows: rows };
+    return rows;
+  }
+  // The newest period that has plays (an old CSV may end months ago)
+  function cpFirst(type, period) {
+    if (period === 'alltime') return 0;
+    for (var o = 0, n = cpCount(period); o < n; o++) if (cpTop(type, period, o).length) return o;
+    return 0;
+  }
+  function cpHTML() {
+    if (!hasPlays()) return '<div class="bd-cp bd-cp-empty">' + esc(tr('bb_cp_noplays')) + '</div>';
+    var c = S.cp || (S.cp = { type: 'songs', period: 'week', offset: cpFirst('songs', 'week') });
+    var seg = function (list, cur, fn, lbl) {
+      return '<div class="dc-seg bd-cp-seg" role="group" aria-label="' + esc(tr(lbl)) + '">' + list.map(function (v) {
+        return '<button type="button" class="' + (v === cur ? 'active' : '') + '" aria-pressed="' + (v === cur) + '" onclick="dcBoard.cp(\'' + fn + '\',\'' + v + '\')">' + esc(tr('bb_cp_' + v)) + '</button>';
+      }).join('') + '</div>';
+    };
+    var h = '<div class="bd-cp"><div class="bd-cp-h"><span aria-hidden="true">📊</span> <b>' + esc(tr('bb_cp_title')) + '</b></div>';
+    h += seg(CP_TYPES, c.type, 'type', 'bb_cp_which_type') + seg(CP_PERIODS, c.period, 'period', 'bb_cp_which_period');
+    if (c.period !== 'alltime') {
+      h += '<select class="bd-input bd-select bd-cp-when" aria-label="' + esc(tr('bb_cp_which')) + '" onchange="dcBoard.cp(\'offset\', this.value)">';
+      for (var o = 0, n = cpCount(c.period); o < n; o++) {
+        h += '<option value="' + o + '"' + (o === c.offset ? ' selected' : '') + '>' + esc(cpLabel(cpRange(c.period, o)) + (o === 0 ? ' · ' + tr('bb_cp_now') : '')) + '</option>';
+      }
+      h += '</select>';
+    }
+    var rows = cpTop(c.type, c.period, c.offset);
+    if (!rows.length) {
+      h += '<p class="bd-cp-none">' + esc(tr('bb_cp_none')) + '</p>';
+    } else {
+      h += '<ol class="bd-chart-list bd-cp-prev">' + rows.slice(0, 5).map(function (x, i) {
+        return '<li><span class="bd-chart-n">' + (i + 1) + '</span><span class="bd-chart-t"><b>' + esc(x[0]) + '</b>' + (x[1] ? ' <span>' + esc(x[1]) + '</span>' : '') + '</span></li>';
+      }).join('') + '</ol>';
+      h += '<div class="bd-cp-acts">' +
+        '<button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcBoard.cpPicture()">🖼️ ' + esc(tr('bb_cp_picture')) + '</button>' +
+        '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.cpList()">' + esc(tr('bb_cp_list')) + '</button></div>' +
+        '<p class="bd-note">' + esc(tr('bb_cp_hint')) + '</p>';
+    }
+    return h + '</div>';
+  }
+
   /* ── A shared chart's top 10 (Board boost step 9) ──
      { h: headline, d: dates, ty: songs|artists|albums, r: [[name, sub], …] }
      riding as ⟦dc-chart:…⟧. On a post it shows the top 3; a tap opens the
@@ -1085,7 +1171,8 @@
     }
     h += '<div class="bd-cat-pick" role="radiogroup" aria-label="' + esc(tr('board_filter_cat')) + '">';
     CATEGORIES.forEach(function (c) {
-      h += '<label class="bd-cat-opt"><input type="radio" name="' + pre + 'Cat" value="' + c + '"' + (c === cat ? ' checked' : '') + '>' +
+      h += '<label class="bd-cat-opt"><input type="radio" name="' + pre + 'Cat" value="' + c + '"' + (c === cat ? ' checked' : '') +
+        (post ? '' : ' onchange="dcBoard.catPick(this.value)"') + '>' +
         '<span><span class="bd-dot bd-cat-' + c + '"></span>' + esc(catLabel(c)) + '</span></label>';
     });
     h += '</div>';
@@ -1101,6 +1188,8 @@
     // The item this new post is about ("Discuss on the Board")
     if (!post && S.item) h += itemCardHTML(S.item.d, null, true);
     if (!post && S.chart) h += chartCardHTML(S.chart.d, null, true);
+    // Show your chart: pick the chart right here (until one is attached)
+    else if (!post && cat === 'showchart') h += cpHTML();
     h += attachHTML(pre, pre + 'Body');
     if (!post) h += pollEditorHTML();
     h += '<div class="bd-composer-foot"><span class="bd-note">' + (post ? '' : esc(tr('board_public_note'))) + '</span>' +
@@ -1651,6 +1740,8 @@
     show: function (postId) {
       _active = true;
       markSeen();   // the unread count clears while the Board is open (step 7)
+      // Back from "Make the picture" without posting it: the post is still open
+      if (_resume && user()) { S.composing = true; S.newCat = 'showchart'; }
       // The nav handler has just reset the hash to #t=board; put the post back
       // so the link stays shareable and a second tab click keeps it open.
       if (postId) { S.openId = postId; subscribeReplies(postId); setHash(postId); }
@@ -1752,13 +1843,26 @@
        blob null: just say that posting needs an account. */
     composeShare: function (blob, chart) {
       if (!user() || !blob) { toast(tr('board_signin_note')); return; }
-      S.smart = null; S.item = null;
+      var resume = _resume; _resume = false;
       S.chart = chart && Array.isArray(chart.r) && chart.r.length ? { code: b64e(chart), d: chart } : null;
       S.composing = true; S.editingId = null; S.openId = null;
       S.cat = 'all'; S.newCat = 'showchart';
-      _drafts.bdNewTitle = chart ? String(chart.h || '').slice(0, MAX_TITLE) : '';
-      _drafts.bdNewBody = '';
-      _pending.bdNew = [];
+      if (resume) {
+        // Back from "Make the picture": keep what was typed; an empty title
+        // takes the chart's name
+        var tEl = document.getElementById('bdNewTitle');
+        var typed = tEl ? tEl.value : (_drafts.bdNewTitle || '');
+        if (!typed.trim()) {
+          _drafts.bdNewTitle = chart ? String(chart.h || '').slice(0, MAX_TITLE) : '';
+          // (into the old field too: render() reads drafts back from the page)
+          if (tEl) tEl.value = _drafts.bdNewTitle;
+        }
+      } else {
+        S.smart = null; S.item = null;
+        _drafts.bdNewTitle = chart ? String(chart.h || '').slice(0, MAX_TITLE) : '';
+        _drafts.bdNewBody = '';
+        _pending.bdNew = [];
+      }
       if (_active) render();
       else if (typeof dcGoTab === 'function') dcGoTab('board');
       // The picture goes through the same shrinking as a picked file
@@ -1771,6 +1875,34 @@
       }, 350);
     },
     dropChart: function () { S.chart = null; render(); },
+    // The new-post form's category: Show your chart brings up the chart picker
+    catPick: function (c) { if (CATEGORIES.indexOf(c) >= 0) { S.newCat = c; render(); } },
+    // The chart picker's buttons: type / period / offset
+    cp: function (what, v) {
+      var c = S.cp || (S.cp = { type: 'songs', period: 'week', offset: 0 });
+      if (what === 'type' && CP_TYPES.indexOf(v) >= 0) c.type = v;
+      if (what === 'period' && CP_PERIODS.indexOf(v) >= 0) { c.period = v; c.offset = cpFirst(c.type, v); }
+      if (what === 'offset') c.offset = Math.max(0, Math.min(CP_BACK[c.period] - 1, parseInt(v, 10) || 0));
+      render();
+    },
+    // Make the picture: off to that chart's share window; the form waits
+    cpPicture: function () {
+      var c = S.cp; if (!c || typeof dcBoardOpenShare !== 'function') return;
+      captureDrafts(document.getElementById('boardView') || document.body);
+      _resume = true;
+      dcBoardOpenShare(c.period, c.period === 'alltime' ? 0 : c.offset, c.type);
+    },
+    // Just the top 10, no picture
+    cpList: function () {
+      var c = S.cp; if (!c) return;
+      var rows = cpTop(c.type, c.period, c.offset); if (!rows.length) return;
+      var range = c.period === 'alltime' ? tr('bb_cp_alltime') : cpLabel(cpRange(c.period, c.offset));
+      var ch = { h: tr('bb_cp_head_' + c.type, { n: rows.length }).slice(0, 80), d: String(range).slice(0, 60), ty: c.type, r: rows };
+      S.chart = { code: b64e(ch), d: ch };
+      var t0 = document.getElementById('bdNewTitle');
+      if (t0 && !t0.value.trim()) { t0.value = ch.h + (ch.d ? ' · ' + ch.d : ''); _drafts.bdNewTitle = t0.value; }
+      render();
+    },
     chartToggle: function (id) { _chartOpen[id] = !_chartOpen[id]; render(); },
     // How many posts are about this item (for "2 posts about this"); 0 on error
     countAbout: function (raw) {

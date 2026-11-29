@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Pick any of your charts right from a Board post":
+    ["Escolha qualquer uma das suas paradas direto numa publicação do Fórum",
+     "Escolha Mostre sua parada numa publicação nova do Fórum e aparece o quadro Adicione sua parada: escolha Músicas, Artistas ou Álbuns, o dia, semana, mês, ano ou Histórico, e qual, e veja o top 5 na hora. Criar a imagem abre a janela de compartilhar dessa parada e traz a imagem para sua publicação mantendo o que você escreveu; ou adicione só a lista do top 10."],
   "Music talk on the Board, and a friendlier start":
     ["Música no Fórum e um começo mais simpático",
      "O Fórum tem três categorias novas para falar de música: Mostre sua parada, Recomendações e Opiniões polêmicas. Quem chega pela primeira vez vê um cartão de boas-vindas com um botão Dê um oi, e uma publicação nova vazia oferece ideias de um toque como Meu #1 desta semana é… para você nunca começar do zero."],

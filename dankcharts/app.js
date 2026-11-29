@@ -28313,7 +28313,7 @@ async function shPostToBoard(nodeId, getOpts, chartType, btn) {
     }
     // Close the share window (and a song / album / artist window under it)
     const ov = btn && btn.closest('.ig-modal-overlay, .modal-overlay');
-    if (ov) ov.classList.remove('open');
+    if (ov) ov.classList.remove('open', 'bd-from-board');
     document.querySelectorAll('.dp-overlay.open').forEach(o => o.classList.remove('open'));
     window.dcBoard.composeShare(blob, chart);
   } catch (e) {
@@ -28321,6 +28321,43 @@ async function shPostToBoard(nodeId, getOpts, chartType, btn) {
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = label; }
   }
+}
+
+// ─── THE BOARD'S CHART PICKER (2026-11-28, board.js "Add your chart") ───
+// The date range of any chart period, without leaving the page: the Board
+// lists weeks / months / years by these labels and counts their top 10.
+function dcBoardChartRange(period, offset) {
+  const sp = currentPeriod, so = currentOffset;
+  currentPeriod = period; currentOffset = offset;
+  try { return getDateRange(); } finally { currentPeriod = sp; currentOffset = so; }
+}
+// Opens that chart (the same way a chart-run link does) and its share window,
+// marked "from the Board" so it says what to do and Post to Board stands out
+function dcBoardOpenShare(period, offset, type) {
+  if (!_openChartFromOtherPage(period, offset)) {
+    if (currentPeriod !== period) {
+      savedOffsets[currentPeriod] = currentOffset;
+      currentPeriod = period;
+      document.querySelectorAll('.period-nav button').forEach(b => b.classList.toggle('active', b.dataset.period === period));
+    }
+    currentOffset = offset;
+    pageState.songs = 0; pageState.artists = 0; pageState.albums = 0;
+    renderAll();
+  }
+  setTimeout(() => {
+    openIgPreviewModal(type);
+    const m = document.getElementById('igPreviewModal');
+    if (!m) return;
+    m.classList.add('bd-from-board');
+    const foot = m.querySelector('.ig-modal-footer');
+    if (foot && !foot.querySelector('.bd-share-note')) {
+      const note = document.createElement('p');
+      note.className = 'bd-share-note';
+      foot.prepend(note);
+    }
+    const note = foot && foot.querySelector('.bd-share-note');
+    if (note) note.textContent = t('bb_cp_share_note');
+  }, 450);
 }
 
 // ─── NATIVE SHARE (phones) ──────────────────────────────────────
@@ -28461,7 +28498,7 @@ function openIgPreviewModal(type) {
 }
 
 function closeIgPreviewModal() {
-  document.getElementById('igPreviewModal').classList.remove('open');
+  document.getElementById('igPreviewModal').classList.remove('open', 'bd-from-board');
   document.getElementById('igCardCanvas').innerHTML = '';
 }
 

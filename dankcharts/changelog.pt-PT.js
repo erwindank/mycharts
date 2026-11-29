@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Pick any of your charts right from a Board post":
+    ["Escolhe qualquer um dos teus tops diretamente numa publicação do Fórum",
+     "Escolhe Mostra o teu top numa publicação nova do Fórum e aparece o quadro Adiciona o teu top: escolhe Músicas, Artistas ou Álbuns, o dia, semana, mês, ano ou Histórico, e qual, e vê o top 5 na hora. Criar a imagem abre a janela de partilha desse top e traz a imagem para a tua publicação mantendo o que escreveste; ou adiciona só a lista do top 10."],
   "Music talk on the Board, and a friendlier start":
     ["Música no Fórum e um começo mais simpático",
      "O Fórum tem três categorias novas para falar de música: Mostra o teu top, Recomendações e Opiniões polémicas. Quem chega pela primeira vez vê um cartão de boas-vindas com um botão Diz olá, e uma publicação nova vazia oferece ideias de um toque como O meu #1 desta semana é… para nunca começares do zero."],
