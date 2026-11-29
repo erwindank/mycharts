@@ -53908,3 +53908,26 @@ button.sx-peer { cursor: pointer; }
 .bd-reply-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .bd-reply-foot .bd-rxs { margin-top: 6px; }
 .bd-mark-best { margin-top: 6px; font-size: var(--fs-xs); }
+
+/* Step 7: the unread count by "Board" (period row, More menus) and a dot on More */
+.bd-unread {
+  display: inline-grid; place-items: center;
+  min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px;
+  border-radius: 9px;
+  background: var(--accent); color: var(--on-accent, #fff);
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.tb-more-item .bd-unread { margin-left: auto; }
+.bd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tb-more-btn.has-board-dot,
+.bt-more-btn.has-board-dot { position: relative; }
+.tb-more-btn.has-board-dot::after,
+.bt-more-btn.has-board-dot::after {
+  content: ''; position: absolute; top: 6px; right: 2px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+}
+#bottomTabs .bt-more-btn.has-board-dot::after { top: 8px; right: calc(50% - 16px); }

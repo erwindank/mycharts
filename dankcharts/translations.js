@@ -1219,6 +1219,7 @@ const TRANSLATIONS = {
     bb_best_mark: "Mark as best answer",
     bb_best_unmark: "Unmark",
     bb_best_done: "Marked as the best answer. Thanks for helping!",
+    bb_unread_tip: "{{n}} new on the Board since your last visit",
     nav_toggle_more: 'More',
     nav_toggle_less: 'Less',
     awards_tab_mygrammys: 'My Grammys',

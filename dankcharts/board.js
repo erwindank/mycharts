@@ -1278,6 +1278,7 @@
     // Called by the nav handler in app.js when the Board tab is shown/left.
     show: function (postId) {
       _active = true;
+      markSeen();   // the unread count clears while the Board is open (step 7)
       // The nav handler has just reset the hash to #t=board; put the post back
       // so the link stays shareable and a second tab click keeps it open.
       if (postId) { S.openId = postId; subscribeReplies(postId); setHash(postId); }
@@ -1288,6 +1289,7 @@
     hide: function () {
       if (!_active) return;
       _active = false;
+      markSeen();   // everything on screen until now has been seen
       if (_unsubPosts) { _unsubPosts(); _unsubPosts = null; }
       unsubscribeReplies();
       S.openId = null; S.editingId = null; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null; S.poll = null;
@@ -1302,7 +1304,12 @@
     },
     // Redraw with the current data, e.g. after the language changes so the
     // labels and "3 days ago" dates switch over.
-    rerender: function () { render(); },
+    rerender: function () { render(); paintUnread(); },
+    // Tests: start the unread listener again (after swapping the database)
+    _restartUnread: function () {
+      if (_unread.unsub) _unread.unsub();
+      _unread.unsub = null; _unread.started = false; startUnread();
+    },
     // For tools/guide-shots.mjs only: the guide's pictures show made-up posts
     // and replies, never real people's. Swaps the live list for these until
     // the page reloads. posts: the same fields as a boardPosts doc (times in
@@ -1514,11 +1521,79 @@
     count: function (el) { _drafts[el.id] = el.value; updateCounters(el.closest('form') || document); }
   };
 
+  /* ── Unread count on the Board tab (Board boost step 7) ──────────────────
+     A count by "Board" (the nav row, the More menus) and a dot on the More
+     button, for what happened since this browser last opened the Board:
+       • new posts by other people (the server's weekly topic and Dank 100
+         thread count too), and
+       • new replies by other people on posts the user follows.
+     One small live query (the 20 most recently active posts) instead of the
+     whole board, started a few seconds after the page loads. The time the
+     Board was last seen is kept per browser; the first time it is set to a
+     week ago, so a newcomer sees there is life on the Board. */
+  var SEEN_KEY = 'dc_board_seen', UNREAD_N = 20;
+  var _unread = { posts: [], unsub: null, started: false };
+  function seenAt() {
+    var v = 0;
+    try { v = +localStorage.getItem(SEEN_KEY) || 0; } catch (e) {}
+    if (!v) { v = Date.now() - 7 * 86400000; try { localStorage.setItem(SEEN_KEY, String(v)); } catch (e) {} }
+    return v;
+  }
+  function markSeen() {
+    try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch (e) {}
+    paintUnread();
+  }
+  function unreadCount() {
+    if (_active) return 0;
+    var seen = seenAt(), u = user(), me = u && u.uid, n = 0;
+    _unread.posts.forEach(function (p) {
+      var created = toMs(p.createdAt), act = toMs(p.lastActivity);
+      if (created > seen) { if (p.authorUid !== me) n++; return; }
+      if (me && follows(p, me) && act > seen && p.lastReplyBy && p.lastReplyBy !== me) n++;
+    });
+    return n;
+  }
+  function paintUnread() {
+    var n = unreadCount();
+    var label = n > 9 ? '9+' : String(n);
+    var tip = n ? tr('bb_unread_tip', { n: n }) : '';
+    // The Board button in the period row, and the rows in both More menus
+    document.querySelectorAll('#periodNav button[data-period="board"], .tb-more-item[data-go="board"]').forEach(function (b) {
+      var c = b.querySelector('.bd-unread');
+      if (!n) { if (c) c.remove(); return; }
+      if (!c) { c = document.createElement('span'); c.className = 'bd-unread'; b.appendChild(c); }
+      // the number on screen; screen readers hear the whole sentence
+      c.innerHTML = '<span aria-hidden="true">' + label + '</span><span class="bd-sr">' + esc(tip) + '</span>';
+      c.title = tip;
+    });
+    // A dot on the More button (top bar and phone bar), like the Games dot
+    document.querySelectorAll('#topbarNav .tb-more-btn, #bottomTabs .bt-more-btn').forEach(function (b) {
+      b.classList.toggle('has-board-dot', n > 0);
+    });
+  }
+  function startUnread() {
+    if (_unread.started || _sampleOn) return;
+    _unread.started = true;
+    db().then(function (d) {
+      if (!d) return;
+      _unread.unsub = d.collection('boardPosts').orderBy('lastActivity', 'desc').limit(UNREAD_N)
+        .onSnapshot(function (snap) {
+          _unread.posts = snap.docs.map(function (doc) {
+            var x = doc.data({ serverTimestamps: 'estimate' }); x.id = doc.id; return normPost(x);
+          });
+          paintUnread();
+        }, function (err) { console.warn('[dankcharts] Board unread error:', err && err.code); });
+    }).catch(function () { _unread.started = false; });
+  }
+
   // Sign in / out changes what every post shows (vote state, reply box,
   // moderator tools), so redraw - and re-check moderator rights - each time.
   function hookAuth() {
     try {
       firebase.auth().onAuthStateChanged(function () {
+        // the unread count depends on who is signed in (own posts, follows)
+        setTimeout(startUnread, 4000);
+        paintUnread();
         if (!_active) return;
         refreshAdmin().then(render);
         render();
