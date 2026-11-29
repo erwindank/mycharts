@@ -53746,3 +53746,29 @@ button.sx-peer { cursor: pointer; }
   .landing-apple-strip:hover .apple-tile .at-note,
   .landing-apple-strip:hover .apple-tile::after { animation: none; }
 }
+
+/* ── Older history, in Settings → Last.fm (2026-11-28, older-history.js) ── */
+.older-history {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.older-head { display: flex; flex-direction: column; gap: 0.2rem; }
+.older-head strong { color: var(--text); font-size: 0.92rem; }
+.older-now {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--r-md, 10px);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.older-now[hidden], .older-btns [hidden] { display: none; }
+.older-drop { position: relative; display: flex; flex-direction: column; gap: 0.2rem; padding: 1rem var(--sp-4, 1rem); }
+.older-drop:focus-within { border-color: var(--accent); }
+.older-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.older-btns:not(:has(:not([hidden]))) { display: none; }

@@ -16,6 +16,9 @@ window.DC_CHANGELOG_I18N['es'] = {
   "An easy way in for Apple Music users":
     ["Una forma fácil de empezar para quien usa Apple Music",
      "La pantalla de inicio tiene una nueva franja ¿Usas Apple Music?. Abre una ventana con todo el camino: pide a Apple tu historial de escucha, mantén tus rankings al día con una app de scrobbling si quieres, y añade los archivos de Apple cuando llegue su correo. Toca Ya se lo pedí a Apple y la pantalla de inicio te lo recuerda hasta que los archivos estén dentro, en cualquier dispositivo donde hayas iniciado sesión."],
+  "Last.fm plus your older listening history":
+    ["Last.fm más tu historial anterior",
+     "Si usas Last.fm, ahora puedes añadir una exportación de Apple Music o Spotify (o cualquier archivo que lea esta web) como historial anterior, en Ajustes debajo del usuario de Last.fm. Rellena los días en los que Last.fm no tiene reproducciones, así tus rankings llegan a antes de que empezaras a hacer scrobbling y nada cuenta dos veces. ¿Ya usas Last.fm? La ventana de Apple Music también añade tu exportación así. El archivo se queda en tu dispositivo y puedes quitarlo cuando quieras."],
   "Apple Music exports read properly again":
     ["Las exportaciones de Apple Music se leen bien otra vez",
      "Las exportaciones nuevas de Apple dejan fuera el artista en el historial de reproducciones, así que muchas se saltaban. Ahora el artista se saca de los otros archivos de la exportación y entran muchas más reproducciones. Apple suele enviar dos o tres ZIP: puedes soltarlos todos a la vez y los que no tienen música se ignoran. Si subes uno sin música, la web te dice cuál usar."],

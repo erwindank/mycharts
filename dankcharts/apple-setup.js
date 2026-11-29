@@ -106,6 +106,13 @@ function dcAppleImported() { if (_appleWaitDay()) _appleSetWait(''); }
 // startFromLanding() makes — just before they are drawn.
 async function _appleImport(files) {
   if (!files || !files.length) return;
+  // Already charting from Last.fm (a scrobbler app, step 2): the export goes
+  // in as older history on top, instead of replacing Last.fm as the source
+  const onLastfm = getDataSource() === 'lastfm' && typeof needsOnboarding === 'function' && !needsOnboarding();
+  if (onLastfm && typeof dcAddOlderHistory === 'function') {
+    if (await dcAddOlderHistory(files, 'appleDropStatus')) dcAppleClose();
+    return;
+  }
   await importFileData(files, 'appleDropStatus', {
     onLoaded() {
       dcAppleClose();

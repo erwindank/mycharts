@@ -39,7 +39,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 524;
+const DC_CL_I18N_V = 525;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -489,6 +489,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-28', t: 'feature', a: 'data',
+    title: "Last.fm plus your older listening history",
+    detail: "Last.fm users can now add an Apple Music or Spotify export (or any file this site reads) as older history, in Settings under the Last.fm username. It fills in the days Last.fm has no plays for, so your charts reach back before you started scrobbling and nothing counts twice. Already on Last.fm? The Apple Music window adds your export this way too. The file stays on your device, and you can remove it any time." },
   { d: '2026-11-28', t: 'feature', a: 'data',
     title: "An easy way in for Apple Music users",
     detail: "The start screen has a new Use Apple Music? strip. It opens one window with the whole way in: ask Apple for your listening history, keep your charts current with a scrobbler app if you like, and add Apple's files when its email comes. Tap I've asked Apple and the start screen reminds you until the files are in, on any device you're signed in on." },

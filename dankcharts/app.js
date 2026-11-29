@@ -5106,8 +5106,10 @@ function openEditScrobbleModal(rawIdx) {
   let pick = {};
   try { pick = JSON.parse(localStorage.getItem('dc_edit_dest') || '{}') || {}; } catch (e) {}
   document.getElementById('editDestSheetChip').hidden = !hasSheet;
-  document.getElementById('editDestLfmChip').hidden   = !hasLfm;
-  document.getElementById('editDest').hidden          = !hasSheet && !hasLfm;
+  // A play from the older-history file (p.bf) never goes to Last.fm: sending
+  // the "corrected" version would add a scrobble that was never there
+  document.getElementById('editDestLfmChip').hidden   = !hasLfm || !!(_editPlay && _editPlay.bf);
+  document.getElementById('editDest').hidden          = !hasSheet && (!hasLfm || !!(_editPlay && _editPlay.bf));
   document.getElementById('editDestSheet').checked = hasSheet && pick.sheet !== false;   // on unless turned off
   document.getElementById('editDestLfm').checked   = hasLfm && pick.lfm === true;        // off unless turned on
   // The Last.fm warning has to be ticked off afresh every time, and its link
@@ -7316,6 +7318,9 @@ async function syncFromLastFm() {
   // Serve from IndexedDB cache first (survives page refresh) — stale-while-revalidate:
   // render whatever we have immediately, and only hit the network in the background.
   const cached = await loadFromIDB(IDB_LASTFM_KEY);
+  // Older history from a file (older-history.js) is read before the first
+  // paint, so the cached charts already include the days it fills
+  if (typeof dcLoadOlderHistory === 'function') await dcLoadOlderHistory();
   const age = cached ? Date.now() - cached.ts : Infinity;
   let renderedFromCache = false;
   if (cached) {
@@ -7739,6 +7744,7 @@ function parsePlaysCsv(text) {
 
 // Lightweight re-render after a background poll — does NOT restore settings or click period buttons.
 function refreshAfterPoll() {
+  if (typeof dcMixOlderHistory === 'function') dcMixOlderHistory(); // older-history.js
   if (!allPlays.length) return;
   firstSeenMaps = null;
   _certTimeline = null;   // plays changed — the certification dates move with them
@@ -8316,7 +8322,9 @@ function openSourceModal() {
    limit and two switches — are snapshotted when Settings opens; any
    difference flips the box to .is-dirty, which shows "Unsaved changes" with
    Cancel / Save & Load instead of a single Close. */
-const SETTINGS_SAVED_FIELDS = '#setPanelSource input, #setPanelSource select, #setPanelSource textarea, ' +
+// #olderInput is left out: older history saves the moment a file is added
+// (older-history.js), so it never needs Save & Load
+const SETTINGS_SAVED_FIELDS = '#setPanelSource input:not(#olderInput), #setPanelSource select, #setPanelSource textarea, ' +
   '#srcDisplayName, #srcTimezone, .cert-input, #eventsArtistLimitSelect, #srcChartAnim, #srcNoArtistSplit';
 let _setSnap = new Map();
 
@@ -8559,6 +8567,8 @@ function updateSourceModalFields() {
   const isFile   = document.getElementById('srcRadioFile')?.checked;
   document.getElementById('srcSheetsFields').style.display  = isSheets ? '' : 'none';
   document.getElementById('srcLastfmFields').style.display  = (!isSheets && !isFile) ? '' : 'none';
+  // Older history block inside the Last.fm panel (older-history.js)
+  if (!isSheets && !isFile && typeof dcRenderOlderHistory === 'function') dcRenderOlderHistory();
   const fileEl = document.getElementById('srcFileFields');
   if (fileEl) fileEl.style.display = isFile ? '' : 'none';
   // The Last.fm account row now sits outside the three source panels and stays on
@@ -9110,6 +9120,9 @@ function parseCsv(text, fromSheets = false, opts = {}) {
 }
 
 function finalizeLoad() {
+  // Last.fm + older history from a file: fill the days Last.fm has nothing
+  // for (older-history.js). Every load path ends here or in refreshAfterPoll.
+  if (typeof dcMixOlderHistory === 'function') dcMixOlderHistory();
   firstSeenMaps = null;
   _certTimeline = null;   // plays changed — the certification dates move with them
   stampPlays(allPlays);   // fresh play objects — give them their derived keys
