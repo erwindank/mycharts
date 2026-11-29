@@ -53882,3 +53882,11 @@ button.sx-peer { cursor: pointer; }
 .bd-poll-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text3); }
 .bd-tag-poll { color: var(--text2); }
 @media (prefers-reduced-motion: reduce) { .bd-poll-bar { transition: none; } }
+
+/* Step 5: the Follow button in a post's actions */
+.bd-follow { gap: 4px; }
+.bd-follow-n {
+  margin-left: 6px; padding-left: 6px;
+  border-left: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); opacity: .8;
+}

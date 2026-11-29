@@ -418,6 +418,27 @@
     });
   }
 
+  /* Follow / unfollow a post: the user's own uid in or out of followers.
+     On a post from before following existed (no followers field) its author
+     counts as following, so their Unfollow writes the field as an empty
+     list (arrayRemove on a missing field). */
+  function toggleFollow(id) {
+    var u = user();
+    if (!u) { promptSignIn(); return; }
+    var p = findPost(id); if (!p) return;
+    var on = follows(p, u.uid);
+    var before = p.followers;
+    var list = before ? before.slice() : (p.authorUid === u.uid ? [u.uid] : []);
+    p.followers = on ? list.filter(function (x) { return x !== u.uid; }) : list.concat([u.uid]);
+    render();
+    toast(tr(on ? 'bb_unfollowed' : 'bb_followed'));
+    return guard('follow:' + id, function () {
+      return db().then(function (d) {
+        return postRef(d, id).update({ followers: on ? FV().arrayRemove(u.uid) : FV().arrayUnion(u.uid) });
+      }).catch(function (err) { p.followers = before; throw err; });
+    });
+  }
+
   /* A reaction on a post (replyId null) or a reply: the user's own uid in
      or out of reactions.<k>. Shown at once (the snapshot confirms it), and
      put back if the write fails. */
@@ -877,8 +898,16 @@
     var u = user();
     var mine = !!(u && p.authorUid === u.uid);
     var h = '';
+    // Follow (Board boost step 5): replies and status changes reach the
+    // Notifications panel. Shown to everyone; signed out, it asks to sign in.
+    var fol = follows(p, u && u.uid);
+    var nFol = p.followers ? p.followers.length : (p.authorUid ? 1 : 0);
+    var followBtn = '<button type="button" class="dc-btn ' + (fol ? 'dc-btn-main' : 'dc-btn-normal') + ' dc-btn-sm bd-follow" aria-pressed="' + fol + '"' +
+      ' title="' + esc(tr('bb_follow_tip')) + '" onclick="dcBoard.follow(\'' + jsId(p.id) + '\')"' + (S.busy['follow:' + p.id] ? ' disabled' : '') + '>' +
+      '<span aria-hidden="true">🔔</span> ' + esc(tr(fol ? 'bb_following' : 'bb_follow')) +
+      (nFol ? '<span class="bd-follow-n">' + nFol + '</span>' : '') + '</button>';
     if ((mine || S.isAdmin) && S.editingId !== p.id) {
-      h += '<div class="bd-actions">';
+      h += '<div class="bd-actions">' + followBtn;
       if (mine) h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.edit(\'' + jsId(p.id) + '\')">' + ico('edit') + esc(tr('board_edit')) + '</button>';
       h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.share(\'' + jsId(p.id) + '\')">' + ico('link') + esc(tr('board_copy_link')) + '</button>';
       if (S.isAdmin) {
@@ -900,7 +929,7 @@
       h += '<button type="button" class="dc-btn dc-btn-plain dc-btn-sm dc-btn-danger" onclick="dcBoard.askDeletePost(\'' + jsId(p.id) + '\')">' + ico('trash') + esc(tr('board_delete')) + '</button>';
       h += '</div>';
     } else if (S.editingId !== p.id) {
-      h += '<div class="bd-actions"><button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.share(\'' + jsId(p.id) + '\')">' + ico('link') + esc(tr('board_copy_link')) + '</button></div>';
+      h += '<div class="bd-actions">' + followBtn + '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.share(\'' + jsId(p.id) + '\')">' + ico('link') + esc(tr('board_copy_link')) + '</button></div>';
     }
 
     var replies = S.replies[p.id];
@@ -1385,6 +1414,7 @@
       else openPost(id);
     },
     vote: function (id) { toggleVote(id); },
+    follow: function (id) { toggleFollow(id); },
     // Polls (step 4)
     pollOn: function () { S.poll = { n: 2 }; render(); var el = document.getElementById('bdPoll0'); if (el) el.focus(); },
     pollMore: function () {

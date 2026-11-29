@@ -748,19 +748,37 @@ async function dcUpdateNotifyState(change) {
   }
 }
 
-// The signed-in user's own Board posts (an equality filter only, so it
-// needs no extra index). [{ id, title, status, lastActivity, createdAt }]
+// The Board posts the signed-in user cares about: their own, the ones they
+// follow, and the ones they upvoted (Board boost step 5, 2026-11-28). Three
+// single-field filters, so no extra index is needed.
+//   [{ id, title, status, category, lastActivity, createdAt,
+//      mine, follow, voted }]
+// follow: they get reply and status messages. A post from before following
+// existed (no followers field) is followed by its author only. voted: they
+// hear when the idea they backed is Done.
 async function dcLoadMyBoardPosts() {
   if (!_currentUser) return null;
   await _ensureDb();
   try {
-    const snap = await _db.collection('boardPosts').where('authorUid', '==', _currentUser.uid).get();
+    const uid = _currentUser.uid, col = _db.collection('boardPosts');
+    const snaps = await Promise.all([
+      col.where('authorUid', '==', uid).get(),
+      col.where('followers', 'array-contains', uid).get(),
+      col.where('votes', 'array-contains', uid).get()
+    ]);
     const ms = ts => (ts && typeof ts.toMillis === 'function') ? ts.toMillis() : 0;
-    return snap.docs.map(d => {
+    const byId = {};
+    snaps.forEach(snap => snap.docs.forEach(d => {
+      if (byId[d.id]) return;
       const x = d.data();
-      return { id: d.id, title: x.title || '', status: x.status || 'open',
-               lastActivity: ms(x.lastActivity), createdAt: ms(x.createdAt) };
-    });
+      const fol = Array.isArray(x.followers) ? x.followers : null;
+      byId[d.id] = { id: d.id, title: x.title || '', status: x.status || 'open', category: x.category || '',
+                     lastActivity: ms(x.lastActivity), createdAt: ms(x.createdAt),
+                     mine: x.authorUid === uid,
+                     follow: fol ? fol.indexOf(uid) >= 0 : x.authorUid === uid,
+                     voted: Array.isArray(x.votes) && x.votes.indexOf(uid) >= 0 };
+    }));
+    return Object.keys(byId).map(k => byId[k]);
   } catch (err) {
     console.warn('[dankcharts] Board posts load error:', err && err.code);
     return null;

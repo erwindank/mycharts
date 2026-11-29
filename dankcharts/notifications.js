@@ -94,11 +94,14 @@ const NT_KINDS = {
     ? t('nt_rec_settings_one', { name: p.name, record: p.title })
     : t('nt_rec_settings', { n: p.n }) },
   // Someone else replied to one of the user's Board posts (p.n of them)
+  // (p.f: a post they follow but didn't write, Board boost step 5)
   bd_reply: { emoji: '💬', cat: 'board', text: p => p.n > 1
-    ? t('nt_bd_replies', { n: p.n, title: p.title })
-    : t('nt_bd_reply', { name: p.name, title: p.title }) },
-  // A moderator changed the status of one of the user's Board posts
-  bd_status: { emoji: '📌', cat: 'board', text: p => t('nt_bd_status', { title: p.title, status: t('board_status_' + p.status) }) },
+    ? t(p.f ? 'nt_bd_replies_f' : 'nt_bd_replies', { n: p.n, title: p.title })
+    : t(p.f ? 'nt_bd_reply_f' : 'nt_bd_reply', { name: p.name, title: p.title }) },
+  // A moderator changed the status of one of the user's Board posts (or one they follow)
+  bd_status: { emoji: '📌', cat: 'board', text: p => t(p.f ? 'nt_bd_status_f' : 'nt_bd_status', { title: p.title, status: t('board_status_' + p.status) }) },
+  // A suggestion they wrote, follow or upvoted is Done (Board boost step 5)
+  bd_live: { emoji: '💡', cat: 'board', text: p => t('nt_bd_live', { title: p.title }) },
   // A one-time note from the site about a change that moved the user's
   // numbers (p.key names the text, nt_notice_<key>). The first one
   // (2026-11-09) explains the singles/EPs Records fix — see NT_NOTICE_REC_UNTIL.
@@ -750,6 +753,12 @@ async function _ntWatchBoard() {
   const seenFrom = (board, p) => !board ? null : board.posts && board.posts[p.id] ? board.posts[p.id].r : p.createdAt;
   const replies = {};
   for (const p of posts) {
+    // Replies are read only for posts the user follows (their own count,
+    // unless they unfollowed); an upvote alone only hears about Done.
+    if (!p.follow) continue;
+    // A post followed since the last check starts from now (see `fresh`)
+    const b0 = st0.board;
+    if (b0 && !(b0.posts && b0.posts[p.id]) && !p.mine && p.createdAt < (b0.since || 0)) continue;
     const r = seenFrom(st0.board, p);
     if (r == null || p.lastActivity <= r) continue;
     replies[p.id] = await dcLoadBoardRepliesSince(p.id, r);
@@ -763,12 +772,24 @@ async function _ntWatchBoard() {
       const known = !first && cur.board.posts && cur.board.posts[p.id];
       let r = first ? Math.max(p.lastActivity, p.createdAt) : known ? known.r : p.createdAt;
       const s = known ? known.s : 'open';
-      if (!first) {
+      // A post that only just turned up here (followed or upvoted since the
+      // last check) starts from where it is now, so following an old post
+      // doesn't bring up its whole past.
+      const fresh = !first && !known && !p.mine && p.createdAt < (cur.board.since || 0);
+      if (!first && !fresh) {
+        const link = { tab: 'board', post: p.id };
         const theirs = (replies[p.id] || []).filter(x => x.at > r && x.authorUid !== me.uid);
+        // f: a post the user follows but didn't write (other wording)
         if (theirs.length) tell.push({ kind: 'bd_reply', n: theirs.length, name: theirs[theirs.length - 1].authorName,
-                                       title: p.title, link: { tab: 'board', post: p.id } });
-        if (p.status !== s) tell.push({ kind: 'bd_status', status: p.status, title: p.title, link: { tab: 'board', post: p.id } });
+                                       title: p.title, f: !p.mine, link });
+        if (p.status !== s) {
+          // Board boost step 5: a suggestion they wrote, follow or upvoted
+          // is Done - "An idea you backed is live!"
+          if (p.status === 'done' && p.category === 'suggestion') tell.push({ kind: 'bd_live', title: p.title, link });
+          else if (p.follow) tell.push({ kind: 'bd_status', status: p.status, title: p.title, f: !p.mine, link });
+        }
       }
+      if (fresh) r = Math.max(r, p.lastActivity);
       (replies[p.id] || []).forEach(x => { if (x.at > r) r = x.at; });
       board.posts[p.id] = { r: Math.max(r, p.lastActivity), s: p.status };
     }
