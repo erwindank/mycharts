@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 525;
+const DC_CL_I18N_V = 526;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -106,6 +106,16 @@ const DC_CL_AREAS = {
    by id, as { title, intro, points }. A missing one shows in English.
    ------------------------------------------------------------------------- */
 const DC_CL_HIGHLIGHTS = [
+  { id: "board-boost", d: "2026-11-28", a: "ui", img: null, go: "board",
+    title: "A livelier Board",
+    intro: "More ways to talk music, share your charts and shape the site with other listeners.",
+    points: [
+      "Reactions, polls, follows and best answers.",
+      "A weekly topic, and a Dank 100 thread where you can predict next week's #1.",
+      "Discuss any song, album or artist, and post your share pictures straight to the Board.",
+      "Badges, and a count of what's new since your last visit.",
+    ],
+    also: ["7165bc7", "83c58d5", "0a93972", "e003eff", "d697aa0", "7075cd2", "203ae6d", "391598f", "5e6dbe8", "f9d4299", "82e6786", "74e0bce"] },
   { id: "album-counting-soon", d: "2026-11-28", a: "charts", scene: "rollup",
     title: "Coming soon: you choose how albums count",
     intro: "Plays from singles, EPs and deluxe editions will be able to count toward their album, the way you pick.",
@@ -495,6 +505,42 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '7165bc7',
+    title: "Music talk on the Board, and a friendlier start",
+    detail: "The Board has three new categories for music talk: Show your chart, Recommendations and Hot takes. New visitors see a welcome card with a Say hi button, and an empty new post offers one-tap starters such as My #1 this week is… so you never face a blank box." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '83c58d5',
+    title: "Reactions on Board posts and replies",
+    detail: "React to any post or reply with 🔥 😂 🎯 or 💯 in one tap. Upvotes stay as they were; reactions are just a quick way to say what you think." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '0a93972',
+    title: "Polls on the Board",
+    detail: "Add a poll with two to four choices to a new post. You see the results once you vote, you can change your vote while the poll is open, and the person who asked can close it." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: 'e003eff',
+    title: "Follow a Board post, and hear when your idea is built",
+    detail: "Every post has a Follow button: you get a line in Notifications for new replies and status changes, even on posts you didn't write. When a suggestion you wrote, follow or upvoted is marked Done, you hear that an idea you backed is live." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: 'd697aa0',
+    title: "Best answers on Board questions",
+    detail: "Whoever asked a question can mark the reply that helped. The question gets a Solved tag and the best answer moves to the top." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '7075cd2',
+    title: "See what's new on the Board at a glance",
+    detail: "A small count next to Board, and a dot on More, shows new posts and new replies on posts you follow since you last looked." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '203ae6d',
+    title: "Talk about any song, album, artist or award on the Board",
+    detail: "Song, album and artist windows, award categories and opened Dank 100 rows have a Discuss button. It starts a Board post with that item attached as a card, and the window shows how many posts are already about it." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '391598f',
+    title: "Post your share pictures to the Board",
+    detail: "Every share-picture window has a Post to Board button next to Share. Your picture goes into a new Show your chart post, and from the chart window the post also gets a top-10 list people can open." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '5e6dbe8',
+    title: "A weekly topic on the Board",
+    detail: "Every Monday a new pinned question goes up on the Board, such as What's your #1 this week, and why?, in your own language. There's also a Say hi thread for newcomers." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: 'f9d4299',
+    title: "The Dank 100 gets its own Board thread every week",
+    detail: "When a new Dank 100 comes out, a thread goes up on the Board with the new #1, the top debut and the biggest jump, plus See the chart and Join the Dank 100 buttons." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '82e6786',
+    title: "Predict next week's Dank 100 #1",
+    detail: "In the newest Dank 100 thread, pick the song you think will be #1 next week, from the top 20 or from your own library. You can change your pick until entries close, and the next thread says who called it." },
+  { d: '2026-11-28', t: 'feature', a: 'ui', h: '74e0bce',
+    title: "Badges on the Board",
+    detail: "Earn Board badges such as Idea shipped, Helper, Top voter, Chatty and Oracle. They show next to names, and your badge shelf on the Board shows how to earn the rest." },
   { d: '2026-11-28', t: 'feature', a: 'data',
     title: "Last.fm plus your older listening history",
     detail: "Last.fm users can now add an Apple Music or Spotify export (or any file this site reads) as older history, in Settings under the Last.fm username. It fills in the days Last.fm has no plays for, so your charts reach back before you started scrobbling and nothing counts twice. Already on Last.fm? The Apple Music window adds your export this way too. The file stays on your device, and you can remove it any time." },

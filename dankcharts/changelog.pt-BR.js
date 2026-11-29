@@ -13,6 +13,42 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Music talk on the Board, and a friendlier start":
+    ["Música no Fórum e um começo mais simpático",
+     "O Fórum tem três categorias novas para falar de música: Mostre sua parada, Recomendações e Opiniões polêmicas. Quem chega pela primeira vez vê um cartão de boas-vindas com um botão Dê um oi, e uma publicação nova vazia oferece ideias de um toque como Meu #1 desta semana é… para você nunca começar do zero."],
+  "Reactions on Board posts and replies":
+    ["Reações nas publicações e respostas do Fórum",
+     "Reaja a qualquer publicação ou resposta com 🔥 😂 🎯 ou 💯 com um toque. Os votos continuam iguais; as reações são um jeito rápido de dizer o que você acha."],
+  "Polls on the Board":
+    ["Enquetes no Fórum",
+     "Adicione uma enquete com duas a quatro opções a uma publicação nova. Você vê os resultados ao votar, pode mudar o voto enquanto ela estiver aberta e quem perguntou pode encerrá-la."],
+  "Follow a Board post, and hear when your idea is built":
+    ["Siga uma publicação do Fórum e saiba quando sua ideia sair",
+     "Toda publicação tem um botão Seguir: você recebe um aviso nas Notificações com respostas novas e mudanças de status, mesmo em posts que não escreveu. Quando uma sugestão que você escreveu, segue ou votou vira Feito, você fica sabendo que uma ideia que apoiou chegou."],
+  "Best answers on Board questions":
+    ["Melhores respostas nas perguntas do Fórum",
+     "Quem fez uma pergunta pode marcar a resposta que ajudou. A pergunta ganha a etiqueta Resolvida e a melhor resposta vai para o topo."],
+  "See what's new on the Board at a glance":
+    ["Veja de relance o que há de novo no Fórum",
+     "Um pequeno número ao lado de Fórum, e um ponto em Mais, mostram publicações novas e respostas novas no que você segue desde sua última visita."],
+  "Talk about any song, album, artist or award on the Board":
+    ["Fale de qualquer música, álbum, artista ou prêmio no Fórum",
+     "As janelas de música, álbum e artista, as categorias de prêmios e as linhas abertas do The Dank 100 têm um botão Comentar. Ele começa uma publicação no Fórum com esse item anexado como cartão, e a janela mostra quantas publicações já falam dele."],
+  "Post your share pictures to the Board":
+    ["Publique suas imagens de compartilhar no Fórum",
+     "Toda janela de imagem para compartilhar tem um botão Publicar no Fórum ao lado de Compartilhar. Sua imagem vai para uma nova publicação em Mostre sua parada e, a partir da janela da parada, a publicação também leva um top 10 que dá para abrir."],
+  "A weekly topic on the Board":
+    ["Um tema da semana no Fórum",
+     "Toda segunda uma pergunta nova aparece fixada no Fórum, como Qual é seu #1 desta semana, e por quê?, no seu idioma. Também há um tópico Dê um oi para quem está chegando."],
+  "The Dank 100 gets its own Board thread every week":
+    ["O The Dank 100 ganha seu próprio tópico no Fórum toda semana",
+     "Quando sai um novo The Dank 100, aparece um tópico no Fórum com o novo #1, a maior estreia e a maior subida, além dos botões Ver a parada e Participe do The Dank 100."],
+  "Predict next week's Dank 100 #1":
+    ["Dê seu palpite para o #1 do The Dank 100 da próxima semana",
+     "No tópico mais recente do The Dank 100, escolha a música que você acha que vai ser #1 na próxima semana, do top 20 ou da sua biblioteca. Dá para mudar até fecharem os envios, e o próximo tópico diz quem acertou."],
+  "Badges on the Board":
+    ["Insígnias no Fórum",
+     "Ganhe insígnias do Fórum como Ideia realizada, Ajudante, Grande votante, Falante e Oráculo. Elas aparecem ao lado dos nomes, e sua estante de insígnias no Fórum mostra como ganhar as outras."],
   "An easy way in for Apple Music users":
     ["Um jeito fácil de começar para quem usa o Apple Music",
      "A tela inicial tem uma nova faixa Usa o Apple Music?. Ela abre uma janela com o caminho todo: peça à Apple seu histórico de escuta, mantenha suas paradas em dia com um app de scrobble se quiser, e adicione os arquivos da Apple quando o e-mail chegar. Toque em Já pedi à Apple e a tela inicial lembra você até os arquivos entrarem, em qualquer aparelho em que você estiver conectado."],
@@ -4889,6 +4925,15 @@ window.DC_CHANGELOG_I18N['pt-BR'] = {
 /* Highlight cards (DC_CL_HIGHLIGHTS in changelog.js), keyed by id. */
 window.DC_CL_HIGHLIGHTS_I18N = window.DC_CL_HIGHLIGHTS_I18N || {};
 window.DC_CL_HIGHLIGHTS_I18N["pt-BR"] = {
+  "board-boost": {
+    title: "Um Fórum mais animado",
+    intro: "Mais jeitos de falar de música, compartilhar suas paradas e melhorar o site com outros ouvintes.",
+    points: [
+      "Reações, enquetes, seguir publicações e melhores respostas.",
+      "Um tema da semana e um tópico do The Dank 100 para dar palpite no #1 da próxima semana.",
+      "Comente qualquer música, álbum ou artista e publique suas imagens direto no Fórum.",
+      "Insígnias, e um número com o que há de novo desde sua última visita."
+    ] },
   "album-counting-soon": {
     title: "Em breve: você escolhe como os álbuns contam",
     intro: "As reproduções de singles, EPs e edições deluxe vão poder contar para o álbum, do jeito que você escolher.",

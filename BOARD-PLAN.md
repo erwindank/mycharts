@@ -112,3 +112,27 @@ Automatic posts are written by the Cloudflare function with the service account.
 - Weekly topic list is written by me; you can edit it in the function.
 - Predictions are for the Dank 100 #1 song only (not artists/albums).
 - Badges are shown on the Board only, not elsewhere in the app.
+
+## Status (2026-11-28): all 15 steps built and committed, not pushed
+
+Before pushing: paste `dankcharts/firestore.rules` into Firebase Console →
+Firestore → Rules. Without it every new Board write (reactions, polls,
+follows, best answer, predictions, new categories) fails with "That didn't
+save". The Cloudflare function needs no new secrets (it reuses FB_SA_EMAIL /
+FB_SA_KEY from the Dank 100).
+
+Changes from the plan while building:
+- Welcome: a dismissable welcome card (not a pinned post), plus a "Say hi"
+  thread the server makes once (kind 'hello').
+- Badges: one public doc `boardStats/all` (not a collection of profiles), so
+  one read shows every badge on screen. Counted at most hourly by
+  POST /board/tick, which a signed-in visitor's Board triggers every 5 min.
+- Badge rules: First post (1 post), Chatty (10 replies), Idea shipped (a
+  suggestion marked Done), Helper (a best answer on someone else's question),
+  Top voter (25 upvotes given), Oracle (3 Dank 100 #1s called).
+- Weekly topics: 52 questions in translations (bb_topic_0…51), the week of
+  23 Nov 2026 shows topic 0. Moderators can swap to the next one.
+- What's New card "A livelier Board" has no `board:` thread yet: once a
+  feedback post exists, add `board: "<post id>"` to its card in changelog.js.
+- Tests: C:/tmp/bb_fake.mjs (fake Firestore), bb_t1…bb_t8.mjs (browser),
+  bb_fn_test.mjs (the function, with a fake Firestore REST + throwaway key).
