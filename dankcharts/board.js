@@ -66,7 +66,9 @@
     editingId: null,    // post being edited in place
     isAdmin: false,
     busy: {},           // in-flight keys so a double click can't double-write
-    smart: null         // a smart playlist attached to the new post: { code, name } (smartplaylists.js)
+    smart: null,        // a smart playlist attached to the new post: { code, name } (smartplaylists.js)
+    item: null,         // the thing the new post is about: { code, about, d } ("Discuss on the Board")
+    chart: null         // a top-10 list attached to the new post: { code, d } ("Post to Board")
   };
   var _unsubPosts = null, _unsubReplies = null, _repliesFor = null;
   // True once the Charts Guide's picture tool has put made-up posts in
@@ -156,15 +158,46 @@
     return '';
   }
 
-  /* A shared smart playlist rides at the end of a post's body as a short
-     code: "⟦dc-smart:<base64url JSON>⟧" (smartplaylists.js makes and reads
-     it). Kept in the body, not its own field, so the Firestore rules need no
-     change. The Board never shows the code: posts show a card instead, the
-     list and search use the text without it, and editing keeps it. */
-  var SMART_RE = /\s*⟦dc-smart:([A-Za-z0-9_-]+)⟧\s*$/;
-  function smartCode(body) { var m = SMART_RE.exec(body || ''); return m ? m[1] : null; }
-  function smartStrip(body) { return String(body || '').replace(SMART_RE, ''); }
-  function smartTail(code) { return code ? '\n\n⟦dc-smart:' + code + '⟧' : ''; }
+  /* Cards attached to a post ride at the end of its body as short codes:
+       ⟦dc-smart:<code>⟧  a shared smart playlist (smartplaylists.js makes
+                          and reads that code)
+       ⟦dc-item:<code>⟧   the song / album / artist / award / Dank 100 row the
+                          post is about ("Discuss on the Board", Board boost 3)
+       ⟦dc-chart:<code>⟧  a top-10 list from a shared chart picture (7)
+     item and chart codes are base64url JSON (b64e / b64d below). Kept in the
+     body, not fields of their own, so old posts and the rules need nothing
+     new. The Board never shows the codes: posts show cards instead, the list
+     and search use the text without them, and editing keeps them. */
+  var TAIL_RE = /\s*⟦dc-(smart|item|chart):([A-Za-z0-9_-]+)⟧/g;
+  // { smart, item, chart } codes found at the end of a body (null when absent)
+  function tails(body) {
+    var out = { smart: null, item: null, chart: null }, m;
+    TAIL_RE.lastIndex = 0;
+    while ((m = TAIL_RE.exec(String(body || '')))) out[m[1]] = m[2];
+    return out;
+  }
+  function tailOf(kind, code) { return code ? '\n\n⟦dc-' + kind + ':' + code + '⟧' : ''; }
+  // Every code in a body, in a fixed order, to put back after an edit
+  function keepTails(body) {
+    var t0 = tails(body);
+    return tailOf('smart', t0.smart) + tailOf('item', t0.item) + tailOf('chart', t0.chart);
+  }
+  function smartCode(body) { return tails(body).smart; }
+  function smartStrip(body) { return String(body || '').replace(TAIL_RE, ''); }
+  function smartTail(code) { return tailOf('smart', code); }
+  // JSON <-> base64url, safe for any language's letters (UTF-8 first)
+  function b64e(o) {
+    try {
+      return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (e) { return ''; }
+  }
+  function b64d(c) {
+    try {
+      var s = String(c || '').replace(/-/g, '+').replace(/_/g, '/');
+      while (s.length % 4) s += '=';
+      return JSON.parse(decodeURIComponent(escape(atob(s))));
+    } catch (e) { return null; }
+  }
   function smartCard(code) {
     if (typeof spSharedCardHtml === 'function') return spSharedCardHtml(code);
     return '';
@@ -194,6 +227,18 @@
   function statusLabel(s) { return tr('board_status_' + s); }
 
   // ── Live data ──────────────────────────────────────────────────────────────
+  // Fields added by the Board boost (2026-11-28) are missing on older posts,
+  // so every post is given safe defaults once, as it arrives. followers stays
+  // null on a post made before following existed: its author then counts as
+  // following it (see follows()).
+  function normPost(x) {
+    x.votes = Array.isArray(x.votes) ? x.votes : [];
+    x.followers = Array.isArray(x.followers) ? x.followers : null;
+    x.reactions = x.reactions && typeof x.reactions === 'object' ? x.reactions : {};
+    x.pollVotes = x.pollVotes && typeof x.pollVotes === 'object' ? x.pollVotes : {};
+    if (x.poll && !(Array.isArray(x.poll.options) && x.poll.options.length >= 2)) x.poll = null;
+    return x;
+  }
   function subscribePosts() {
     if (_unsubPosts || _sampleOn) return;
     db().then(function (d) {
@@ -203,7 +248,7 @@
           S.posts = snap.docs.map(function (doc) {
             var x = doc.data({ serverTimestamps: 'estimate' });
             x.id = doc.id;
-            x.votes = Array.isArray(x.votes) ? x.votes : [];
+            normPost(x);
             return x;
           });
           S.loaded = true; S.error = null;
@@ -282,6 +327,12 @@
     });
   }
 
+  // The codes for the cards attached to the new-post form (S.smart / S.item
+  // / S.chart), in the same order keepTails() writes them.
+  function newTails() {
+    return tailOf('smart', S.smart && S.smart.code) + tailOf('item', S.item && S.item.code) + tailOf('chart', S.chart && S.chart.code);
+  }
+
   function createPost(cat, title, body) {
     var u = user(); if (!u) return;
     return guard('create', function () {
@@ -290,15 +341,19 @@
         // Pictures and the post go in one batch: all saved, or none.
         var b = d.batch();
         var ref = d.collection('boardPosts').doc();
-        // A smart playlist attached in the form rides at the end of the body
-        if (S.smart) body = (body + smartTail(S.smart.code)).slice(-MAX_BODY);
+        // Cards attached in the form ride at the end of the body
+        var tailStr = newTails();
+        if (tailStr) body = body.slice(0, MAX_BODY - tailStr.length) + tailStr;
         var doc = {
           title: title, body: body, category: cat,
           authorUid: u.uid, authorName: authorName(), authorPhoto: photoOf(u),
           createdAt: now, lastActivity: now,
           status: 'open', pinned: false,
-          votes: [], voteCount: 0, replyCount: 0
+          votes: [], voteCount: 0, replyCount: 0,
+          // The author follows their own post, so they hear about replies
+          followers: [u.uid]
         };
+        if (S.item && S.item.about) doc.about = S.item.about;
         var imgs = imageWrites(d, b, _pending.bdNew, u.uid);
         if (imgs.length) doc.images = imgs;
         b.set(ref, doc);
@@ -306,7 +361,7 @@
       }).then(function (ref) {
         clearForm('bdNew');   // only on success - a failed post keeps its text
         _pending.bdNew = [];
-        S.smart = null;
+        S.smart = null; S.item = null; S.chart = null;
         S.composing = false;
         S.cat = 'all'; S.status = 'all'; S.sort = 'new'; S.query = ''; savePrefs();
         openPost(ref.id);
@@ -317,8 +372,8 @@
   function savePostEdit(id, cat, title, body) {
     var u = user(); if (!u) return;
     var before = (findPost(id) || {}).images || [];
-    // A shared smart playlist stays attached through an edit
-    body = body + smartTail(smartCode((findPost(id) || {}).body));
+    // Attached cards (smart playlist, item, chart) stay through an edit
+    body = body + keepTails((findPost(id) || {}).body);
     return guard('edit:' + id, function () {
       return db().then(function (d) {
         var b = d.batch();
@@ -361,7 +416,8 @@
         var imgs = imageWrites(d, b, _pending.bdReply, u.uid);
         if (imgs.length) doc.images = imgs;
         b.set(rref, doc);
-        b.update(pref, { replyCount: FV().increment(1), lastActivity: now, lastReplyId: rref.id });
+        // lastReplyBy: who wrote the newest reply, so the unread dot skips your own
+        b.update(pref, { replyCount: FV().increment(1), lastActivity: now, lastReplyId: rref.id, lastReplyBy: u.uid });
         return b.commit();
       }).then(function () {
         var ta = document.getElementById('bdReplyInput');
@@ -418,6 +474,13 @@
   }
 
   // ── Derived list ───────────────────────────────────────────────────────────
+  // Whether the signed-in user follows a post. A post from before following
+  // existed (followers null) is followed by its author only.
+  function follows(p, uid) {
+    if (!p || !uid) return false;
+    return p.followers ? p.followers.indexOf(uid) >= 0 : p.authorUid === uid;
+  }
+
   function findPost(id) {
     for (var i = 0; i < S.posts.length; i++) if (S.posts[i].id === id) return S.posts[i];
     return null;
@@ -570,9 +633,9 @@
     });
     h += '</div>';
     h += '<input type="text" id="' + pre + 'Title" data-draft class="bd-input" maxlength="' + MAX_TITLE + '" placeholder="' + esc(tr('board_title_ph')) + '" aria-label="' + esc(tr('board_title_ph')) + '"' + (post ? ' value="' + esc(post.title) + '"' : '') + ' required>';
-    // Room is kept for an attached smart playlist's code (smartplaylists.js)
+    // Room is kept for the attached cards' codes (smart playlist, item, chart)
     var code = post ? smartCode(post.body) : (S.smart && S.smart.code);
-    var room = MAX_BODY - (code ? smartTail(code).length : 0);
+    var room = MAX_BODY - (post ? keepTails(post.body).length : newTails().length);
     h += '<textarea id="' + pre + 'Body" data-draft class="bd-input bd-textarea" maxlength="' + room + '" rows="5" placeholder="' + esc(tr('board_body_ph')) + '" aria-label="' + esc(tr('board_body_ph')) + '" oninput="dcBoard.count(this)" onpaste="dcBoard.pasteImg(event,\'' + pre + '\')">' + (post ? esc(smartStrip(post.body)) : '') + '</textarea>';
     if (code) {
       h += '<div class="bd-smart-attach"><span aria-hidden="true">✨</span><span class="bd-smart-attach-txt">' + esc(tr('sp_share_attached', { name: post ? ((typeof spShareRead === 'function' && spShareRead(code)) || {}).name || '' : S.smart.name })) + '</span>' +
@@ -998,7 +1061,7 @@
       _active = false;
       if (_unsubPosts) { _unsubPosts(); _unsubPosts = null; }
       unsubscribeReplies();
-      S.openId = null; S.editingId = null; S.composing = false; S.smart = null;
+      S.openId = null; S.editingId = null; S.composing = false; S.smart = null; S.item = null; S.chart = null;
     },
     // Opens one post from anywhere on the site (a notification about a reply
     // or a status change, notifications.js): goes to the Board tab first if
@@ -1019,7 +1082,7 @@
       _sampleOn = true;
       if (_unsubPosts) { _unsubPosts(); _unsubPosts = null; }
       unsubscribeReplies();
-      S.posts = posts || []; S.replies = replies || {};
+      S.posts = (posts || []).map(normPost); S.replies = replies || {};
       S.loaded = true; S.error = null;
       render();
     },
@@ -1088,7 +1151,7 @@
     },
     cancelCompose: function (isEdit) {
       if (isEdit) { clearForm('bdEdit'); _pending.bdEdit = []; S.editingId = null; }
-      else { clearForm('bdNew'); _pending.bdNew = []; S.composing = false; S.smart = null; }
+      else { clearForm('bdNew'); _pending.bdNew = []; S.composing = false; S.smart = null; S.item = null; S.chart = null; }
       closeEmoji();
       render();
     },

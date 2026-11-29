@@ -62,6 +62,50 @@ service cloud.firestore {
         && (v.size() == 0 || v.matches('^https://[a-z0-9-]+[.]googleusercontent[.]com/.*'));
     }
     function hasImages(d) { return 'images' in d && d.images is list && d.images.size() > 0; }
+
+    // ── Board boost (BOARD-PLAN.md, 2026-11-28) ─────────────────────────────
+    // The categories a post can have. The last three are for music talk:
+    // Show your chart, Recommendations and Hot takes.
+    function catOk(c) {
+      return c in ['suggestion', 'bug', 'question', 'discussion', 'showchart', 'recs', 'hottake'];
+    }
+    // A list of uids where the signed-in user added or removed only their
+    // OWN uid (or nothing changed). Used for reactions and followers. A
+    // missing field counts as an empty list.
+    function ownUidMove(a, b) {
+      return b == a
+        || (b is list && !(request.auth.uid in a) && b.size() == a.size() + 1
+            && b.hasAll(a) && request.auth.uid in b)
+        || (b is list && (request.auth.uid in a) && b.size() == a.size() - 1
+            && a.hasAll(b) && !(request.auth.uid in b));
+    }
+    // Reactions on a post or a reply: { fire: [uid…], lol: […], hit: […],
+    // hundred: […] } (🔥 😂 🎯 💯). Each list may only gain or lose the
+    // user's own uid.
+    function rxList(d, k) { return d.get('reactions', {}).get(k, []); }
+    function reactionsOk() {
+      return request.resource.data.reactions is map
+        && request.resource.data.reactions.keys().hasOnly(['fire', 'lol', 'hit', 'hundred'])
+        && ownUidMove(rxList(resource.data, 'fire'), rxList(request.resource.data, 'fire'))
+        && ownUidMove(rxList(resource.data, 'lol'), rxList(request.resource.data, 'lol'))
+        && ownUidMove(rxList(resource.data, 'hit'), rxList(request.resource.data, 'hit'))
+        && ownUidMove(rxList(resource.data, 'hundred'), rxList(request.resource.data, 'hundred'));
+    }
+    // A poll on a new post: 2 to 4 choices of up to 80 characters, open.
+    function pollOptOk(l, i) { return l.size() <= i || textOk(l[i], 1, 80); }
+    function pollOk(d) {
+      return !('poll' in d) || (d.poll is map
+        && d.poll.keys().hasOnly(['options', 'closed'])
+        && d.poll.options is list && d.poll.options.size() >= 2 && d.poll.options.size() <= 4
+        && pollOptOk(d.poll.options, 0) && pollOptOk(d.poll.options, 1)
+        && pollOptOk(d.poll.options, 2) && pollOptOk(d.poll.options, 3)
+        && d.poll.closed == false);
+    }
+    // When chart entries for a Dank 100 week close: the Friday it starts on,
+    // plus 10 days (Monday 00:00 UTC). Kept in step with dank100.js.
+    function d100Closes(week) {
+      return timestamp.date(int(week[0:4]), int(week[5:7]), int(week[8:10])) + duration.value(10, 'd');
+    }
     function postPath(postId) { return /databases/$(database)/documents/boardPosts/$(postId); }
     function replyPath(postId, replyId) {
       return /databases/$(database)/documents/boardPosts/$(postId)/replies/$(replyId);
@@ -191,15 +235,22 @@ service cloud.firestore {
 
       // A new post starts open, unpinned, with no votes or replies, stamped
       // with the server's clock and the poster's own uid.
+      // Board boost: a post may also start with its author as its only
+      // follower, a poll, and `about` (the song / album / artist / award it
+      // is about, so a window can say "2 posts about this").
       allow create: if signedIn()
         && idOk(postId)
         && request.resource.data.keys().hasOnly(['title', 'body', 'category', 'authorUid', 'authorName',
-             'authorPhoto', 'createdAt', 'lastActivity', 'status', 'pinned', 'votes', 'voteCount', 'replyCount', 'images'])
+             'authorPhoto', 'createdAt', 'lastActivity', 'status', 'pinned', 'votes', 'voteCount', 'replyCount', 'images',
+             'followers', 'poll', 'about'])
         && imagesOk(request.resource.data)
+        && pollOk(request.resource.data)
+        && (!('followers' in request.resource.data) || request.resource.data.followers == [request.auth.uid])
+        && (!('about' in request.resource.data) || textOk(request.resource.data.about, 1, 200))
         && request.resource.data.authorUid == request.auth.uid
         && textOk(request.resource.data.title, 3, 120)
         && textOk(request.resource.data.body, 0, 5000)
-        && request.resource.data.category in ['suggestion', 'bug', 'question', 'discussion']
+        && catOk(request.resource.data.category)
         && textOk(request.resource.data.authorName, 1, 60)
         && photoOk(request.resource.data.authorPhoto)
         && request.resource.data.createdAt == request.time
@@ -217,7 +268,7 @@ service cloud.firestore {
           && imagesOk(request.resource.data)
           && textOk(request.resource.data.title, 3, 120)
           && textOk(request.resource.data.body, 0, 5000)
-          && request.resource.data.category in ['suggestion', 'bug', 'question', 'discussion']
+          && catOk(request.resource.data.category)
           && request.resource.data.editedAt == request.time)
         ||
         // 2. Anyone signed in adds or removes their OWN vote — exactly one uid
@@ -239,8 +290,13 @@ service cloud.firestore {
         ||
         // 3. The reply counter, only in the same batch that adds a new reply
         //    (lastReplyId names it) or removes an existing one.
-        (changedOnly(['replyCount', 'lastActivity', 'lastReplyId'])
+        //    lastReplyBy (who wrote the newest reply, for the unread dot) may
+        //    only name the signed-in user, or stay as it was.
+        (changedOnly(['replyCount', 'lastActivity', 'lastReplyId', 'lastReplyBy'])
           && idOk(request.resource.data.lastReplyId)
+          && (!('lastReplyBy' in request.resource.data)
+              || request.resource.data.lastReplyBy == request.auth.uid
+              || request.resource.data.lastReplyBy == resource.data.get('lastReplyBy', null))
           && (
             (request.resource.data.replyCount == resource.data.replyCount + 1
               && request.resource.data.lastActivity == request.time
@@ -259,7 +315,51 @@ service cloud.firestore {
           && changedOnly(['status', 'pinned', 'category'])
           && request.resource.data.status in ['open', 'planned', 'progress', 'done', 'declined']
           && request.resource.data.pinned is bool
-          && request.resource.data.category in ['suggestion', 'bug', 'question', 'discussion'])
+          && catOk(request.resource.data.category))
+        ||
+        // 5. Reactions (🔥 😂 🎯 💯): anyone signed in adds or removes their own.
+        (changedOnly(['reactions']) && reactionsOk())
+        ||
+        // 6. Follow / unfollow: only the user's own uid in or out.
+        (changedOnly(['followers'])
+          && ownUidMove(resource.data.get('followers', []), request.resource.data.followers))
+        ||
+        // 7. A poll vote: only the user's own entry in pollVotes, a choice
+        //    that exists, and only while the poll is open.
+        ('poll' in resource.data
+          && resource.data.poll.closed == false
+          && changedOnly(['pollVotes'])
+          && request.resource.data.pollVotes is map
+          && request.resource.data.pollVotes.diff(resource.data.get('pollVotes', {})).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.pollVotes)
+              || (request.resource.data.pollVotes[request.auth.uid] is int
+                  && request.resource.data.pollVotes[request.auth.uid] >= 0
+                  && request.resource.data.pollVotes[request.auth.uid] < resource.data.poll.options.size())))
+        ||
+        // 8. The author closes or reopens their poll (the choices stay).
+        ('poll' in resource.data
+          && resource.data.authorUid == request.auth.uid
+          && changedOnly(['poll'])
+          && request.resource.data.poll.keys().hasOnly(['options', 'closed'])
+          && request.resource.data.poll.options == resource.data.poll.options
+          && request.resource.data.poll.closed is bool)
+        ||
+        // 9. Best answer: on a question, its author (or a moderator) marks one
+        //    reply, naming who wrote it, or clears the mark ('' and '').
+        ((resource.data.authorUid == request.auth.uid || isBoardAdmin())
+          && resource.data.category == 'question'
+          && changedOnly(['solvedReply', 'solvedBy'])
+          && ((request.resource.data.solvedReply == '' && request.resource.data.solvedBy == '')
+              || (idOk(request.resource.data.solvedReply)
+                  && exists(replyPath(postId, request.resource.data.solvedReply))
+                  && get(replyPath(postId, request.resource.data.solvedReply)).data.authorUid == request.resource.data.solvedBy)))
+        ||
+        // 10. Moderators swap the weekly topic (a post the server made).
+        (isBoardAdmin()
+          && resource.data.get('kind', '') == 'weekly'
+          && changedOnly(['topic', 'title'])
+          && request.resource.data.topic is int
+          && textOk(request.resource.data.title, 3, 120))
       );
 
       allow delete: if signedIn() && (resource.data.authorUid == request.auth.uid || isBoardAdmin());
@@ -280,7 +380,8 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && exists(postPath(postId))
           && getAfter(postPath(postId)).data.replyCount == get(postPath(postId)).data.replyCount + 1;
-        allow update: if false;
+        // Board boost: the only change to a reply is a reaction (rule 5 above).
+        allow update: if signedIn() && changedOnly(['reactions']) && reactionsOk();
         // The reply's author, the post's author (moderating their own thread,
         // and clearing replies when deleting the post) or a moderator.
         allow delete: if signedIn() && (
@@ -310,6 +411,44 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if false;
       allow delete: if signedIn() && (resource.data.authorUid == request.auth.uid || isBoardAdmin());
+    }
+
+    // ── Dank 100 predictions (board.js, Board boost step 12) ───────────────
+    // "Predict next week's #1": one pick per person per Dank 100 week, at
+    // boardPredictions/{week}_{uid}. Public, so the thread can show how many
+    // picked and the results. A pick can be made or changed only for the
+    // week whose entries are still open (the 7 days before it closes).
+    // The server function scores them when that week's chart is built.
+    match /boardPredictions/{id} {
+      allow read: if true;
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'week', 'k', 't', 'a', 'name', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.week is string
+        && request.resource.data.week.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && id == request.resource.data.week + '_' + request.auth.uid
+        && textOk(request.resource.data.k, 1, 420)
+        && textOk(request.resource.data.t, 1, 200)
+        && textOk(request.resource.data.a, 0, 200)
+        && textOk(request.resource.data.name, 1, 60)
+        && request.resource.data.at == request.time
+        && request.time < d100Closes(request.resource.data.week)
+        && request.time >= d100Closes(request.resource.data.week) - duration.value(7, 'd');
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ── Board badges (Board boost step 13) ─────────────────────────────────
+    // boardStats/all: everyone's Board counts (posts, replies, best answers,
+    // shipped ideas, votes, right predictions), worked out by the server
+    // function. Public to read; nobody writes it from the site.
+    match /boardStats/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    // The function's own bookkeeping (which weekly topic is current, when the
+    // counts were last worked out). Private.
+    match /boardMeta/{id} {
+      allow read, write: if false;
     }
   }
 }
