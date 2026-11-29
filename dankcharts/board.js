@@ -33,7 +33,15 @@
 (function () {
   // ── Constants ──────────────────────────────────────────────────────────────
   // Order here is the order the filter chips and the composer's picker use.
-  var CATEGORIES = ['suggestion', 'bug', 'question', 'discussion'];
+  // Board boost step 2 (2026-11-28): three categories for music talk -
+  // Show your chart, Recommendations, Hot takes (kept in step with catOk()
+  // in firestore.rules).
+  var CATEGORIES = ['suggestion', 'bug', 'question', 'discussion', 'showchart', 'recs', 'hottake'];
+  // One-tap starters in an empty new-post form: the title they fill in (a
+  // translation key) and the category they pick.
+  var STARTERS = [['bb_st_no1', 'showchart'], ['bb_st_like', 'recs'], ['bb_st_hot', 'hottake'],
+                  ['bb_st_idea', 'suggestion'], ['bb_st_bug', 'bug']];
+  var WELCOME_KEY = 'dc_board_welcome_off';
   var STATUSES   = ['open', 'planned', 'progress', 'done', 'declined'];
   // Kept in step with the size checks in firestore.rules.
   var MAX_TITLE = 120, MIN_TITLE = 3, MAX_BODY = 5000, MAX_REPLY = 3000;
@@ -68,7 +76,8 @@
     busy: {},           // in-flight keys so a double click can't double-write
     smart: null,        // a smart playlist attached to the new post: { code, name } (smartplaylists.js)
     item: null,         // the thing the new post is about: { code, about, d } ("Discuss on the Board")
-    chart: null         // a top-10 list attached to the new post: { code, d } ("Post to Board")
+    chart: null,        // a top-10 list attached to the new post: { code, d } ("Post to Board")
+    newCat: null        // the category the new-post form starts on, when something picked it
   };
   var _unsubPosts = null, _unsubReplies = null, _repliesFor = null;
   // True once the Charts Guide's picture tool has put made-up posts in
@@ -361,7 +370,7 @@
       }).then(function (ref) {
         clearForm('bdNew');   // only on success - a failed post keeps its text
         _pending.bdNew = [];
-        S.smart = null; S.item = null; S.chart = null;
+        S.smart = null; S.item = null; S.chart = null; S.newCat = null;
         S.composing = false;
         S.cat = 'all'; S.status = 'all'; S.sort = 'new'; S.query = ''; savePrefs();
         openPost(ref.id);
@@ -602,6 +611,7 @@
     h += '</div></div>';
 
     if (S.composing && u) h += composerHTML(null);
+    else if (S.loaded && !S.error) h += welcomeHTML();
 
     // List
     if (!S.loaded) {
@@ -610,8 +620,12 @@
       h += '<div class="bd-empty bd-empty-err">' + esc(tr('board_err_load')) + '</div>';
     } else {
       var list = visiblePosts();
-      if (!list.length) {
-        h += '<div class="bd-empty">' + esc(S.posts.length ? tr('board_empty_filtered') : tr('board_empty')) + '</div>';
+      if (!list.length && !S.posts.length) {
+        // A brand-new board: say what it's for and offer the starters
+        h += '<div class="bd-empty bd-empty-first"><p>' + esc(tr('board_empty')) + '</p>' +
+          '<button type="button" class="dc-btn dc-btn-main" onclick="dcBoard.compose()">' + ico('plus') + esc(tr('board_new')) + '</button></div>';
+      } else if (!list.length) {
+        h += '<div class="bd-empty">' + esc(tr('board_empty_filtered')) + '</div>';
       } else {
         h += '<ul class="bd-list">' + list.map(postHTML).join('') + '</ul>';
       }
@@ -620,19 +634,53 @@
     return h;
   }
 
+  /* The welcome card (Board boost step 2): shown until it is hidden or the
+     visitor posts for the first time. "Say hi" opens the server's Say hi
+     thread (kind 'hello', made by functions/board) when it exists, or else
+     starts that post. */
+  function welcomeOff() { try { return localStorage.getItem(WELCOME_KEY) === '1'; } catch (e) { return false; } }
+  function helloPost() {
+    for (var i = 0; i < S.posts.length; i++) if (S.posts[i].kind === 'hello') return S.posts[i];
+    return null;
+  }
+  function welcomeHTML() {
+    var u = user();
+    if (welcomeOff()) return '';
+    if (u && S.posts.some(function (p) { return p.authorUid === u.uid; })) return '';
+    return '<div class="bd-welcome" role="note">' +
+      '<span class="bd-welcome-wave" aria-hidden="true">👋</span>' +
+      '<div class="bd-welcome-body"><div class="bd-welcome-title">' + esc(tr('bb_welcome_title')) + '</div>' +
+      '<p>' + esc(tr('bb_welcome_text')) + '</p>' +
+      '<div class="bd-welcome-acts">' +
+        '<button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcBoard.sayHi()">' + esc(tr('bb_welcome_hi')) + '</button>' +
+        '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.compose()">' + ico('plus') + esc(tr('board_new')) + '</button>' +
+      '</div></div>' +
+      '<button type="button" class="bd-welcome-x" aria-label="' + esc(tr('bb_welcome_hide')) + '" title="' + esc(tr('bb_welcome_hide')) + '" onclick="dcBoard.hideWelcome()">×</button>' +
+      '</div>';
+  }
+
   // The new-post form, or the edit form when `post` is given.
   function composerHTML(post) {
     var pre = post ? 'bdEdit' : 'bdNew';
-    var cat = post ? post.category : (S.cat !== 'all' ? S.cat : 'suggestion');
+    // S.newCat: picked by a starter or by "Post to Board" / "Discuss"
+    var cat = post ? post.category : (S.newCat || (S.cat !== 'all' ? S.cat : 'suggestion'));
     var h = '<form class="bd-composer' + (post ? ' bd-composer-edit' : '') + '" onsubmit="dcBoard.submit(event,' + (post ? '\'' + esc(post.id) + '\'' : 'null') + ')">';
     if (!post) h += '<div class="bd-composer-title">' + esc(tr('board_new')) + '</div>';
+    // Starters (Board boost step 2): while the new post has no title yet, a
+    // row of one-tap openings, so an empty box doesn't put people off
+    if (!post) {
+      h += '<div class="bd-starters"' + ((_drafts.bdNewTitle || '').trim() ? ' hidden' : '') + '><span class="bd-starters-lbl">' + esc(tr('bb_starters_label')) + '</span>' +
+        STARTERS.map(function (s, i) {
+          return '<button type="button" class="bd-starter" onclick="dcBoard.starter(' + i + ')">' + esc(tr(s[0])) + '</button>';
+        }).join('') + '</div>';
+    }
     h += '<div class="bd-cat-pick" role="radiogroup" aria-label="' + esc(tr('board_filter_cat')) + '">';
     CATEGORIES.forEach(function (c) {
       h += '<label class="bd-cat-opt"><input type="radio" name="' + pre + 'Cat" value="' + c + '"' + (c === cat ? ' checked' : '') + '>' +
         '<span><span class="bd-dot bd-cat-' + c + '"></span>' + esc(catLabel(c)) + '</span></label>';
     });
     h += '</div>';
-    h += '<input type="text" id="' + pre + 'Title" data-draft class="bd-input" maxlength="' + MAX_TITLE + '" placeholder="' + esc(tr('board_title_ph')) + '" aria-label="' + esc(tr('board_title_ph')) + '"' + (post ? ' value="' + esc(post.title) + '"' : '') + ' required>';
+    h += '<input type="text" id="' + pre + 'Title" data-draft class="bd-input" maxlength="' + MAX_TITLE + '" placeholder="' + esc(tr('board_title_ph')) + '" aria-label="' + esc(tr('board_title_ph')) + '"' + (post ? ' value="' + esc(post.title) + '"' : ' oninput="dcBoard.titleInput(this)"') + ' required>';
     // Room is kept for the attached cards' codes (smart playlist, item, chart)
     var code = post ? smartCode(post.body) : (S.smart && S.smart.code);
     var room = MAX_BODY - (post ? keepTails(post.body).length : newTails().length);
@@ -1061,7 +1109,7 @@
       _active = false;
       if (_unsubPosts) { _unsubPosts(); _unsubPosts = null; }
       unsubscribeReplies();
-      S.openId = null; S.editingId = null; S.composing = false; S.smart = null; S.item = null; S.chart = null;
+      S.openId = null; S.editingId = null; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null;
     },
     // Opens one post from anywhere on the site (a notification about a reply
     // or a status change, notifications.js): goes to the Board tab first if
@@ -1143,15 +1191,44 @@
       S.query = q;
       render();   // render() keeps focus and caret, so typing isn't interrupted
     },
+    // A starter fills the empty title and picks its category (step 2)
+    starter: function (i) {
+      var s = STARTERS[i]; if (!s) return;
+      var title = document.getElementById('bdNewTitle');
+      if (title && title.value.trim()) return;
+      _drafts.bdNewTitle = tr(s[0]) + ' ';
+      S.newCat = s[1];
+      render();
+      var el = document.getElementById('bdNewTitle');
+      if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} }
+    },
+    // Typing a title hides the starters; clearing it brings them back
+    titleInput: function (el) {
+      _drafts[el.id] = el.value;
+      var st = el.form && el.form.querySelector('.bd-starters');
+      if (st) st.hidden = !!el.value.trim();
+    },
+    hideWelcome: function () { try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) {} render(); },
+    // The welcome card's "Say hi": the Say hi thread, or a new hello post
+    sayHi: function () {
+      var h = helloPost();
+      if (h) { openPost(h.id); return; }
+      if (!user()) { toast(tr('board_signin_note')); return; }
+      _drafts.bdNewTitle = tr('bb_hello_title');
+      S.newCat = 'discussion';
+      S.composing = true;
+      render();
+    },
     compose: function () {
       if (!user()) { toast(tr('board_signin_note')); return; }
+      if (S.composing) S.newCat = null;
       S.composing = !S.composing;
       render();
       if (S.composing) { var el = document.getElementById('bdNewTitle'); if (el) el.focus(); }
     },
     cancelCompose: function (isEdit) {
       if (isEdit) { clearForm('bdEdit'); _pending.bdEdit = []; S.editingId = null; }
-      else { clearForm('bdNew'); _pending.bdNew = []; S.composing = false; S.smart = null; S.item = null; S.chart = null; }
+      else { clearForm('bdNew'); _pending.bdNew = []; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null; }
       closeEmoji();
       render();
     },

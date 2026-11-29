@@ -53772,3 +53772,49 @@ button.sx-peer { cursor: pointer; }
 .older-drop:focus-within { border-color: var(--accent); }
 .older-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .older-btns:not(:has(:not([hidden]))) { display: none; }
+
+/* ═══ Board boost (BOARD-PLAN.md, 2026-11-28, board.js) ═══════════════════ */
+/* Step 2: three music-talk categories, the welcome card, the starters */
+#boardView {
+  --bd-showchart: #fbbf24;
+  --bd-recs:      #f472b6;
+  --bd-hottake:   #fb923c;
+}
+.bd-cat-showchart { background: var(--bd-showchart); }
+.bd-cat-recs      { background: var(--bd-recs); }
+.bd-cat-hottake   { background: var(--bd-hottake); }
+
+.bd-welcome {
+  position: relative;
+  display: flex; gap: var(--sp-3); align-items: flex-start;
+  padding: var(--sp-4) var(--sp-4) var(--sp-4) 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface1));
+}
+.bd-welcome-wave { font-size: 1.7rem; line-height: 1; flex: none; }
+.bd-welcome-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-right: 22px; }
+.bd-welcome-title { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-base); color: var(--text1); }
+.bd-welcome-body p { margin: 0; font-size: var(--fs-sm); color: var(--text2); line-height: 1.5; }
+.bd-welcome-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: 4px; }
+.bd-welcome-x {
+  position: absolute; top: 6px; right: 6px;
+  width: 28px; height: 28px; border-radius: var(--r-sm);
+  border: 0; background: none; color: var(--text3); font-size: 1.15rem; cursor: pointer;
+}
+.bd-welcome-x:hover { color: var(--text1); background: var(--surface2); }
+.bd-welcome-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.bd-starters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bd-starters[hidden] { display: none; }
+.bd-starters-lbl { font-size: var(--fs-xs); color: var(--text3); margin-right: 2px; }
+.bd-starter {
+  font: inherit; font-size: var(--fs-xs);
+  padding: 4px 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--border); background: var(--surface2); color: var(--text2);
+  cursor: pointer;
+}
+.bd-starter:hover { border-color: var(--accent); color: var(--text1); }
+.bd-starter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bd-empty-first { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.bd-empty-first p { margin: 0; }
