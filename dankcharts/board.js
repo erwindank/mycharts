@@ -753,8 +753,37 @@
     if (p.kind === 'd100') return d100HTML(p);
     return '';
   }
-  // The Dank 100 thread's body (step 11)
-  function d100HTML(p) { return ''; }
+  /* The Dank 100 thread's body (step 11): the new #1, the top debut, the
+     biggest jump, how many sent their chart, who predicted the #1, and two
+     buttons - See the chart, and Join the Dank 100 (send your own week). */
+  function d100HTML(p) {
+    var d = p.data || {}, h = '<div class="bd-d100">';
+    if (d.no1) {
+      h += '<div class="bd-d100-no1"><span class="bd-d100-crown" aria-hidden="true">👑</span>' +
+        '<span><span class="bd-d100-k">' + esc(tr('bb_d100_no1')) + '</span><b>' + esc(d.no1.t) + '</b> <span class="bd-d100-a">' + esc(d.no1.a) + '</span></span></div>';
+    }
+    var facts = [];
+    if (d.debut) facts.push(tr('bb_d100_debut', { t: d.debut.t, a: d.debut.a, p: d.debut.p }));
+    if (d.jump) facts.push(tr('bb_d100_jump', { t: d.jump.t, a: d.jump.a, p: d.jump.p, by: d.jump.by }));
+    if (d.entries) facts.push(tr(d.entries === 1 ? 'bb_d100_entries_one' : 'bb_d100_entries_other', { n: d.entries }));
+    if (facts.length) h += '<ul class="bd-d100-facts">' + facts.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>';
+    // Predictions for this week, scored by the server (step 12)
+    if (d.predN) {
+      var names = Array.isArray(d.winnerNames) ? d.winnerNames : [];
+      var nw = Array.isArray(d.winners) ? d.winners.length : names.length;
+      h += '<p class="bd-d100-pred"><span aria-hidden="true">🔮</span> ' + esc(nw
+        ? tr('bb_pred_right', { n: nw, of: d.predN }) + (names.length ? ' ' + names.join(', ') : '')
+        : tr('bb_pred_none', { of: d.predN })) + '</p>';
+    }
+    h += '<div class="bd-d100-acts">' +
+      '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.seeD100(\'' + jsId(p.week) + '\')">' + esc(tr('bb_d100_see')) + '</button>' +
+      '<button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcBoard.joinD100()">' + esc(tr('bb_d100_join')) + '</button>' +
+      '</div>';
+    h += predictHTML(p);
+    return h + '</div>';
+  }
+  // "Predict next week's #1" (step 12)
+  function predictHTML(p) { return ''; }
 
   /* ── "Discuss on the Board" (Board boost step 8) ──
      An item is what a post is about: { k, t, a, x }
@@ -1685,6 +1714,15 @@
     vote: function (id) { toggleVote(id); },
     follow: function (id) { toggleFollow(id); },
     nextTopic: function (id) { nextTopic(id); },
+    // The Dank 100 thread's buttons (step 11)
+    seeD100: function (week) {
+      if (typeof dcGoTab === 'function') dcGoTab('dank100');
+      setTimeout(function () { if (window.dcDank100 && dcDank100.pickWeek && week) dcDank100.pickWeek(week); }, 400);
+    },
+    joinD100: function () {
+      if (window.dcDank100 && dcDank100.openFromPromo) dcDank100.openFromPromo();
+      else if (typeof dcGoTab === 'function') dcGoTab('dank100');
+    },
     // Best answer (step 6): replyId '' takes the mark off
     markBest: function (postId, replyId) {
       var p = findPost(postId), u = user();
