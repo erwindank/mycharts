@@ -80,7 +80,8 @@
     smart: null,        // a smart playlist attached to the new post: { code, name } (smartplaylists.js)
     item: null,         // the thing the new post is about: { code, about, d } ("Discuss on the Board")
     chart: null,        // a top-10 list attached to the new post: { code, d } ("Post to Board")
-    newCat: null        // the category the new-post form starts on, when something picked it
+    newCat: null,       // the category the new-post form starts on, when something picked it
+    poll: null          // a poll being made in the new-post form: { n: how many choice boxes }
   };
   var _unsubPosts = null, _unsubReplies = null, _repliesFor = null;
   // True once the Charts Guide's picture tool has put made-up posts in
@@ -366,6 +367,7 @@
           followers: [u.uid]
         };
         if (S.item && S.item.about) doc.about = S.item.about;
+        if (S.pollOpts && S.pollOpts.length >= 2) doc.poll = { options: S.pollOpts, closed: false };
         var imgs = imageWrites(d, b, _pending.bdNew, u.uid);
         if (imgs.length) doc.images = imgs;
         b.set(ref, doc);
@@ -374,6 +376,7 @@
         clearForm('bdNew');   // only on success - a failed post keeps its text
         _pending.bdNew = [];
         S.smart = null; S.item = null; S.chart = null; S.newCat = null;
+        S.poll = null; S.pollOpts = null; clearPollDrafts();
         S.composing = false;
         S.cat = 'all'; S.status = 'all'; S.sort = 'new'; S.query = ''; savePrefs();
         openPost(ref.id);
@@ -718,12 +721,93 @@
         (post ? '' : '<button type="button" class="bd-link" onclick="dcBoard.dropSmart()">' + esc(tr('sp_share_remove')) + '</button>') + '</div>';
     }
     h += attachHTML(pre, pre + 'Body');
+    if (!post) h += pollEditorHTML();
     h += '<div class="bd-composer-foot"><span class="bd-note">' + (post ? '' : esc(tr('board_public_note'))) + '</span>' +
       '<span class="bd-count" data-for="' + pre + 'Body"></span>' +
       '<button type="button" class="dc-btn dc-btn-normal" onclick="dcBoard.cancelCompose(' + (post ? 'true' : 'false') + ')">' + esc(tr('board_cancel')) + '</button>' +
       '<button type="submit" class="dc-btn dc-btn-main"' + (S.busy[post ? 'edit:' + post.id : 'create'] ? ' disabled' : '') + '>' + esc(post ? tr('board_save') : tr('board_post')) + '</button></div>';
     h += '</form>';
     return h;
+  }
+
+  /* ── Polls (Board boost step 4) ──
+     A new post can carry 2–4 choices (poll: { options, closed }). Votes are
+     pollVotes: { uid: choice index }, one each, changeable while the poll is
+     open; tapping your own choice again takes the vote back. Results show
+     once you have voted, when the poll is closed, and always to its author. */
+  var MAX_POLL = 4, MAX_POLL_TEXT = 80;
+  function pollEditorHTML() {
+    if (!S.poll) {
+      return '<div class="bd-poll-add-row"><button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.pollOn()">' +
+        '<span aria-hidden="true">📊</span> ' + esc(tr('bb_poll_add')) + '</button></div>';
+    }
+    var h = '<fieldset class="bd-poll-edit"><legend><span aria-hidden="true">📊</span> ' + esc(tr('bb_poll')) + '</legend>';
+    for (var i = 0; i < S.poll.n; i++) {
+      h += '<input type="text" id="bdPoll' + i + '" data-draft class="bd-input" maxlength="' + MAX_POLL_TEXT + '"' +
+        ' placeholder="' + esc(tr('bb_poll_choice', { n: i + 1 })) + '" aria-label="' + esc(tr('bb_poll_choice', { n: i + 1 })) + '">';
+    }
+    h += '<div class="bd-poll-edit-foot">' +
+      (S.poll.n < MAX_POLL ? '<button type="button" class="bd-link" onclick="dcBoard.pollMore()">+ ' + esc(tr('bb_poll_more')) + '</button>' : '<span></span>') +
+      '<button type="button" class="bd-link" onclick="dcBoard.pollOff()">' + esc(tr('bb_poll_remove')) + '</button></div>';
+    return h + '</fieldset>';
+  }
+  // The filled-in choices of the poll in the new-post form
+  function readPoll() {
+    if (!S.poll) return null;
+    var out = [];
+    for (var i = 0; i < S.poll.n; i++) {
+      var el = document.getElementById('bdPoll' + i);
+      var v = (el ? el.value : (_drafts['bdPoll' + i] || '')).trim().slice(0, MAX_POLL_TEXT);
+      if (v) out.push(v);
+    }
+    return out;
+  }
+  function pollCounts(p) {
+    var n = p.poll.options.length, counts = [], total = 0;
+    for (var i = 0; i < n; i++) counts.push(0);
+    Object.keys(p.pollVotes || {}).forEach(function (k) {
+      var v = p.pollVotes[k];
+      if (typeof v === 'number' && v >= 0 && v < n) { counts[v]++; total++; }
+    });
+    return { counts: counts, total: total };
+  }
+  function pollHTML(p) {
+    var u = user(), poll = p.poll, closed = !!poll.closed;
+    var mine = u && Object.prototype.hasOwnProperty.call(p.pollVotes, u.uid) ? p.pollVotes[u.uid] : -1;
+    var c = pollCounts(p);
+    var show = mine >= 0 || closed || !!(u && p.authorUid === u.uid);
+    var h = '<div class="bd-poll' + (closed ? ' closed' : '') + (show ? ' shown' : '') + '" role="group" aria-label="' + esc(tr('bb_poll')) + '">';
+    poll.options.forEach(function (o, i) {
+      var pct = c.total ? Math.round(c.counts[i] / c.total * 100) : 0;
+      h += '<button type="button" class="bd-poll-opt' + (i === mine ? ' mine' : '') + '" aria-pressed="' + (i === mine) + '"' +
+        (closed ? ' disabled' : '') + ' onclick="dcBoard.pollVote(\'' + jsId(p.id) + '\',' + i + ')">' +
+        (show ? '<span class="bd-poll-bar" style="transform:scaleX(' + (pct / 100) + ')" aria-hidden="true"></span>' : '') +
+        '<span class="bd-poll-lab"><span class="bd-poll-txt">' + esc(o) + (i === mine ? ' <span aria-hidden="true">✓</span>' : '') + '</span>' +
+        (show ? '<span class="bd-poll-pct">' + pct + '%</span>' : '') + '</span></button>';
+    });
+    h += '<div class="bd-poll-meta"><span>' + esc(tr(c.total === 1 ? 'bb_poll_votes_one' : 'bb_poll_votes_other', { n: c.total })) + ' · ' +
+      esc(tr(closed ? 'bb_poll_closed' : !u ? 'bb_poll_signin' : mine >= 0 ? 'bb_poll_change' : 'bb_poll_tap')) + '</span>';
+    if (u && p.authorUid === u.uid) {
+      h += '<button type="button" class="bd-link" onclick="dcBoard.pollClose(\'' + jsId(p.id) + '\')">' + esc(tr(closed ? 'bb_poll_reopen' : 'bb_poll_close')) + '</button>';
+    }
+    return h + '</div></div>';
+  }
+  function votePoll(id, i) {
+    var u = user();
+    if (!u) { promptSignIn(); return; }
+    var p = findPost(id);
+    if (!p || !p.poll || p.poll.closed || i < 0 || i >= p.poll.options.length) return;
+    var had = Object.prototype.hasOwnProperty.call(p.pollVotes, u.uid) ? p.pollVotes[u.uid] : -1;
+    var before = Object.assign({}, p.pollVotes);
+    if (had === i) delete p.pollVotes[u.uid]; else p.pollVotes[u.uid] = i;
+    render();
+    return guard('poll:' + id, function () {
+      return db().then(function (d) {
+        var upd = {};
+        upd['pollVotes.' + u.uid] = had === i ? FV().delete() : i;
+        return postRef(d, id).update(upd);
+      }).catch(function (err) { p.pollVotes = before; throw err; });
+    });
   }
 
   /* The reactions row. `full` (an open post, or a reply) shows all four
@@ -763,13 +847,14 @@
       '<span class="dc-chip bd-tag bd-tag-cat"><span class="bd-dot bd-cat-' + esc(p.category) + '"></span>' + esc(catLabel(p.category)) + '</span>' +
       (status !== 'open' ? '<span class="dc-chip bd-tag bd-status bd-status-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' : '') +
       (smartCode(p.body) ? '<span class="dc-chip bd-tag bd-tag-smart">✨ ' + esc(tr('sp_tag')) + '</span>' : '') +
+      (p.poll ? '<span class="dc-chip bd-tag bd-tag-poll">📊 ' + esc(tr('bb_poll')) + '</span>' : '') +
       '</div>';
     if (S.editingId === p.id) {
       h += composerHTML(p);
     } else {
       h += '<button type="button" class="bd-post-title" aria-expanded="' + open + '" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(p.title) + '</button>';
       var text = smartStrip(p.body);
-      if (open) h += '<div class="bd-post-body">' + richText(text) + '</div>' + imagesHTML(p.images) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
+      if (open) h += '<div class="bd-post-body">' + richText(text) + '</div>' + (p.poll ? pollHTML(p) : '') + imagesHTML(p.images) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
       else if (text) h += '<div class="bd-post-snippet">' + esc(text.slice(0, 220)) + '</div>';
       h += reactionsHTML(p, p.id, null, open);
     }
@@ -1139,6 +1224,7 @@
     return { cat: catEl ? catEl.value : 'suggestion', title: title.trim(), body: body.trim() };
   }
   function clearForm(pre) { delete _drafts[pre + 'Title']; delete _drafts[pre + 'Body']; }
+  function clearPollDrafts() { for (var i = 0; i < MAX_POLL; i++) delete _drafts['bdPoll' + i]; }
 
   // ── Public API (onclick handlers + app.js hooks) ───────────────────────────
   window.dcBoard = {
@@ -1157,7 +1243,7 @@
       _active = false;
       if (_unsubPosts) { _unsubPosts(); _unsubPosts = null; }
       unsubscribeReplies();
-      S.openId = null; S.editingId = null; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null;
+      S.openId = null; S.editingId = null; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null; S.poll = null;
     },
     // Opens one post from anywhere on the site (a notification about a reply
     // or a status change, notifications.js): goes to the Board tab first if
@@ -1276,7 +1362,7 @@
     },
     cancelCompose: function (isEdit) {
       if (isEdit) { clearForm('bdEdit'); _pending.bdEdit = []; S.editingId = null; }
-      else { clearForm('bdNew'); _pending.bdNew = []; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null; }
+      else { clearForm('bdNew'); _pending.bdNew = []; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null; S.poll = null; clearPollDrafts(); }
       closeEmoji();
       render();
     },
@@ -1287,6 +1373,9 @@
       if (f.title.length < MIN_TITLE) { toast(tr('board_err_title')); return; }
       if (f.body.length > MAX_BODY) return;
       if (S.busy['img:' + pre]) return;   // a picture is still being shrunk
+      // A poll needs at least two filled-in choices
+      S.pollOpts = editId ? null : readPoll();
+      if (S.pollOpts && S.pollOpts.length < 2) { toast(tr('bb_poll_need2')); return; }
       closeEmoji();
       if (editId) savePostEdit(editId, f.cat, f.title, f.body);
       else createPost(f.cat, f.title, f.body);
@@ -1296,6 +1385,22 @@
       else openPost(id);
     },
     vote: function (id) { toggleVote(id); },
+    // Polls (step 4)
+    pollOn: function () { S.poll = { n: 2 }; render(); var el = document.getElementById('bdPoll0'); if (el) el.focus(); },
+    pollMore: function () {
+      if (!S.poll || S.poll.n >= MAX_POLL) return;
+      S.poll.n++; render();
+      var el = document.getElementById('bdPoll' + (S.poll.n - 1)); if (el) el.focus();
+    },
+    pollOff: function () { S.poll = null; clearPollDrafts(); render(); },
+    pollVote: function (id, i) { votePoll(id, +i); },
+    pollClose: function (id) {
+      var p = findPost(id), u = user();
+      if (!p || !p.poll || !u || p.authorUid !== u.uid) return;
+      guard('pollclose:' + id, function () {
+        return db().then(function (d) { return postRef(d, id).update({ poll: { options: p.poll.options, closed: !p.poll.closed } }); });
+      });
+    },
     react: function (postId, replyId, k) { if (RX.some(function (e) { return e[0] === k; })) toggleReaction(postId, replyId, k); },
     reply: function (e, id) {
       e.preventDefault();

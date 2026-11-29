@@ -53843,3 +53843,42 @@ button.sx-peer { cursor: pointer; }
 .bd-rxs-sm .bd-rx { min-height: 24px; padding: 1px 7px; font-size: var(--fs-xs); }
 .bd-reply .bd-rxs { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .bd-rx { transition: none; } .bd-rx:active { transform: none; } }
+
+/* Step 4: polls (the form's choice boxes, and the vote buttons on a post) */
+.bd-poll-add-row { display: flex; }
+.bd-poll-edit {
+  display: flex; flex-direction: column; gap: 6px;
+  margin: 0; padding: var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border); background: var(--bg3);
+}
+.bd-poll-edit legend { padding: 0 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--text1); }
+.bd-poll-edit-foot { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
+.bd-poll { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; max-width: 560px; }
+.bd-poll-opt {
+  position: relative; overflow: hidden;
+  display: block; width: 100%; text-align: left;
+  padding: 9px 12px;
+  font: inherit; font-size: var(--fs-sm);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border); background: var(--surface2); color: var(--text1);
+  cursor: pointer;
+}
+.bd-poll-opt:hover:not(:disabled) { border-color: var(--border2); }
+.bd-poll-opt:disabled { cursor: default; }
+.bd-poll-opt.mine { border-color: var(--accent); }
+.bd-poll-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bd-poll-bar {
+  position: absolute; inset: 0;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  transform-origin: left center;
+  transition: transform .45s ease;
+}
+.bd-poll-opt.mine .bd-poll-bar { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.bd-poll-lab { position: relative; display: flex; justify-content: space-between; gap: var(--sp-2); }
+.bd-poll-txt { min-width: 0; overflow-wrap: anywhere; }
+.bd-poll-pct { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); color: var(--text2); flex: none; }
+.bd-poll-opt.mine .bd-poll-pct { color: var(--accent); }
+.bd-poll-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text3); }
+.bd-tag-poll { color: var(--text2); }
+@media (prefers-reduced-motion: reduce) { .bd-poll-bar { transition: none; } }
