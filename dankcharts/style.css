@@ -53890,3 +53890,21 @@ button.sx-peer { cursor: pointer; }
   border-left: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); opacity: .8;
 }
+
+/* Step 6: best answer on questions */
+#boardView { --bd-solved: #22c55e; }
+.bd-tag-solved { color: var(--bd-solved); border-color: color-mix(in srgb, var(--bd-solved) 40%, var(--border)); }
+.bd-reply-best {
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--bd-solved) 45%, var(--border));
+  background: color-mix(in srgb, var(--bd-solved) 8%, transparent);
+  padding: 10px 12px;
+}
+.bd-best-tag {
+  font-size: var(--fs-xs); font-weight: 600;
+  padding: 1px 7px; border-radius: var(--r-sm);
+  color: var(--bd-solved); background: color-mix(in srgb, var(--bd-solved) 14%, transparent);
+}
+.bd-reply-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.bd-reply-foot .bd-rxs { margin-top: 6px; }
+.bd-mark-best { margin-top: 6px; font-size: var(--fs-xs); }

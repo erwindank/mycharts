@@ -236,6 +236,9 @@
       '</span>';
   }
 
+  // Small badges by a name (filled in by Board boost step 13)
+  function badgesHTML(uid) { return ''; }
+
   function catLabel(c) { return tr('board_cat_' + c); }
   function statusLabel(s) { return tr('board_status_' + s); }
 
@@ -869,6 +872,7 @@
       (status !== 'open' ? '<span class="dc-chip bd-tag bd-status bd-status-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' : '') +
       (smartCode(p.body) ? '<span class="dc-chip bd-tag bd-tag-smart">✨ ' + esc(tr('sp_tag')) + '</span>' : '') +
       (p.poll ? '<span class="dc-chip bd-tag bd-tag-poll">📊 ' + esc(tr('bb_poll')) + '</span>' : '') +
+      (p.category === 'question' && p.solvedReply ? '<span class="dc-chip bd-tag bd-tag-solved">✓ ' + esc(tr('bb_solved')) + '</span>' : '') +
       '</div>';
     if (S.editingId === p.id) {
       h += composerHTML(p);
@@ -939,17 +943,31 @@
     } else if (!replies.length) {
       h += '<div class="bd-note">' + esc(tr('board_no_replies')) + '</div>';
     } else {
-      h += '<ul class="bd-reply-list">' + replies.map(function (r) {
+      // Best answer (Board boost step 6): on a question, the reply its author
+      // marked comes first, highlighted. The question's author (or a
+      // moderator) can mark or unmark any reply.
+      var isQ = p.category === 'question';
+      var canMark = isQ && !!(u && (p.authorUid === u.uid || S.isAdmin));
+      var best = isQ && p.solvedReply ? p.solvedReply : '';
+      var ordered = best ? replies.filter(function (r) { return r.id === best; }).concat(replies.filter(function (r) { return r.id !== best; })) : replies;
+      h += '<ul class="bd-reply-list">' + ordered.map(function (r) {
         var canDel = !!(u && (r.authorUid === u.uid || p.authorUid === u.uid || S.isAdmin));
         var isOp = r.authorUid === p.authorUid;
-        return '<li class="bd-reply">' +
+        var isBest = !!best && r.id === best;
+        return '<li class="bd-reply' + (isBest ? ' bd-reply-best' : '') + '">' +
           '<div class="bd-meta">' + avatar(r.authorPhoto, r.authorName) +
           '<span class="bd-author">' + esc(r.authorName || tr('board_anon')) + '</span>' +
+          badgesHTML(r.authorUid) +
           (isOp ? '<span class="bd-op">' + esc(tr('board_op')) + '</span>' : '') +
+          (isBest ? '<span class="bd-best-tag">✓ ' + esc(tr('bb_best')) + '</span>' : '') +
           '<span class="bd-sep">·</span><span title="' + esc(new Date(toMs(r.createdAt)).toLocaleString()) + '">' + esc(ago(toMs(r.createdAt))) + '</span>' +
           (canDel ? '<button type="button" class="bd-link bd-reply-del" onclick="dcBoard.askDeleteReply(\'' + jsId(p.id) + '\',\'' + jsId(r.id) + '\')" aria-label="' + esc(tr('board_delete_reply')) + '">' + esc(tr('board_delete')) + '</button>' : '') +
           '</div><div class="bd-reply-body">' + richText(r.body || '') + '</div>' + imagesHTML(r.images) +
-          reactionsHTML(r, p.id, r.id, true) + '</li>';
+          // reactions, then (for the question's author) the best-answer mark
+          '<div class="bd-reply-foot">' + reactionsHTML(r, p.id, r.id, true) +
+          (canMark ? '<button type="button" class="bd-link bd-mark-best" onclick="dcBoard.markBest(\'' + jsId(p.id) + '\',\'' + (isBest ? '' : jsId(r.id)) + '\')">' +
+            (isBest ? '' : '✓ ') + esc(tr(isBest ? 'bb_best_unmark' : 'bb_best_mark')) + '</button>' : '') +
+          '</div></li>';
       }).join('') + '</ul>';
     }
     if (u) {
@@ -1359,6 +1377,8 @@
       var s = STARTERS[i]; if (!s) return;
       var title = document.getElementById('bdNewTitle');
       if (title && title.value.trim()) return;
+      // Into the field itself: render() reads the drafts back from the page
+      if (title) title.value = tr(s[0]) + ' ';
       _drafts.bdNewTitle = tr(s[0]) + ' ';
       S.newCat = s[1];
       render();
@@ -1377,6 +1397,8 @@
       var h = helloPost();
       if (h) { openPost(h.id); return; }
       if (!user()) { toast(tr('board_signin_note')); return; }
+      var t0 = document.getElementById('bdNewTitle');
+      if (t0) t0.value = tr('bb_hello_title');
       _drafts.bdNewTitle = tr('bb_hello_title');
       S.newCat = 'discussion';
       S.composing = true;
@@ -1415,6 +1437,18 @@
     },
     vote: function (id) { toggleVote(id); },
     follow: function (id) { toggleFollow(id); },
+    // Best answer (step 6): replyId '' takes the mark off
+    markBest: function (postId, replyId) {
+      var p = findPost(postId), u = user();
+      if (!p || !u || p.category !== 'question' || !(p.authorUid === u.uid || S.isAdmin)) return;
+      var r = replyId ? (S.replies[postId] || []).filter(function (x) { return x.id === replyId; })[0] : null;
+      if (replyId && !r) return;
+      guard('best:' + postId, function () {
+        return db().then(function (d) {
+          return postRef(d, postId).update({ solvedReply: r ? r.id : '', solvedBy: r ? r.authorUid : '' });
+        }).then(function () { if (r) toast(tr('bb_best_done')); });
+      });
+    },
     // Polls (step 4)
     pollOn: function () { S.poll = { n: 2 }; render(); var el = document.getElementById('bdPoll0'); if (el) el.focus(); },
     pollMore: function () {
