@@ -746,6 +746,31 @@
   }
   function itemOf(p) { var c = tails(p && p.body).item; return c ? cleanItem(b64d(c)) : null; }
 
+  /* ── A shared chart's top 10 (Board boost step 9) ──
+     { h: headline, d: dates, ty: songs|artists|albums, r: [[name, sub], …] }
+     riding as ⟦dc-chart:…⟧. On a post it shows the top 3; a tap opens the
+     whole list. */
+  var _chartOpen = {};
+  function chartOf(p) {
+    var c = tails(p && p.body).chart, o = c ? b64d(c) : null;
+    if (!o || !Array.isArray(o.r) || !o.r.length) return null;
+    return { h: String(o.h || '').slice(0, 80), d: String(o.d || '').slice(0, 60),
+      r: o.r.slice(0, 10).map(function (x) { return [String((x && x[0]) || '').slice(0, 80), String((x && x[1]) || '').slice(0, 60)]; }) };
+  }
+  function chartCardHTML(ch, postId, inForm) {
+    if (!ch) return '';
+    var all = inForm || !!_chartOpen[postId];
+    var rows = all ? ch.r : ch.r.slice(0, 3);
+    var h = '<div class="bd-chart"><div class="bd-chart-h"><span>' + esc(ch.h) + '</span><span>' + esc(ch.d) + '</span></div>' +
+      '<ol class="bd-chart-list">' + rows.map(function (x, i) {
+        return '<li><span class="bd-chart-n">' + (i + 1) + '</span><span class="bd-chart-t"><b>' + esc(x[0]) + '</b>' + (x[1] ? ' <span>' + esc(x[1]) + '</span>' : '') + '</span></li>';
+      }).join('') + '</ol>';
+    if (inForm) h += '<div class="bd-chart-foot"><button type="button" class="bd-link" onclick="dcBoard.dropChart()">' + esc(tr('sp_share_remove')) + '</button></div>';
+    else if (ch.r.length > 3) h += '<div class="bd-chart-foot"><button type="button" class="bd-link" aria-expanded="' + all + '" onclick="dcBoard.chartToggle(\'' + jsId(postId) + '\')">' +
+      esc(tr(all ? 'bb_chart_less' : 'bb_chart_all', { n: ch.r.length })) + '</button></div>';
+    return h + '</div>';
+  }
+
   /* The welcome card (Board boost step 2): shown until it is hidden or the
      visitor posts for the first time. "Say hi" opens the server's Say hi
      thread (kind 'hello', made by functions/board) when it exists, or else
@@ -803,6 +828,7 @@
     }
     // The item this new post is about ("Discuss on the Board")
     if (!post && S.item) h += itemCardHTML(S.item.d, null, true);
+    if (!post && S.chart) h += chartCardHTML(S.chart.d, null, true);
     h += attachHTML(pre, pre + 'Body');
     if (!post) h += pollEditorHTML();
     h += '<div class="bd-composer-foot"><span class="bd-note">' + (post ? '' : esc(tr('board_public_note'))) + '</span>' +
@@ -931,6 +957,7 @@
       (status !== 'open' ? '<span class="dc-chip bd-tag bd-status bd-status-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' : '') +
       (smartCode(p.body) ? '<span class="dc-chip bd-tag bd-tag-smart">✨ ' + esc(tr('sp_tag')) + '</span>' : '') +
       (p.poll ? '<span class="dc-chip bd-tag bd-tag-poll">📊 ' + esc(tr('bb_poll')) + '</span>' : '') +
+      (tails(p.body).chart ? '<span class="dc-chip bd-tag bd-tag-item">📋 ' + esc(tr('bb_chart_tag')) + '</span>' : '') +
       (function () { var it = itemOf(p); return it ? '<span class="dc-chip bd-tag bd-tag-item">' + ITEM_ICO[it.k] + ' ' + esc(it.t.length > 40 ? it.t.slice(0, 39) + '…' : it.t) + '</span>' : ''; })() +
       (p.category === 'question' && p.solvedReply ? '<span class="dc-chip bd-tag bd-tag-solved">✓ ' + esc(tr('bb_solved')) + '</span>' : '') +
       '</div>';
@@ -940,7 +967,8 @@
       h += '<button type="button" class="bd-post-title" aria-expanded="' + open + '" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(p.title) + '</button>';
       var text = smartStrip(p.body);
       if (open) h += itemCardHTML(itemOf(p), p.id, false) +
-        '<div class="bd-post-body">' + richText(text) + '</div>' + (p.poll ? pollHTML(p) : '') + imagesHTML(p.images) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
+        '<div class="bd-post-body">' + richText(text) + '</div>' + (p.poll ? pollHTML(p) : '') + imagesHTML(p.images) +
+        chartCardHTML(chartOf(p), p.id, false) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
       else if (text) h += '<div class="bd-post-snippet">' + esc(text.slice(0, 220)) + '</div>';
       h += reactionsHTML(p, p.id, null, open);
     }
@@ -1432,6 +1460,33 @@
       return true;
     },
     dropItem: function () { S.item = null; render(); },
+
+    /* "Post to Board" from a share-picture window (step 9, app.js
+       shPostToBoard): a new post in Show your chart with the picture waiting
+       in the form, plus a top-10 card when it came from the chart window.
+       blob null: just say that posting needs an account. */
+    composeShare: function (blob, chart) {
+      if (!user() || !blob) { toast(tr('board_signin_note')); return; }
+      S.smart = null; S.item = null;
+      S.chart = chart && Array.isArray(chart.r) && chart.r.length ? { code: b64e(chart), d: chart } : null;
+      S.composing = true; S.editingId = null; S.openId = null;
+      S.cat = 'all'; S.newCat = 'showchart';
+      _drafts.bdNewTitle = chart ? String(chart.h || '').slice(0, MAX_TITLE) : '';
+      _drafts.bdNewBody = '';
+      _pending.bdNew = [];
+      if (_active) render();
+      else if (typeof dcGoTab === 'function') dcGoTab('board');
+      // The picture goes through the same shrinking as a picked file
+      var file;
+      try { file = new File([blob], 'dankcharts.png', { type: blob.type || 'image/png' }); } catch (e) { file = blob; }
+      addFiles('bdNew', [file]);
+      setTimeout(function () {
+        var c = document.querySelector('#boardView .bd-composer');
+        if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 350);
+    },
+    dropChart: function () { S.chart = null; render(); },
+    chartToggle: function (id) { _chartOpen[id] = !_chartOpen[id]; render(); },
     // How many posts are about this item (for "2 posts about this"); 0 on error
     countAbout: function (raw) {
       var it = cleanItem(raw);

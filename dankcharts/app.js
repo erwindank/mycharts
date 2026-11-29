@@ -28285,6 +28285,44 @@ function shCanvasBlob(cvs) {
   return new Promise(res => cvs.toBlob(res, 'image/png'));
 }
 
+// ─── POST TO BOARD (Board boost step 9) ─────────────────────────
+// "Post to Board" beside Share in every share-picture window: the picture is
+// drawn at 1080 wide, the window closes, and the Board opens with a new
+// post holding the picture. From the chart window (chartType set) the post
+// also gets a top-10 card people can tap to see the list. Works the same for
+// Last.fm, Google Sheets and uploaded files: it only uses what is on screen.
+async function shPostToBoard(nodeId, getOpts, chartType, btn) {
+  if (!window.dcBoard || !window.dcBoard.composeShare) return;
+  if (typeof dcIsSignedIn === 'function' && !dcIsSignedIn()) { window.dcBoard.composeShare(null); return; }
+  const label = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ ' + t('bb_preparing'); }
+  try {
+    const o = getOpts();
+    const cvs = await shCapture(nodeId, o.format, 1);
+    const blob = await shCanvasBlob(cvs);
+    let chart = null;
+    if (chartType) {
+      const ctx = shChartContext(chartType, igOptions);
+      if (ctx) chart = {
+        h: (ctx.headline + (ctx.kicker ? ' ' + ctx.kicker : '')).slice(0, 80),
+        // the dates, unless the headline already says them ("All-Time")
+        d: ctx.dateLine && ctx.dateLine !== ctx.kicker ? String(ctx.dateLine).slice(0, 60) : '',
+        ty: chartType,
+        r: ctx.rows.slice(0, 10).map(r => [String(r.name || '').slice(0, 80), String(r.sub || '').slice(0, 60)])
+      };
+    }
+    // Close the share window (and a song / album / artist window under it)
+    const ov = btn && btn.closest('.ig-modal-overlay, .modal-overlay');
+    if (ov) ov.classList.remove('open');
+    document.querySelectorAll('.dp-overlay.open').forEach(o => o.classList.remove('open'));
+    window.dcBoard.composeShare(blob, chart);
+  } catch (e) {
+    console.error('Post to Board failed:', e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = label; }
+  }
+}
+
 // ─── NATIVE SHARE (phones) ──────────────────────────────────────
 // Browsers only open the share sheet straight after a tap ("user activation").
 // Rendering the PNG takes seconds on a phone, so share-after-render used to be

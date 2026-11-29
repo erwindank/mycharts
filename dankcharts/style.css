@@ -53954,3 +53954,25 @@ button.sx-peer { cursor: pointer; }
 }
 .dp-discuss-n[hidden] { display: none; }
 .d100-discuss { display: flex; justify-content: flex-end; padding: 0 var(--sp-3) var(--sp-3); }
+
+/* Step 9: a shared chart's top 10 on a post, and the share windows' button */
+.bd-chart {
+  margin: 10px 0 4px; max-width: 560px;
+  border-radius: var(--r-md); overflow: hidden;
+  border: 1px solid var(--border2); background: var(--surface2);
+}
+.bd-chart-h {
+  display: flex; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text1); font-weight: 600; font-size: var(--fs-sm);
+}
+.bd-chart-h span + span { font-weight: 400; color: var(--text3); font-size: var(--fs-xs); }
+.bd-chart-list { list-style: none; margin: 0; padding: 6px 12px; display: flex; flex-direction: column; gap: 3px; }
+.bd-chart-list li { display: flex; gap: 10px; font-size: var(--fs-sm); min-width: 0; }
+.bd-chart-n { width: 1.6em; flex: none; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text3); }
+.bd-chart-t { min-width: 0; overflow-wrap: anywhere; }
+.bd-chart-t b { color: var(--text1); font-weight: 600; }
+.bd-chart-t span { color: var(--text3); }
+.bd-chart-foot { padding: 0 12px 8px; font-size: var(--fs-sm); }
+.sh-board-btn { white-space: nowrap; }
