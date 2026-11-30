@@ -2098,6 +2098,27 @@ function rollupMap() {
     else { e.n++; if (ms < e.first) e.first = ms; }
   }
 
+  /* Who may TAKE a single's plays (ALBUM-ROLLUP-PLAN step 3, 2026-11-29).
+     Before, any release with the most plays of the song won — so an EP
+     played more than the album took the single's plays, and with EPs
+     counting toward albums later that would hop single → EP → album.
+     Now only a real album takes: singles, EPs and deluxe editions give,
+     never take. 'main' = may take; 'deluxe' = a deluxe edition, which only
+     takes when no real album has the song (a single of a deluxe bonus song
+     still goes to the deluxe, as before); 'no' = never. Memoised per key.
+     Switches 9–11 (sharing between releases) widen this later. */
+  const takerKind = new Map();
+  const takerOf = ak => {
+    let k = takerKind.get(ak);
+    if (k !== undefined) return k;
+    const i = ak.lastIndexOf('|||');
+    const album = ak.slice(0, i), artist = ak.slice(i + 3);
+    const ty = releaseTypeOf(album, artist);
+    k = (ty === 'single' || ty === 'ep') ? 'no' : _isDeluxeAlbum(album) ? 'deluxe' : 'main';
+    takerKind.set(ak, k);
+    return k;
+  };
+
   // Every release marked as a single, and the songs it holds.
   const singleTracks = new Map();  // singleKey -> Set(songKey)
   for (const [sk, m] of songAlbums) {
@@ -2114,17 +2135,23 @@ function rollupMap() {
        plays of those shared tracks it holds. Most-played wins; a tie goes to
        whichever album played them first. Exactly one album can win, which is
        the invariant that stops one single inflating two records. */
-    const scores = new Map();     // candidateKey -> { n, first }
+    /* Real albums and deluxe editions are scored apart: a deluxe is only
+       used when no real album shares a song with this single. */
+    const mainScores = new Map(), dlxScores = new Map();   // candidateKey -> { n, first }
     for (const sk of tracks) {
       const m = songAlbums.get(sk);
       if (!m) continue;
       for (const [ak, e] of m) {
         if (ak === singleKey || isSingleKey.get(ak)) continue;   // singles cannot parent singles
+        const kind = takerOf(ak);
+        if (kind === 'no') continue;                              // nor can EPs
+        const scores = kind === 'main' ? mainScores : dlxScores;
         const c = scores.get(ak);
         if (!c) scores.set(ak, { n: e.n, first: e.first });
         else { c.n += e.n; if (e.first < c.first) c.first = e.first; }
       }
     }
+    const scores = mainScores.size ? mainScores : dlxScores;
     if (!scores.size) continue;   // a standalone single — it belongs to nothing
     let parent = null, best = null;
     for (const [ak, c] of scores) {

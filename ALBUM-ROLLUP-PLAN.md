@@ -715,6 +715,18 @@ For switches 9–11: one song on a single, two EPs and two albums (the
 3. "Only real albums take plays" fix (singles never feed an EP / deluxe,
    bonus-song singles still go to the deluxe), built as the one-step
    per-play list so switches 9–11 slot into it later.
+   **Built 2026-11-29:** `takerOf` inside rollupMap: single / EP = never
+   takes, deluxe title (_isDeluxeAlbum) = only when no real album has a
+   song of the single, everything else = takes. The per-play list is
+   rollupTargets (already a list from step 1b); 9–11 widen `takerOf`.
+   Before/after (test library): the only move is single "Sunrise" →
+   album "Second Wind" instead of EP "Early Hours" (EP played more). Week /
+   month / year counts changed for those two releases only; the EP's 4×
+   diamond (from single plays) went, the album got its first diamond. Off
+   combos unchanged. A single of the deluxe bonus song "Afterglow" (added
+   in the page for the test) still goes to "Horizon (Deluxe)". A single
+   whose song is only on an EP now feeds nothing (decided). Baseline
+   re-saved.
 4. Switch 2 (each song its own album) and 3 (which album).
 5. Switch 7 (compilations).
 6. Switch 1 (EPs).
