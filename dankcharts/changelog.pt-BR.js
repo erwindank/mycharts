@@ -21,7 +21,7 @@ window.DC_CHANGELOG_I18N['pt-BR'] = {
      "Melhor Álbum Deluxe e Melhor Capa de Álbum Deluxe voltam a identificar edições deluxe pelo título, mesmo depois de você marcar alguns lançamentos como Deluxe. Uma marca Deluxe continua contando, e um lançamento que você marcou como outro tipo fica de fora."],
   "New listeners start counting the Billboard way":
     ["Novos ouvintes começam contando como a Billboard",
-     "A primeira visita agora começa com semanas de sexta a quinta, singles ajudando o álbum nas paradas a partir do lançamento, cada música contando para o primeiro álbum, edições deluxe juntadas ao álbum e certificados que contam todos os plays. Se você já estava aqui, tudo o que ajustou fica; as opções novas que você nunca mexeu começaram nos ajustes da Billboard, e uma janela única mostra o que mudou, com um botão para deixar como antes."],
+     "A primeira visita agora começa com semanas de sexta a quinta, singles ajudando o álbum nas paradas a partir do lançamento, cada música contando para o primeiro álbum, edições deluxe juntadas ao álbum e certificados que contam todos os plays. Se você já estava aqui, tudo o que ajustou fica; as opções novas que você nunca mexeu começaram no estilo Billboard, e uma janela única mostra o que mudou, com um botão para deixar como antes."],
   "Charts Guide lesson: Releases & album counting":
     ["Lição do Guia: Lançamentos e contagem de álbuns",
      "Uma lição nova explica cada opção da contagem de álbuns com uma música de exemplo, mostra configurações prontas para testar (cada uma com prévia) e tem uma lista pesquisável de «o que eu vejo — e por quê» com um botão que abre o ajuste certo."],

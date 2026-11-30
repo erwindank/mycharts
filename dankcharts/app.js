@@ -9513,7 +9513,7 @@ function ruApplySetup(id, opts) {
    New users start counting the way Billboard and the RIAA do (RU_SETUPS
    .billboard, Friday weeks on their own clock). Current users keep every
    setting they have; only the switches they never touched start at the
-   Billboard setting, and they are told once (notifications.js
+   Billboard-style setting, and they are told once (notifications.js
    ntRollupLiveCheck: a window, a Notifications line, a dot on Settings →
    Releases), with a way to put the new ones back like before.
 
@@ -9552,7 +9552,7 @@ function _ruDefaultsDecide() {
     try { if (localStorage.getItem(WEEK_START_KEY) === null) save(WEEK_START_KEY, String(weekStartDay)); } catch (e) {}
     save(RELEASE_SEP_KEY, JSON.stringify(releaseSeparation));
     save(SINGLE_ROLLUP_KEY, singleRollup);
-    // Switches never saved start at the Billboard setting; saved ones stay
+    // Switches never saved start at the Billboard-style setting; saved ones stay
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(RU_CFG_KEY) || '{}') || {}; } catch (e) {}
     const patch = {};
@@ -9577,7 +9577,7 @@ function _ruDefaultsDecide() {
 }
 
 /* "Put the new ones back like before" (the update window): the switches
-   that started at the Billboard setting go back to what they were. */
+   that started at the Billboard-style setting go back to what they were. */
 function ruRolloutUndo() {
   let before = {};
   try { before = JSON.parse(localStorage.getItem('dc_rollup_before') || '{}') || {}; } catch (e) {}
@@ -9600,37 +9600,82 @@ function ruRolloutPreview() {
   return _ruCompare(then, now);
 }
 
-/* The one-time update window for current users (step 13): what's new,
-   nothing they set before changed, which new switches started at the
-   Billboard setting, and what that did to their own library. Same look and
-   keys as the other warning windows (Cancel-style focus, Escape closes). */
+/* The one-time update window for current users (step 13), redone
+   2026-11-30 to read like good news instead of a settings dump: the same
+   record-sleeve scene as the "coming soon" window (nt-soon-* in style.css),
+   a pill + big headline, one plain-language card per switch that changed
+   (RU_LIVE_STORY: emoji + what it means for you, no setting names), then
+   "what it did to your library" as big count-up numbers and the biggest
+   climber. The wording says Billboard-STYLE, not Billboard (user, same day):
+   it's our take on how Billboard counts, not their rules.
+   Escape / backdrop / ✕ close it like "keep"; the settings stay either way. */
+
+// switch key → value → [emoji, title key, line key]. A value not listed
+// (a switch the user set to something else) falls back to "label: value".
+const RU_LIVE_STORY = {
+  eps:         { modal: ['💿', 'ru_lv_eps_t', 'ru_lv_eps_d'] },
+  perSong:     { true: ['🧭', 'ru_lv_persong_t', 'ru_lv_persong_d'] },
+  pick:        { first: ['🥇', 'ru_lv_pick_t', 'ru_lv_pick_d'] },
+  deluxe:      { merge: ['💎', 'ru_lv_deluxe_t', 'ru_lv_deluxe_d'] },
+  best:        { from: ['📀', 'ru_lv_best_t', 'ru_lv_best_d'] },
+  cert:        { always: ['🏆', 'ru_lv_cert_t', 'ru_lv_cert_d'] },
+  shareAlbums: { duets: ['🤝', 'ru_lv_duets_t', 'ru_lv_duets_d'] },
+  singleAll:   { charts: ['🎯', 'ru_lv_single_t', 'ru_lv_single_d'] }
+};
+
 function ruLiveWindowOpen() {
   document.getElementById('ruLiveLayer')?.remove();
   let before = {};
   try { before = JSON.parse(localStorage.getItem('dc_rollup_before') || '{}') || {}; } catch (e) {}
-  const rows = RU_ROWS.filter(r => r.key in before && before[r.key] !== ruCfg[r.key]).map(r => {
+  const changed = RU_ROWS.filter(r => r.key in before && before[r.key] !== ruCfg[r.key]);
+  const cards = changed.map((r, i) => {
+    const st = (RU_LIVE_STORY[r.key] || {})[String(ruCfg[r.key])];
+    if (st) return `<li style="--i:${i}"><span class="nt-soon-emo">${st[0]}</span><span><b>${esc(t(st[1]))}</b><small>${esc(t(st[2]))}</small></span></li>`;
     const o = r.opts.find(x => x[0] === ruCfg[r.key]);
-    return `<li>${esc(t(r.label))}: <strong>${esc(o ? t(o[1]) : String(ruCfg[r.key]))}</strong></li>`;
+    return `<li style="--i:${i}"><span class="nt-soon-emo">🎚️</span><span><b>${esc(t(r.label))}</b><small>${esc(o ? t(o[1]) : String(ruCfg[r.key]))}</small></span></li>`;
   }).join('');
+  // The scene from the "coming soon" window, plus a few sparks around the
+  // sleeve: same picture, now it's switched on
+  const src = (c, i, k) => `<span class="nt-soon-src" style="--c:var(--${c});--i:${i}"><i class="nt-soon-rec"></i><b>${esc(t(k))}</b></span>`;
+  const sparks = [0, 1, 2, 3, 4, 5].map(i => `<i class="ru-lv-spark" style="--i:${i}"></i>`).join('');
   const layer = document.createElement('div');
   layer.className = 'bd-confirm-layer';
   layer.id = 'ruLiveLayer';
   layer.innerHTML = `<div class="awards-picker-confirm">
-    <div class="dc-modal awards-picker-confirm-box ru-ask-box ru-live-box" role="dialog" aria-modal="true" aria-labelledby="ruLiveTitle">
-      <div class="awards-picker-confirm-icon ru-ask-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></div>
-      <div class="awards-picker-confirm-title" id="ruLiveTitle">${esc(t('ru_live_title'))}</div>
-      <div class="awards-picker-confirm-text">${esc(t('ru_live_text'))}</div>
-      ${rows ? `<div class="ru-ask-preview"><div class="ru-ask-pv-head">${esc(t('ru_live_switches'))}</div><ul class="ru-ask-pv-list">${rows}</ul></div>` : ''}
-      <div class="ru-ask-preview" id="ruLivePreview"><div class="ru-ask-pv-head">${esc(t('ru_live_changed'))}</div><div class="ru-ask-pv-body">${esc(t('ru_pv_counting'))}</div></div>
-      <div class="ru-live-actions">
-        <button type="button" class="dc-btn dc-btn-main" data-ru-live="keep">${esc(t('ru_live_keep'))}</button>
-        <button type="button" class="dc-btn dc-btn-normal" data-ru-live="show">${esc(t('ru_live_show'))}</button>
-        <button type="button" class="dc-btn dc-btn-normal" data-ru-live="change">${esc(t('ru_live_change'))}</button>
-        <button type="button" class="dc-btn dc-btn-plain" data-ru-live="undo">${esc(t('ru_live_undo'))}</button>
+    <div class="dc-modal dc-frame nt-soon-box ru-lv-box" role="dialog" aria-modal="true" aria-labelledby="ruLiveTitle">
+      <div class="nt-soon-hero ru-lv-hero" aria-hidden="true">
+        <div class="nt-soon-srcs">${src('teal', 0, 'nt_soon_l_single')}${src('amber', 1, 'nt_soon_l_ep')}${src('rose', 2, 'nt_soon_l_deluxe')}</div>
+        <svg class="nt-soon-flow" viewBox="0 0 64 120" preserveAspectRatio="none">
+          <path d="M2 20 C34 20 30 60 62 60" style="--c:var(--teal);--i:0"/>
+          <path d="M2 60 L62 60" style="--c:var(--amber);--i:1"/>
+          <path d="M2 100 C34 100 30 60 62 60" style="--c:var(--rose);--i:2"/>
+        </svg>
+        <div class="nt-soon-album"><i class="nt-soon-vinyl"></i><span class="nt-soon-sleeve"><b>${esc(t('nt_soon_l_album'))}</b></span>${sparks}</div>
+      </div>
+      <button type="button" class="dc-btn dc-btn-plain dc-btn-icon dc-modal-close nt-soon-x" data-ru-live="keep" aria-label="${esc(t('set_close'))}">✕</button>
+      <div class="dc-frame-body nt-soon-body ru-lv-body">
+        <span class="nt-soon-pill">${esc(t('ru_lv_pill'))}</span>
+        <h3 class="nt-soon-title" id="ruLiveTitle">${esc(t('ru_lv_title'))}</h3>
+        <p class="nt-soon-lede">${esc(t('ru_lv_lede'))}</p>
+        <!-- The fun part first: what moved in their own library -->
+        <div class="ru-lv-head">${esc(t('ru_lv_lib_head'))}</div>
+        <div class="ru-lv-lib" id="ruLivePreview" aria-live="polite"><p class="ru-lv-wait">${esc(t('ru_pv_counting'))}</p></div>
+        ${cards ? `<div class="ru-lv-head">${esc(t('ru_lv_new_head'))}</div><ul class="nt-soon-points ru-lv-points">${cards}</ul>` : ''}
+        <p class="ru-lv-safe"><span aria-hidden="true">🔒</span> ${esc(t('ru_lv_safe'))}</p>
+      </div>
+      <div class="ru-lv-foot">
+        <button type="button" class="dc-btn dc-btn-main ru-lv-keep" data-ru-live="keep">${esc(t('ru_lv_keep'))}</button>
+        <div class="ru-lv-more">
+          <button type="button" class="dc-btn dc-btn-plain" data-ru-live="show">${esc(t('ru_lv_show'))}</button>
+          <button type="button" class="dc-btn dc-btn-plain" data-ru-live="change">${esc(t('ru_lv_change'))}</button>
+          <button type="button" class="dc-btn dc-btn-plain" data-ru-live="undo">${esc(t('ru_lv_undo'))}</button>
+        </div>
       </div>
     </div></div>`;
   const close = () => { document.removeEventListener('keydown', onKey, true); layer.remove(); };
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  // A click on the dimmed backdrop closes it too (like "keep")
+  layer.addEventListener('click', e => { if (e.target === layer || e.target.classList.contains('awards-picker-confirm')) close(); });
   layer.querySelectorAll('[data-ru-live]').forEach(b => b.addEventListener('click', () => {
     const act = b.dataset.ruLive;
     close();
@@ -9643,16 +9688,58 @@ function ruLiveWindowOpen() {
   }));
   document.addEventListener('keydown', onKey, true);
   document.body.appendChild(layer);
-  layer.querySelector('[data-ru-live="keep"]').focus();
+  layer.querySelector('.ru-lv-keep').focus({ preventScroll: true });
+  // Count after the window is on screen (counting a big library takes a moment)
   setTimeout(() => {
-    const body = layer.querySelector('#ruLivePreview .ru-ask-pv-body');
+    const body = layer.querySelector('#ruLivePreview');
     if (!body || !layer.isConnected) return;
     let r = null;
     try { r = ruRolloutPreview(); } catch (e) { console.warn('[rollup] live preview', e); }
-    const lines = r ? _ruPreviewLines(r) : [];
-    if (!lines.length) { body.textContent = t('ru_pv_none'); return; }
-    body.innerHTML = `<ul class="ru-ask-pv-list">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+    body.innerHTML = _ruLiveLibHtml(r);
+    _ruLiveCountUp(body);
   }, 60);
+}
+
+/* "What it did to your library": up to four big numbers (only the ones that
+   aren't zero) and the album that climbed the most. */
+function _ruLiveLibHtml(r) {
+  const tiles = [];
+  const tile = (n, emo, cls, one, many) => {
+    if (n) tiles.push(`<div class="ru-lv-stat ${cls}"><span class="ru-lv-emo" aria-hidden="true">${emo}</span><b data-n="${n}">${n.toLocaleString()}</b><small>${esc(t(n === 1 ? one : many))}</small></div>`);
+  };
+  if (r) {
+    tile(r.up, '📈', 'is-up', 'ru_lv_up', 'ru_lv_up_other');
+    tile(r.certUp, '🏅', 'is-cert', 'ru_lv_cert', 'ru_lv_cert_other');
+    tile(r.no1, '👑', 'is-no1', 'ru_lv_no1', 'ru_lv_no1_other');
+    tile(r.down, '📉', 'is-down', 'ru_lv_down', 'ru_lv_down_other');
+  }
+  if (!tiles.length) return `<p class="ru-lv-wait">${esc(t('ru_lv_none'))}</p>`;
+  let star = '';
+  const m = r.top && r.top[0];
+  if (m && m.d > 0) {
+    // The album name and artist are escaped here; the sentence around them
+    // is our own translation text
+    const i = m.k.lastIndexOf('|||');
+    star = `<p class="ru-lv-star"><span aria-hidden="true">🚀</span> <span>${t('ru_lv_star', {
+      album: `<b>${esc(m.k.slice(0, i))}</b>`, artist: esc(m.k.slice(i + 3)), n: m.d.toLocaleString() })}</span></p>`;
+  }
+  return `<div class="ru-lv-stats">${tiles.join('')}</div>${star}`;
+}
+
+// The big numbers count up from 0 (skipped when the user prefers less motion)
+function _ruLiveCountUp(root) {
+  if (_eaReduceMotion()) return;
+  root.querySelectorAll('.ru-lv-stat b[data-n]').forEach(el => {
+    const end = +el.dataset.n, t0 = performance.now(), dur = 900;
+    const step = now => {
+      if (!el.isConnected) return;
+      const k = Math.min(1, (now - t0) / dur);
+      el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))).toLocaleString();
+      if (k < 1) requestAnimationFrame(step);
+    };
+    el.textContent = '0';
+    requestAnimationFrame(step);
+  });
 }
 
 // Lights the dot on Settings → Releases while dc_rel_dot is set (step 13)
