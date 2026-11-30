@@ -13,6 +13,12 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "New listeners start counting the Billboard way":
+    ["Os novos ouvintes começam a contar como a Billboard",
+     "A primeira visita começa agora com semanas de sexta a quinta, singles a ajudar o álbum nas tabelas a partir do lançamento, cada música a contar para o primeiro álbum, edições deluxe juntas ao álbum e certificações que contam todas as reproduções. Se já cá estavas, tudo o que definiste fica; as opções novas em que nunca mexeste começaram nas definições da Billboard, e uma janela única mostra o que mudou, com um botão para as pôr como antes."],
+  "Charts Guide lesson: Releases & album counting":
+    ["Lição do Guia: Lançamentos e contagem de álbuns",
+     "Uma lição nova explica cada opção da contagem de álbuns com uma música de exemplo, mostra configurações prontas para experimentar (cada uma com pré-visualização) e tem uma lista pesquisável de «o que vejo — e porquê» com um botão que abre a definição certa."],
   "Releases can share a song's plays":
     ["Os lançamentos podem partilhar as reproduções de uma música",
      "Novas opções em Definições → Lançamentos → Contagem de álbuns: os singles podem contar para cada EP e deluxe com a música, os EPs podem partilhar entre si, os álbuns podem partilhar entre si (ou só duetos, como a RIAA permite) e um single pode contar as reproduções das suas músicas vindas de qualquer lançamento. Ficam todas desligadas até as ligares, e uma reprodução nunca conta duas vezes para o mesmo lançamento."],

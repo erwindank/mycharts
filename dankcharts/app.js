@@ -2305,7 +2305,10 @@ const ruCfg = (() => {
 let _ruCfgGen = 0;
 
 function _ruCfgSave() {
-  try { localStorage.setItem(RU_CFG_KEY, JSON.stringify(ruCfg)); } catch (e) {}
+  const json = JSON.stringify(ruCfg);
+  try { localStorage.setItem(RU_CFG_KEY, json); } catch (e) {}
+  // Straight to the account too, so another device follows (firebase.js)
+  if (typeof dcSaveConfigKey === 'function') dcSaveConfigKey(RU_CFG_KEY, json);
 }
 
 /* Swaps values in memory only and returns the undo — what the preview uses.
@@ -8820,6 +8823,9 @@ const SETTINGS_TABS = ['source', 'charts', 'releases', 'profile'];   // Releases
 function switchSettingsTab(name) {
   const i = SETTINGS_TABS.indexOf(name);
   if (i === -1) return;
+  // The dot on Releases after the album counting switch-over goes once seen
+  if (name === 'releases') { try { localStorage.removeItem('dc_rel_dot'); } catch (e) {} }
+  _relTabDot();
   const strip = document.querySelector('#sourceModal .set-tabs');
   if (strip) strip.style.setProperty('--tab-i', i);
   SETTINGS_TABS.forEach((t, idx) => {
@@ -9477,6 +9483,160 @@ function ruApplySetup(id, opts) {
     warn: t('ru_setup_' + id + '_note'),
     tryIt: () => _ruSetupSwap(set), apply
   });
+}
+
+/* ─── BILLBOARD DEFAULTS + THE ROLLOUT (ALBUM-ROLLUP-PLAN step 13) ─────────
+   New users start counting the way Billboard and the RIAA do (RU_SETUPS
+   .billboard, Friday weeks on their own clock). Current users keep every
+   setting they have; only the switches they never touched start at the
+   Billboard setting, and they are told once (notifications.js
+   ntRollupLiveCheck: a window, a Notifications line, a dot on Settings →
+   Releases), with a way to put the new ones back like before.
+
+   Runs once per ACCOUNT: the flag dc_rollup_defaults is synced, so a second
+   device neither redoes nor undoes it. Decided after the plays are in, with
+   a pause so a signed-in account's settings have arrived first.
+     current user = had a data source saved before this visit began
+     new user     = everything else (first visit, nothing saved)
+   The demo library never triggers it. */
+const RU_DEFAULTS_KEY = 'dc_rollup_defaults';   // '1:new' | '1:kept'
+const RU_LIVE_PENDING_KEY = 'dc_rollup_live';   // this device should tell (window)
+const _ruWasUser = (() => { try { return !!localStorage.getItem('dc_source'); } catch (e) { return false; } })();
+let _ruDefaultsTimer = null;
+
+// Called from finalizeLoad: decide a moment later, once the account has synced
+function dcRollupDefaultsCheck() {
+  clearTimeout(_ruDefaultsTimer);
+  _ruDefaultsTimer = setTimeout(_ruDefaultsDecide, 4000);
+}
+
+function _ruDefaultsDecide() {
+  let flag = null;
+  try { flag = localStorage.getItem(RU_DEFAULTS_KEY); } catch (e) {}
+  if (flag) return;
+  if (typeof _ntOwnLibrary === 'function' && !_ntOwnLibrary()) return;   // demo / empty
+  const bb = RU_SETUPS.billboard;
+  const save = (k, v) => {
+    try { localStorage.setItem(k, v); } catch (e) {}
+    if (typeof dcSaveConfigKey === 'function') dcSaveConfigKey(k, v);
+  };
+  // (window.__ruTestNew: the browser check plays a brand-new user with plays)
+  if (_ruWasUser && !window.__ruTestNew) {
+    /* Write down what they have, so nothing a default change could touch is
+       left unsaved (the week start is Sunday for most and never saved), and
+       the account holds it for their other devices. */
+    try { if (localStorage.getItem(WEEK_START_KEY) === null) save(WEEK_START_KEY, String(weekStartDay)); } catch (e) {}
+    save(RELEASE_SEP_KEY, JSON.stringify(releaseSeparation));
+    save(SINGLE_ROLLUP_KEY, singleRollup);
+    // Switches never saved start at the Billboard setting; saved ones stay
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(RU_CFG_KEY) || '{}') || {}; } catch (e) {}
+    const patch = {};
+    for (const k in bb.cfg) if (!(k in saved)) patch[k] = bb.cfg[k];
+    // What they had before, for "Put the new ones back like before"
+    const before = {};
+    for (const k in patch) before[k] = ruCfg[k];
+    save('dc_rollup_before', JSON.stringify(before));
+    if (Object.keys(patch).length) _ruCfgApply(patch, true);
+    save(RU_DEFAULTS_KEY, '1:kept');
+    try { localStorage.setItem(RU_LIVE_PENDING_KEY, '1'); } catch (e) {}
+    try { localStorage.setItem('dc_rel_dot', '1'); } catch (e) {}
+    syncReleaseSeparationUI();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof ntRollupLiveCheck === 'function') ntRollupLiveCheck();
+  } else {
+    // A new user: the Billboard way from the start, Friday weeks
+    ruApplySetup('billboard', { now: true });
+    try { if (localStorage.getItem(WEEK_START_KEY) === null && weekStartDay !== 5) updateWeekStartDay(5); } catch (e) {}
+    save(RU_DEFAULTS_KEY, '1:new');
+  }
+}
+
+/* "Put the new ones back like before" (the update window): the switches
+   that started at the Billboard setting go back to what they were. */
+function ruRolloutUndo() {
+  let before = {};
+  try { before = JSON.parse(localStorage.getItem('dc_rollup_before') || '{}') || {}; } catch (e) {}
+  if (!Object.keys(before).length) before = { ...RU_CFG_DEFAULTS };
+  _ruCfgApply(before, true);
+  syncReleaseSeparationUI();
+  if (typeof renderAll === 'function') renderAll();
+}
+
+/* The preview for the update window: what the new switches changed, counted
+   as "from before to now" (swap the old values in, compare, put back). */
+function ruRolloutPreview() {
+  let before = {};
+  try { before = JSON.parse(localStorage.getItem('dc_rollup_before') || '{}') || {}; } catch (e) {}
+  if (!Object.keys(before).length) return null;
+  const undo = _ruCfgSwap(before);
+  let then;
+  try { then = _ruSnapshot(); } finally { undo(); }
+  const now = _ruSnapshot();
+  return _ruCompare(then, now);
+}
+
+/* The one-time update window for current users (step 13): what's new,
+   nothing they set before changed, which new switches started at the
+   Billboard setting, and what that did to their own library. Same look and
+   keys as the other warning windows (Cancel-style focus, Escape closes). */
+function ruLiveWindowOpen() {
+  document.getElementById('ruLiveLayer')?.remove();
+  let before = {};
+  try { before = JSON.parse(localStorage.getItem('dc_rollup_before') || '{}') || {}; } catch (e) {}
+  const rows = RU_ROWS.filter(r => r.key in before && before[r.key] !== ruCfg[r.key]).map(r => {
+    const o = r.opts.find(x => x[0] === ruCfg[r.key]);
+    return `<li>${esc(t(r.label))}: <strong>${esc(o ? t(o[1]) : String(ruCfg[r.key]))}</strong></li>`;
+  }).join('');
+  const layer = document.createElement('div');
+  layer.className = 'bd-confirm-layer';
+  layer.id = 'ruLiveLayer';
+  layer.innerHTML = `<div class="awards-picker-confirm">
+    <div class="dc-modal awards-picker-confirm-box ru-ask-box ru-live-box" role="dialog" aria-modal="true" aria-labelledby="ruLiveTitle">
+      <div class="awards-picker-confirm-icon ru-ask-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+      <div class="awards-picker-confirm-title" id="ruLiveTitle">${esc(t('ru_live_title'))}</div>
+      <div class="awards-picker-confirm-text">${esc(t('ru_live_text'))}</div>
+      ${rows ? `<div class="ru-ask-preview"><div class="ru-ask-pv-head">${esc(t('ru_live_switches'))}</div><ul class="ru-ask-pv-list">${rows}</ul></div>` : ''}
+      <div class="ru-ask-preview" id="ruLivePreview"><div class="ru-ask-pv-head">${esc(t('ru_live_changed'))}</div><div class="ru-ask-pv-body">${esc(t('ru_pv_counting'))}</div></div>
+      <div class="ru-live-actions">
+        <button type="button" class="dc-btn dc-btn-main" data-ru-live="keep">${esc(t('ru_live_keep'))}</button>
+        <button type="button" class="dc-btn dc-btn-normal" data-ru-live="show">${esc(t('ru_live_show'))}</button>
+        <button type="button" class="dc-btn dc-btn-normal" data-ru-live="change">${esc(t('ru_live_change'))}</button>
+        <button type="button" class="dc-btn dc-btn-plain" data-ru-live="undo">${esc(t('ru_live_undo'))}</button>
+      </div>
+    </div></div>`;
+  const close = () => { document.removeEventListener('keydown', onKey, true); layer.remove(); };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  layer.querySelectorAll('[data-ru-live]').forEach(b => b.addEventListener('click', () => {
+    const act = b.dataset.ruLive;
+    close();
+    if (act === 'undo') ruRolloutUndo();
+    else if (act === 'change') ruOpenSettings();
+    else if (act === 'show') {
+      if (typeof dcGoTab === 'function') dcGoTab('chartsguide');
+      setTimeout(() => { if (window.dcGuide && window.dcGuide.open) window.dcGuide.open('releases'); }, 600);
+    }
+  }));
+  document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(layer);
+  layer.querySelector('[data-ru-live="keep"]').focus();
+  setTimeout(() => {
+    const body = layer.querySelector('#ruLivePreview .ru-ask-pv-body');
+    if (!body || !layer.isConnected) return;
+    let r = null;
+    try { r = ruRolloutPreview(); } catch (e) { console.warn('[rollup] live preview', e); }
+    const lines = r ? _ruPreviewLines(r) : [];
+    if (!lines.length) { body.textContent = t('ru_pv_none'); return; }
+    body.innerHTML = `<ul class="ru-ask-pv-list">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+  }, 60);
+}
+
+// Lights the dot on Settings → Releases while dc_rel_dot is set (step 13)
+function _relTabDot() {
+  const b = document.getElementById('setTabReleases');
+  let on = false;
+  try { on = !!localStorage.getItem('dc_rel_dot'); } catch (e) {}
+  if (b) b.classList.toggle('has-dot', on);
 }
 
 /* Opens Settings → Releases at the Album Counting group — for What's New,
@@ -10232,6 +10392,8 @@ function finalizeLoad() {
   if (typeof ntWatch === 'function') ntWatch();
   // One-time heads-up that album counting (ALBUM-ROLLUP-PLAN.md) is coming
   if (typeof ntRollupSoonCheck === 'function') ntRollupSoonCheck();
+  // Billboard defaults for new users / the one-time switch-over (step 13)
+  if (typeof dcRollupDefaultsCheck === 'function') dcRollupDefaultsCheck();
   // Back where you were if Chrome reloaded the tab while it was in the background
   dcResumeRestore();
 }

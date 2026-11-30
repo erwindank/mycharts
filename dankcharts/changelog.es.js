@@ -13,6 +13,12 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "New listeners start counting the Billboard way":
+    ["Los oyentes nuevos empiezan a contar como Billboard",
+     "Una primera visita empieza ahora con semanas de viernes a jueves, sencillos que ayudan a su álbum en los rankings desde su salida, cada canción contando para su primer álbum, las ediciones deluxe fundidas con su álbum y placas que cuentan todas las reproducciones. Si ya estabas aquí, todo lo que ajustaste se queda; los interruptores nuevos que nunca tocaste empezaron con los ajustes de Billboard, y una ventana única muestra qué cambió, con un botón para dejarlos como antes."],
+  "Charts Guide lesson: Releases & album counting":
+    ["Lección de la Guía: Lanzamientos y conteo de álbumes",
+     "Una lección nueva explica cada interruptor del conteo de álbumes con una canción de ejemplo, muestra configuraciones listas para probar (cada una con vista previa) y tiene una lista con buscador de «lo que veo y por qué» con un botón que abre el ajuste correcto."],
   "Releases can share a song's plays":
     ["Los lanzamientos pueden compartir las reproducciones de una canción",
      "Nuevos interruptores opcionales en Ajustes → Lanzamientos → Conteo de álbumes: los sencillos pueden contar para cada EP y deluxe con la canción, los EP pueden compartir entre sí, los álbumes pueden compartir entre sí (o solo los dúos, como permite la RIAA) y un sencillo puede contar las reproducciones de sus canciones desde cualquier lanzamiento. Todos están desactivados hasta que los actives, y una reproducción nunca cuenta dos veces para el mismo lanzamiento."],

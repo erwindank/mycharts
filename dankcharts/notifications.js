@@ -106,7 +106,8 @@ const NT_KINDS = {
   // numbers (p.key names the text, nt_notice_<key>). The first one
   // (2026-11-09) explains the singles/EPs Records fix — see NT_NOTICE_REC_UNTIL.
   // 'rollup_soon' (2026-11-28): the heads-up that album counting is coming,
-  // see ntRollupSoonCheck.
+  // see ntRollupSoonCheck. 'rollup_live' (2026-11-30): it's here, see
+  // ntRollupLiveCheck.
   notice: { emoji: '📣', cat: 'news', text: p => t('nt_notice_' + p.key) },
   // Rating fun (ratefun.js): the daily rating streak is at risk tonight (p.n days, p.left to go)
   rt_streak: { emoji: '🔥', cat: 'ratings', text: p => t('nt_rt_streak', { n: p.n, left: p.left }) },
@@ -458,6 +459,12 @@ function ntFollow(link) {
   if (!link || !link.tab) return;
   // What's New (the album-counting heads-up, ntRollupSoonCheck)
   if (link.tab === 'changelog') { if (typeof openChangelog === 'function') openChangelog(); return; }
+  // A Charts Guide lesson (album counting is live: the "Releases" lesson)
+  if (link.tab === 'chartsguide' && link.lesson) {
+    if (typeof dcGoTab === 'function') dcGoTab('chartsguide');
+    setTimeout(() => { if (window.dcGuide && window.dcGuide.open) window.dcGuide.open(link.lesson); }, 600);
+    return;
+  }
   // A playlist: open it (app.js handles one deleted or renamed since)
   if (link.tab === 'playlists' && link.playlist) { dcPlOpenByName(link.playlist, false); return; }
   // A month's Soundtrack
@@ -1223,6 +1230,8 @@ function _ntSoonBlocked() {
 
 async function _ntRollupSoon(tries) {
   if (_ntSoonBusy || Date.now() > NT_SOON_ROLLUP_UNTIL || !_ntOwnLibrary()) return;
+  // Album counting is live now (step 13): no more "coming soon"
+  try { if (localStorage.getItem('dc_rollup_defaults')) return; } catch (e) {}
   let seenHere = false;
   try { seenHere = !!localStorage.getItem(NT_SOON_ROLLUP_LS); } catch (e) {}
   const signedIn = typeof dcIsSignedIn === 'function' && dcIsSignedIn();
@@ -1253,6 +1262,53 @@ async function _ntRollupSoon(tries) {
   }
 }
 
+/* ─── Album counting is live (ALBUM-ROLLUP-PLAN step 13) ─────────────────
+   For a current user whose new switches just started at the Billboard
+   settings (app.js _ruDefaultsDecide): the update window (ruLiveWindowOpen)
+   on the device that made the change, and — signed in — one Notifications
+   line (kind 'notice', key 'rollup_live') that opens the Charts Guide
+   lesson. Once per account (notifyState.notices.rollupLive), waiting for a
+   free screen like the "coming soon" notice above. */
+let _ntLiveTimer = null;
+let _ntLiveBusy = false;
+
+function ntRollupLiveCheck() {
+  clearTimeout(_ntLiveTimer);
+  _ntLiveTimer = setTimeout(() => _ntRollupLive(0), NT_SOON_WAIT);
+}
+
+async function _ntRollupLive(tries) {
+  let pending = false;
+  try { pending = !!localStorage.getItem('dc_rollup_live'); } catch (e) {}
+  const signedIn = typeof dcIsSignedIn === 'function' && dcIsSignedIn();
+  if (_ntLiveBusy || (!pending && !signedIn)) return;
+  if (pending && _ntSoonBlocked()) {
+    if (tries < NT_SOON_TRIES) _ntLiveTimer = setTimeout(() => _ntRollupLive(tries + 1), NT_SOON_RETRY);
+    return;
+  }
+  _ntLiveBusy = true;
+  try {
+    let show = pending;
+    if (signedIn) {
+      const res = await dcUpdateNotifyState(cur => {
+        const notices = cur.notices || {};
+        if (notices.rollupLive) return { state: null, out: 'done' };
+        // Only accounts that went through the switch-over hear about it
+        let kept = false;
+        try { kept = localStorage.getItem('dc_rollup_defaults') === '1:kept'; } catch (e) {}
+        if (!kept) return { state: null, out: 'skip' };
+        return { state: Object.assign({}, cur, { notices: Object.assign({}, notices, { rollupLive: Date.now() }) }), out: 'tell' };
+      });
+      if (res === 'done') show = false;   // told on another device already
+      else if (res === 'tell') dcNotify({ kind: 'notice', key: 'rollup_live', once: 'notice_rollup_live', link: { tab: 'chartsguide', lesson: 'releases' } });
+    }
+    try { localStorage.removeItem('dc_rollup_live'); } catch (e) {}
+    if (show && typeof ruLiveWindowOpen === 'function') ruLiveWindowOpen();
+  } finally {
+    _ntLiveBusy = false;
+  }
+}
+
 function ntSoonOpen() {
   const m = document.getElementById('ntSoonModal');
   if (!m) return;

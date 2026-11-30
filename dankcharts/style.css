@@ -54158,3 +54158,16 @@ button.sx-peer { cursor: pointer; }
    wraps beside its See button instead of pushing it off the panel */
 .alb-rel-fact-row .alb-rollup-note { min-width: 0; flex: 0 1 auto; }
 .alb-rel-fact-row .alb-rel-act { flex: none; }
+/* The one-time "album counting is here" window (app.js ruLiveWindowOpen):
+   four choices stacked, the main one first */
+.ru-live-box { width: min(460px, 100%); }
+.ru-live-actions { display: grid; gap: var(--sp-2); margin-top: 18px; }
+.ru-live-actions > .dc-btn { width: 100%; }
+/* A dot on Settings → Releases until it's been opened once after the
+   switch-over (step 13, dc_rel_dot) */
+.set-tab.has-dot { position: relative; }
+.set-tab.has-dot::after {
+  content: ""; position: absolute; top: 6px; right: 6px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+}
+.ru-live-box .ru-ask-pv-list { font-size: var(--fs-sm); line-height: 1.5; }

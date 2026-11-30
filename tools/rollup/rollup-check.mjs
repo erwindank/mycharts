@@ -381,6 +381,7 @@ async function runCombo(browser, name, combo, rows) {
     dc_release_types: MARKS, dc_compilation_albums: COMPILATIONS, dc_album_release_dates: RELEASE_DATES,
     dc_cert_config: CERT_CONFIG, dc_single_rollup: combo.roll, dc_release_separation: combo.sep,
     dc_rollup_cfg: combo.cfg || {},   // the album counting switches (app.js RU_CFG_DEFAULTS when empty)
+    dc_rollup_defaults: '1:kept',     // the one-time Billboard rollout (step 13) never runs here
     ...(combo.marks ? { dc_release_types: { ...MARKS, ...combo.marks } } : {}),
   } });
   await page.goto(ORIGIN + '/index.html');

@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 529;
+const DC_CL_I18N_V = 530;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,12 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-30', t: 'change', a: 'charts',
+    title: "New listeners start counting the Billboard way",
+    detail: "A first visit now starts with weeks from Friday to Thursday, singles helping their album on the charts from its release day, each song counting for its first album, deluxe editions folding into their album and plaques counting every play. If you were here before, everything you set stays; the new switches you never touched started at the Billboard settings, and a one-time window shows what that changed, with a button to put them back." },
+  { d: '2026-11-30', t: 'feature', a: 'guide', h: '899789d',
+    title: "Charts Guide lesson: Releases & album counting",
+    detail: "A new lesson explains every album counting switch with one example song, shows ready-made setups you can try (each previews first), and has a searchable list of “what I see — and why” with a button that opens the right setting." },
   { d: '2026-11-30', t: 'feature', a: 'charts', h: '43d45be',
     title: "Releases can share a song's plays",
     detail: "New optional switches in Settings → Releases → Album Counting: singles can count for every EP and deluxe with the song, EPs can share with each other, albums can share with each other (or only duets, as the RIAA allows), and a single can count its songs' plays from every release. All are off unless you turn them on, and a play never counts twice for the same release." },

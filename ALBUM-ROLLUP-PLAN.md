@@ -1,7 +1,7 @@
 # Album roll-up switches — pre-evaluation and plan
 
-Written 2026-11-23. Step 1 (the gaps) is done; none of the switches are
-built yet. Switches 9–11 and the one-step rule added 2026-11-28.
+Written 2026-11-23. ALL STEPS (1–13) BUILT by 2026-11-30; switch 13
+(versions) stays a later project. Switches 9–11 and the one-step rule added 2026-11-28.
 
 The idea: plays of a song from its single, EP or deluxe edition can also count
 for the main album, and the user decides how through switches. This file checks,
@@ -828,6 +828,28 @@ For switches 9–11: one song on a single, two EPs and two albums (the
     Friday week, the update window / Notifications entry / Releases dot,
     and the setup guide step (see "Billboard defaults and the rollout").
     Last, once everything above works and the lesson exists to link to.
+    **Built 2026-11-30:** `_ruDefaultsDecide` (app.js), 4 s after the
+    plays load, once per account (synced flag `dc_rollup_defaults`):
+    - current user (a data source was saved before this visit): week start,
+      Singles/EPs placement and singles level written down (and pushed to
+      the account); switches never saved start at RU_SETUPS.billboard; what
+      they were is kept in `dc_rollup_before`; a dot on Settings → Releases
+      (`dc_rel_dot`); the one-time window `ruLiveWindowOpen` (what started
+      at Billboard + what it changed in their library; Keep / Show me how /
+      Change them myself / Put the new ones back like before →
+      `ruRolloutUndo`), and signed in a Notifications line (notice
+      'rollup_live', opens the lesson) — notifications.js
+      ntRollupLiveCheck, once per account (notices.rollupLive).
+    - new user: the whole Billboard setup + Friday weeks.
+    - the demo library never triggers it; the "coming soon" notice stops.
+    The switch values now also push to the account right away
+    (dcSaveConfigKey). Setup guide: shared section "How your albums count"
+    (#albums) after the three tabs, linking to the lesson. The self-check
+    sets the flag so it never runs there.
+    Browser check (scratch ru_rollout.mjs): current user keeps own settings,
+    Sunday weeks saved, new switches at Billboard, window once, undo gives
+    the exact old numbers and survives a reload; new user gets Billboard +
+    Friday, no window; second device with the flag: nothing redone.
 Later, own project: switch 13 (versions), with its own plan.
 
 ## Billboard defaults and the rollout (user, 2026-11-28)
