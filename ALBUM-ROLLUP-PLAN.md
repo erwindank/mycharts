@@ -553,8 +553,9 @@ with every type Apart). Most mix-up bugs show between two switches.
    Soundtrack Number ones pills. Each must learn 'deluxe', or a deluxe set
    Apart ends up with no history.
 10. **Best Deluxe award.** It picks by title words; the Deluxe type is a mark
-    the user sets. One rule: follow the mark (title words only suggest it),
-    so an unmarked release is no longer nominated as a deluxe.
+    the user sets. Rule (changed 2026-11-30 by the user): a Deluxe mark
+    says yes, a mark of another type says no, and an unmarked release is
+    still spotted by its title words.
 
 ### Already safe (checked in the code 2026-11-28)
 
@@ -780,9 +781,9 @@ For switches 9–11: one song on a single, two EPs and two albums (the
    Only its new songs (in-memory move in stampPlays via _dxIndex/_dxApply,
    after the split; rawAlbumOf gives the real name back) / Merge into the
    album (deluxe acts as Left out, CERT.none = no plaques of its own).
-   Trap 6: the Dank 100 now reads rawAlbumOf. Trap 10: Best Deluxe follows
-   the mark once any deluxe is marked; until then title words still count
-   (so the category doesn't empty for everyone overnight).
+   Trap 6: the Dank 100 now reads rawAlbumOf. Trap 10: Best Deluxe = marked
+   Deluxe, or unmarked with deluxe title words (a mark of another type says
+   no). Title words always count (user decision 2026-11-30).
    Checks (Horizon (Deluxe) marked, of Horizon): All → only Horizon gains
    (shared songs); Only new → Horizon gains, the deluxe shrinks, and the
    Sunrise single now goes to Horizon (most plays moved there); Merge →

@@ -1828,22 +1828,17 @@ function _dxSig(map) {
   return out;
 }
 
-/* Is this a deluxe for the Best Deluxe award (trap 10)? The mark decides;
-   until the user has marked any deluxe, title words still count, so the
-   category doesn't empty overnight. */
+/* Is this a deluxe for the Best Deluxe award (trap 10)?
+   - Marked Deluxe on its album page → yes, whatever the title says.
+   - Marked as another type (album, EP, live…) → no: the user said what it is.
+   - Not marked → the title decides ("Deluxe", "(… Edition)" and so on).
+   Title words always count for unmarked releases (user decision 2026-11-30:
+   marking one deluxe must not stop the others from being spotted). */
 function isDeluxeRelease(album, artist) {
-  if (_rtHasType('deluxe')) return releaseTypeOf(album, artist) === 'deluxe';
+  if (!album || album === '—') return false;
+  const e = _rtMap()[releaseTypeKey(album, artist)];
+  if (e && RELEASE_TYPE_IDS.includes(e.t)) return e.t === 'deluxe';
   return _isDeluxeAlbum(album);
-}
-let _rtTypeSeen = null, _rtTypeSeenMap = null;
-function _rtHasType(type) {
-  const m = _rtMap();
-  if (_rtTypeSeenMap !== m) {
-    _rtTypeSeen = new Set();
-    for (const k in m) if (m[k] && m[k].t) _rtTypeSeen.add(m[k].t);
-    _rtTypeSeenMap = m;
-  }
-  return _rtTypeSeen.has(type);
 }
 
 /* After a split changed: every stamp is stale, the certification timeline
