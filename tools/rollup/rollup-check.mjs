@@ -56,6 +56,9 @@ const NOW = new Date('2026-11-28T12:00:00+01:00');
    Singles at Off / Album page only / Charts too, with singles and EPs
    With albums / Apart / Left out — every level, every placement, and the
    pairs between them, in nine loads. New switches add their own rows. */
+// Extra marks some combinations add on top of the test library's
+const BESTOF = { 'nova lane|||greatest hits': { t: 'bestof', s: 'user', a: 'Nova Lane', n: 'Greatest Hits' } };
+
 const COMBOS = {
   'off':              { roll: 'off',    sep: { single: 'with',  ep: 'with' } },
   'page':             { roll: 'modal',  sep: { single: 'with',  ep: 'with' } },
@@ -66,6 +69,15 @@ const COMBOS = {
   'page-both':        { roll: 'modal',  sep: { single: 'apart', ep: 'apart' } },
   'off-apart-epout':  { roll: 'off',    sep: { single: 'apart', ep: 'out' } },
   'charts-out-epapart': { roll: 'charts', sep: { single: 'out', ep: 'apart' } },
+  /* The switches (ALBUM-ROLLUP-PLAN steps 4–10). Each on its own first, at
+     the level that reaches the charts, then pairs and the extremes. */
+  'sw2-persong':      { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { perSong: true } },
+  'sw3-first':        { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { pick: 'first' } },
+  'sw23-page':        { roll: 'modal',  sep: { single: 'with',  ep: 'with' }, cfg: { perSong: true, pick: 'first' } },
+  // Switch 7: "Greatest Hits" marked a best-of; the mark alone changes nothing
+  'sw7-mark':         { roll: 'charts', sep: { single: 'apart', ep: 'with' }, marks: BESTOF },
+  'sw7-from':         { roll: 'charts', sep: { single: 'apart', ep: 'with' }, marks: BESTOF, cfg: { best: 'from' } },
+  'sw7-off':          { roll: 'charts', sep: { single: 'apart', ep: 'with' }, marks: BESTOF, cfg: { best: 'off' } },
 };
 
 const args = process.argv.slice(2);
@@ -328,6 +340,8 @@ async function runCombo(browser, name, combo, rows) {
     dc_notice_rollup_soon: '1',
     dc_release_types: MARKS, dc_compilation_albums: COMPILATIONS, dc_album_release_dates: RELEASE_DATES,
     dc_cert_config: CERT_CONFIG, dc_single_rollup: combo.roll, dc_release_separation: combo.sep,
+    dc_rollup_cfg: combo.cfg || {},   // the album counting switches (app.js RU_CFG_DEFAULTS when empty)
+    ...(combo.marks ? { dc_release_types: { ...MARKS, ...combo.marks } } : {}),
   } });
   await page.goto(ORIGIN + '/index.html');
   await page.waitForFunction(() => typeof allPlays !== 'undefined' && allPlays.length > 0, null, { timeout: 60000 });

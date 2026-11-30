@@ -47,6 +47,7 @@ const SYNC_KEYS = [
   'dc_joint_albums',   // album owners / joint albums (app.js JOINT_ALBUMS_KEY)
   'dc_album_release_dates',   // album release dates for singles counted toward albums (app.js ALBUM_RD_KEY)
   'dc_release_separation', 'dc_release_autodetect', 'dc_single_rollup',
+  'dc_rollup_cfg',   // album counting switches (app.js RU_CFG_KEY, ALBUM-ROLLUP-PLAN)
   'dc_no_artist_split', 'dc_tm_api_key',
   'dc_apple_wait',   // day the user asked Apple for their export (apple-setup.js)
   'dc_tm_toggles',

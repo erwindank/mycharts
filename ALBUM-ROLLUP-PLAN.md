@@ -728,7 +728,27 @@ For switches 9–11: one song on a single, two EPs and two albums (the
    whose song is only on an EP now feeds nothing (decided). Baseline
    re-saved.
 4. Switch 2 (each song its own album) and 3 (which album).
+   **Built 2026-11-29:** the roll-up map was rebuilt as ONE engine for every
+   switch (`_ruBuild` in app.js): per source release and per song, a list of
+   targets `{ ak, lvl, ps, as, ae }` (level, period start, start/end for
+   every purpose). `rollupTargets` filters that list per play and purpose.
+   All switch values live in `ruCfg` (localStorage `dc_rollup_cfg`, synced),
+   defaults = how the app always counted; with every default the 9 old
+   combinations matched the saved copy exactly. Settings rows come from
+   `RU_ROWS` (one entry per switch) drawn by `ruRenderRows()`; a change that
+   moves charts / plaques asks with the preview window, one that doesn't
+   applies at once. "First album" uses dates known when the visit began
+   (`_ruStableStart`), so the winner never flips mid-visit (trap 4).
+   Test library: added single "Wires" (Wires + Riptide) and album "Riptide".
+   Checks: first out → only Horizon / Second Wind / Static Bloom / Riptide
+   move; + each song → only Riptide gets its own song back.
 5. Switch 7 (compilations).
+   **Built 2026-11-29:** new release type `bestof` ("Best-of / Greatest
+   hits", album page select; "Best-of?" button when the title reads like
+   one). Switch 7 = on (default, as before) / from its release date / off.
+   Checks with Greatest Hits marked: the mark alone moves nothing; off moves
+   nothing here (they never won); "from" splits each single's plays at the
+   best-of's / compilation's start (studio album before, best-of after).
 6. Switch 1 (EPs).
 7. Switch 4 (plays before release).
 8. Switch 8 (certifications setting).

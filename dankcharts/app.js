@@ -844,6 +844,8 @@ function dcApplyAllSettings() {
     const nextRu = SINGLE_ROLLUP_LEVELS.includes(savedRu) ? savedRu : 'off';
     if (singleRollup !== nextRu) { singleRollup = nextRu; _rollupCache = null; _releaseEpoch++; _dcCertTlReset(); }
   } catch (e) {}
+  // The other album counting switches (one synced object)
+  try { dcRuCfgReload(); } catch (e) {}
   // tmToggles is a const object — mutate in place so the TM section reflects the loaded state
   const savedTm = localStorage.getItem('dc_tm_toggles');
   if (savedTm) {
@@ -1314,7 +1316,13 @@ function isSuggestedJointAlbum(album, credit, plays) {
 const RELEASE_TYPES_KEY = 'dc_release_types';
 
 // 'album' is the default and is never stored — an unmarked release is an album.
-const RELEASE_TYPE_IDS = ['album', 'single', 'ep', 'live', 'soundtrack'];
+/* 'bestof' (2026-11-29, ALBUM-ROLLUP-PLAN switch 7): an artist's own best-of /
+   greatest hits. Separate from "Treat as compilation" (which files the album
+   under Various Artists) — a best-of stays the artist's. It ranks as an album
+   everywhere; the only thing that reads it is the album counting switch
+   "Best-ofs and compilations get single plays". Set by hand; a title like
+   "Greatest Hits" only suggests it (the album page's "Best-of?" button). */
+const RELEASE_TYPE_IDS = ['album', 'single', 'ep', 'live', 'soundtrack', 'bestof'];
 
 // Parsed map, or null when it has not been read from localStorage yet.
 // Shape: { 'artist|||album': { t: 'single', s: 'user' } }
@@ -2042,53 +2050,223 @@ function setSingleRollup(level) {
   if (typeof dcInvalidateRecords === 'function') dcInvalidateRecords();
 }
 
-/* singleAlbumKey -> { parent, tracks }
-     parent  the album key its plays are counted toward
-     tracks  the song keys it shares with that album — the only plays that roll
-             up, so a B-side stays on the single alone and the album's total
-             still equals the sum of its track rows.
-   Null until built; rebuilt when the marks, the separation or the plays move. */
-let _rollupCache = null;
-let _rollupCacheGen = null;
+/* ─── ALBUM COUNTING SETTINGS (ALBUM-ROLLUP-PLAN.md, the switches) ──────────
+   Every switch beyond the singles one lives in one saved object, so the
+   whole set syncs as one key (firebase.js) and the roll-up map below can
+   tell from one counter (_ruCfgGen) that anything moved. Each default is
+   exactly how the app counted before the switch existed, so a user who
+   never opens the settings keeps every number they have.
 
-function _rollupGen() {
-  return _releaseEpoch + '|' + _playsVersion + '|' + _stampEpoch + '|' + singleRollup;
+     eps          1  EPs count toward their album       off | modal | charts
+     perSong      2  each song finds its own album       false | true
+     pick         3  which album gets the plays          most | first
+     early        4  plays from before the album        count | from
+     deluxe       6  what a deluxe counts                own | all | new | merge
+     best         7  best-ofs & compilations take       on | from | off
+                     single / EP plays
+     cert         8  certifications use combined plays  follow | always | never
+     shareSingles 9  singles count for every EP + deluxe with the song
+     shareEps    10  EPs share with each other
+     shareAlbums 11  albums share with each other       off | duets | all
+     singleAll   12  songs count for their single from  off | modal | charts
+                     any release
+   ('modal' = "page only", the word the singles switch has always used.) */
+const RU_CFG_KEY = 'dc_rollup_cfg';
+const RU_CFG_DEFAULTS = Object.freeze({
+  eps: 'off', perSong: false, pick: 'most', early: 'count', deluxe: 'own',
+  best: 'on', cert: 'follow', shareSingles: false, shareEps: false,
+  shareAlbums: 'off', singleAll: 'off'
+});
+const RU_CFG_CHOICES = Object.freeze({
+  eps: ['off', 'modal', 'charts'], perSong: [false, true], pick: ['most', 'first'],
+  early: ['count', 'from'], deluxe: ['own', 'all', 'new', 'merge'],
+  best: ['on', 'from', 'off'], cert: ['follow', 'always', 'never'],
+  shareSingles: [false, true], shareEps: [false, true],
+  shareAlbums: ['off', 'duets', 'all'], singleAll: ['off', 'modal', 'charts']
+});
+
+// A saved object → a full, valid one (unknown or bad values → default)
+function _ruCfgClean(raw) {
+  const out = { ...RU_CFG_DEFAULTS };
+  if (raw && typeof raw === 'object') {
+    for (const k in RU_CFG_CHOICES) if (k in raw && RU_CFG_CHOICES[k].includes(raw[k])) out[k] = raw[k];
+  }
+  return out;
 }
 
-/* The four values _rollupGen() joins, kept apart as well (2026-11-25):
-   rollupParentOf() asks rollupMap() once per play inside the chart and
-   certification loops, and building the joined string every time cost more
-   than the lookup itself. Comparing the four values is the same test without
-   making a new string. */
-let _rgRelease = null, _rgPlays = null, _rgStamp = null, _rgRoll = null;
+// Mutated in place (like releaseSeparation) so every closure holding it sees changes
+const ruCfg = (() => {
+  try { return _ruCfgClean(JSON.parse(localStorage.getItem(RU_CFG_KEY) || 'null')); }
+  catch (e) { return { ...RU_CFG_DEFAULTS }; }
+})();
+
+/* Bumped on every change to ruCfg — the roll-up map's cache compares it, so
+   a preview that swaps a value in for a moment (rollupPreview) is seen too. */
+let _ruCfgGen = 0;
+
+function _ruCfgSave() {
+  try { localStorage.setItem(RU_CFG_KEY, JSON.stringify(ruCfg)); } catch (e) {}
+}
+
+/* Swaps values in memory only and returns the undo — what the preview uses.
+   A deluxe change that moves plays between releases ('new') needs the plays
+   re-stamped both ways, which _ruCfgApply does. */
+function _ruCfgSwap(patch) {
+  const was = {};
+  for (const k in patch) was[k] = ruCfg[k];
+  _ruCfgApply(patch, false);
+  return () => _ruCfgApply(was, false);
+}
+
+function _ruCfgApply(patch, save) {
+  const restamp = 'deluxe' in patch && ((patch.deluxe === 'new') !== (ruCfg.deluxe === 'new'));
+  for (const k in patch) if (RU_CFG_CHOICES[k] && RU_CFG_CHOICES[k].includes(patch[k])) ruCfg[k] = patch[k];
+  _ruCfgGen++;
+  _rollupCache = null;
+  _releaseEpoch++; _dcCertTlReset();
+  if (typeof dcInvalidateRecords === 'function') dcInvalidateRecords();
+  if (save) _ruCfgSave();
+  // "Only its new songs" moves plays from the deluxe to its album: re-stamp
+  if (restamp && typeof allPlays !== 'undefined' && allPlays.length) {
+    dcInvalidatePlayStamps();
+    firstSeenMaps = null;
+    stampPlays(allPlays);
+  }
+}
+
+// Saves one switch for good (Settings) — the caller redraws.
+function setRollupCfg(key, value) {
+  if (!RU_CFG_CHOICES[key] || !RU_CFG_CHOICES[key].includes(value) || ruCfg[key] === value) return false;
+  _ruCfgApply({ [key]: value }, true);
+  return true;
+}
+
+// Another device's settings arrived (firebase.js sync): read them again
+function dcRuCfgReload() {
+  let next;
+  try { next = _ruCfgClean(JSON.parse(localStorage.getItem(RU_CFG_KEY) || 'null')); } catch (e) { return; }
+  const patch = {};
+  for (const k in next) if (next[k] !== ruCfg[k]) patch[k] = next[k];
+  if (Object.keys(patch).length) _ruCfgApply(patch, false);
+}
+
+/* A level ('off' | 'modal' | 'charts') as it actually works: "charts" needs
+   the type OFF the albums chart (Apart or Left out), or the same plays would
+   rank twice on one chart — then it acts as page only. Same guard the singles
+   switch has always had (singleRollupLevel). */
+function _ruGuard(level, type) {
+  if (level === 'charts' && (typeof releaseSeparation === 'undefined' || !releaseSeparation[type] || releaseSeparation[type] === 'with')) return 'modal';
+  return level;
+}
+function rollupEpLevel()        { return _ruGuard(ruCfg.eps, 'ep'); }
+function rollupSingleAllLevel() { return _ruGuard(ruCfg.singleAll, 'single'); }
+/* A deluxe's "All its songs" reaches the charts only while deluxes are off the
+   Albums chart; "Merge" always does (the deluxe itself acts as Left out). */
+function rollupDeluxeLevel() {
+  if (ruCfg.deluxe === 'merge') return 'charts';
+  if (ruCfg.deluxe !== 'all') return 'off';
+  return _ruGuard('charts', 'deluxe');
+}
+
+/* ─── THE ROLL-UP MAP ────────────────────────────────────────────────────────
+   One build per library + settings: for every release that passes plays on
+   (a "source"), and every song on it, the other releases those plays also
+   count for (the "targets"), each with its rules:
+     ak   the target release (album key)
+     lvl  'charts' (charts, Records, plaques, page) or 'modal' (page only)
+     ps   period start: on week / month / day / year charts the play only
+          counts from here (the target's start date — it can't chart before
+          it existed)
+     as   start for EVERY purpose (0 = always). Switch 4 "only from release
+          day on" sets it to ps; a best-of under switch 7 "from its release
+          date" counts from its own date
+     ae   end for every purpose (Infinity = never). The studio album under
+          switch 7 "from its release date" stops where the best-of starts,
+          so a play counts for one or the other, never both (RIAA)
+   ONE-STEP RULE: targets come only from a source's own plays of the song, so
+   no play ever travels two steps and no release counts a play twice (each
+   target appears once per source + song).
+
+   Who takes what (each switch adds its line; defaults = how it always was):
+   - singles → the one album that wins (switch 3: most plays / first out),
+     per single or per song (switch 2). Only real albums take (step 3);
+     a deluxe only when no real album has the song. Best-ofs and
+     compilations per switch 7. Switch 9: also every EP and deluxe.
+   - EPs (switch 1) → like singles; switch 10: also every other EP.
+   - deluxes (switch 6) → their main album (All: shared songs; Merge: all).
+   - albums (switch 11) → every other album with the song (or only other
+     artists' albums: duets).
+   - any release (switch 12) → every single that has the song.
+
+   Built from the plays AFTER renames (the "Lover" split, the deluxe move), so
+   it sees releases exactly as the charts do. */
+let _rollupCache = null;
+let _rgRelease = null, _rgPlays = null, _rgStamp = null, _rgRoll = null, _rgCfg = null;
+const _RU_EMPTY = Object.freeze({ bySrc: new Map(), feeds: new Map(), starts: new Map(), dates: new Set(), anyCharts: false, anyModal: false });
+
+/* The kind of release, for the rules above. Marks first; then the title
+   tells a deluxe; a Various Artists credit is a compilation. */
+function _ruKindOf(ak) {
+  const i = ak.lastIndexOf('|||');
+  const album = ak.slice(0, i), artist = ak.slice(i + 3);
+  const ty = releaseTypeOf(album, artist);
+  if (ty === 'single' || ty === 'ep' || ty === 'deluxe' || ty === 'live') return ty;
+  if (ty === 'soundtrack') return 'ost';
+  if (ty === 'bestof') return 'best';
+  if (artist === VARIOUS_ARTISTS) return 'comp';
+  if (_isDeluxeAlbum(album)) return 'dlx';   // a deluxe by its title, not marked
+  return 'album';
+}
+
+/* Is this switch-level combination able to do anything at all? Checked first
+   so a library with every switch off builds nothing. */
+function _ruAnySource() {
+  return singleRollupLevel() !== 'off' || rollupEpLevel() !== 'off' || rollupDeluxeLevel() !== 'off'
+    || ruCfg.shareAlbums !== 'off' || rollupSingleAllLevel() !== 'off';
+}
+
+/* A release's start date that cannot change halfway through a visit (trap 4,
+   "first album" flipping): a date looked up during THIS visit is used from the
+   next one on, so the winner never jumps while you look at it. */
+function _ruStableStart(ak, firstTz) {
+  let first = Infinity;
+  if (firstTz != null && isFinite(firstTz)) { const d = new Date(firstTz); d.setHours(0, 0, 0, 0); first = d.getTime(); }
+  const e = albumReleaseDateOf(ak);
+  if (!e || !e.d) return first;
+  if (e.s !== 'user' && (e.t || 0) >= _ardVisitStart) return first;
+  const rel = _ardDayMs(e.d);
+  if (rel == null) return first;
+  return e.s === 'user' ? rel : Math.min(rel, first);
+}
 
 function rollupMap() {
   if (_rollupCache && _rgRelease === _releaseEpoch && _rgPlays === _playsVersion
-      && _rgStamp === _stampEpoch && _rgRoll === singleRollup) return _rollupCache;
-  const gen = _rollupGen();
-  if (_rollupCache && _rollupCacheGen === gen) return _rollupCache;
-  _rollupCacheGen = gen;
-  _rgRelease = _releaseEpoch; _rgPlays = _playsVersion; _rgStamp = _stampEpoch; _rgRoll = singleRollup;
-  _rollupCache = new Map();
-  if (singleRollup === 'off') return _rollupCache;
+      && _rgStamp === _stampEpoch && _rgRoll === singleRollup && _rgCfg === _ruCfgGen) return _rollupCache;
+  _rgRelease = _releaseEpoch; _rgPlays = _playsVersion; _rgStamp = _stampEpoch; _rgRoll = singleRollup; _rgCfg = _ruCfgGen;
+  _rollupCache = _RU_EMPTY;   // anything asking mid-build sees nothing, never a stale map
+  _rollupCache = _ruAnySource() ? _ruBuild() : _RU_EMPTY;
+  // Start dates still unknown are looked up in the background; the charts
+  // redraw once they are in (used from the next visit for "first album").
+  if (_rollupCache.dates.size && rollupOn(RU_PERIOD)) setTimeout(_ardQueueLookups, 0);
+  return _rollupCache;
+}
 
-  /* One pass over the library: for every song, how many plays it has under
-     each release, and when that release first played it. Everything below
-     reads this rather than walking the plays again per single. */
-  const songAlbums = new Map();   // songKey -> Map(albumKey -> { n, first })
-  const isSingleKey = new Map();  // albumKey -> true/false, memoised
-  // albumKey -> first play of that release, in the chart's timezone. The
-  // fallback start for an album with no known release date.
-  const albumFirstTz = new Map();
+function _ruBuild() {
+  const lvSingle = singleRollupLevel(), lvEp = rollupEpLevel(), lvDlx = rollupDeluxeLevel();
+  const lvAll = rollupSingleAllLevel(), share11 = ruCfg.shareAlbums;
+  const early = ruCfg.early === 'from', best = ruCfg.best;
+
+  /* One pass over the plays: per song, its plays under each release; per
+     release, its first play (chart clock) for the start-date fallback. */
+  const songAlbums = new Map();   // songKey -> Map(ak -> { n, first })
+  const relSongs = new Map();     // ak -> Set(songKey)
+  const firstTz = new Map();      // ak -> first play, chart clock
   for (const p of allPlays) {
     if (!p.album || p.album === '—') continue;
     const ak = albumKeyOf(p);
     const tms = tzMsOf(p);
-    const af = albumFirstTz.get(ak);
-    if (af === undefined || tms < af) albumFirstTz.set(ak, tms);
-    if (!isSingleKey.has(ak)) {
-      isSingleKey.set(ak, releaseTypeOf(p.album, albumArtist(p)) === 'single');
-    }
+    const f = firstTz.get(ak);
+    if (f === undefined || tms < f) firstTz.set(ak, tms);
     const sk = songKey(p);
     let m = songAlbums.get(sk);
     if (!m) songAlbums.set(sk, m = new Map());
@@ -2096,106 +2274,213 @@ function rollupMap() {
     const ms = msOf(p);
     if (!e) m.set(ak, { n: 1, first: ms });
     else { e.n++; if (ms < e.first) e.first = ms; }
+    let s = relSongs.get(ak);
+    if (!s) relSongs.set(ak, s = new Set());
+    s.add(sk);
   }
 
-  /* Who may TAKE a single's plays (ALBUM-ROLLUP-PLAN step 3, 2026-11-29).
-     Before, any release with the most plays of the song won — so an EP
-     played more than the album took the single's plays, and with EPs
-     counting toward albums later that would hop single → EP → album.
-     Now only a real album takes: singles, EPs and deluxe editions give,
-     never take. 'main' = may take; 'deluxe' = a deluxe edition, which only
-     takes when no real album has the song (a single of a deluxe bonus song
-     still goes to the deluxe, as before); 'no' = never. Memoised per key.
-     Switches 9–11 (sharing between releases) widen this later. */
-  const takerKind = new Map();
-  const takerOf = ak => {
-    let k = takerKind.get(ak);
-    if (k !== undefined) return k;
-    const i = ak.lastIndexOf('|||');
-    const album = ak.slice(0, i), artist = ak.slice(i + 3);
-    const ty = releaseTypeOf(album, artist);
-    k = (ty === 'single' || ty === 'ep') ? 'no' : _isDeluxeAlbum(album) ? 'deluxe' : 'main';
-    takerKind.set(ak, k);
-    return k;
+  const kindMemo = new Map();
+  const kind = ak => { let k = kindMemo.get(ak); if (k === undefined) { k = _ruKindOf(ak); kindMemo.set(ak, k); } return k; };
+  const startMemo = new Map();
+  const start = ak => { let s = startMemo.get(ak); if (s === undefined) { s = albumChartStart(ak, firstTz.get(ak)); startMemo.set(ak, s); } return s; };
+  const stableMemo = new Map();
+  const stable = ak => { let s = stableMemo.get(ak); if (s === undefined) { s = _ruStableStart(ak, firstTz.get(ak)); stableMemo.set(ak, s); } return s; };
+  const credit = ak => ak.slice(ak.lastIndexOf('|||') + 3);
+
+  const out = { bySrc: new Map(), feeds: new Map(), starts: new Map(), dates: new Set(), anyCharts: false, anyModal: false };
+
+  // Adds one target; the same target twice for one source + song keeps one
+  // entry (the wider level and the wider time window win).
+  const add = (src, sk, ak, lvl, ps, as, ae, why) => {
+    if (ak === src || lvl === 'off') return;
+    let bs = out.bySrc.get(src);
+    if (!bs) out.bySrc.set(src, bs = new Map());
+    let list = bs.get(sk);
+    if (!list) bs.set(sk, list = []);
+    const have = list.find(t => t.ak === ak);
+    if (have) {
+      if (lvl === 'charts') have.lvl = 'charts';
+      have.as = Math.min(have.as, as); have.ae = Math.max(have.ae, ae);
+    } else list.push({ ak, lvl, ps, as: early ? Math.max(as, ps) : as, ae });
+    if (lvl === 'charts') out.anyCharts = true; else out.anyModal = true;
+    let f = out.feeds.get(ak);
+    if (!f) out.feeds.set(ak, f = new Map());
+    if (!f.has(src)) f.set(src, why);
+    out.starts.set(ak, ps);
+    out.dates.add(ak);
   };
 
-  // Every release marked as a single, and the songs it holds.
-  const singleTracks = new Map();  // singleKey -> Set(songKey)
-  for (const [sk, m] of songAlbums) {
-    for (const ak of m.keys()) {
-      if (!isSingleKey.get(ak)) continue;
-      let s = singleTracks.get(ak);
-      if (!s) singleTracks.set(ak, s = new Set());
-      s.add(sk);
-    }
-  }
+  /* Can this release TAKE a single's / EP's plays as "the album"?
+     'main' takes; 'late' = a best-of under switch 7 "from its release date"
+     (takes, but only from its own start, and the studio album stops there);
+     'fallback' = a deluxe (only when no real album has the song);
+     null = never (singles, EPs; best-ofs and compilations with switch 7 off). */
+  const takerOf = ak => {
+    const k = kind(ak);
+    if (k === 'single' || k === 'ep') return null;
+    if (k === 'deluxe' || k === 'dlx') return 'fallback';
+    if (k === 'best' || k === 'comp') return best === 'off' ? null : best === 'from' ? 'late' : 'main';
+    return 'main';
+  };
 
-  for (const [singleKey, tracks] of singleTracks) {
-    /* Score every album that shares a track with this single, by how many
-       plays of those shared tracks it holds. Most-played wins; a tie goes to
-       whichever album played them first. Exactly one album can win, which is
-       the invariant that stops one single inflating two records. */
-    /* Real albums and deluxe editions are scored apart: a deluxe is only
-       used when no real album shares a song with this single. */
-    const mainScores = new Map(), dlxScores = new Map();   // candidateKey -> { n, first }
-    for (const sk of tracks) {
+  /* The winning album(s) for a set of songs from one source. `songs` = the
+     songs to decide over together (one song with switch 2, the whole release
+     without). Returns [{ ak, as, ae }] — usually one; with switch 7 "from" a
+     studio album + a best-of split by time; with switch 11 several. */
+  const winners = (src, songs) => {
+    const pools = { main: new Map(), late: new Map(), fallback: new Map() };
+    for (const sk of songs) {
       const m = songAlbums.get(sk);
       if (!m) continue;
       for (const [ak, e] of m) {
-        if (ak === singleKey || isSingleKey.get(ak)) continue;   // singles cannot parent singles
-        const kind = takerOf(ak);
-        if (kind === 'no') continue;                              // nor can EPs
-        const scores = kind === 'main' ? mainScores : dlxScores;
-        const c = scores.get(ak);
-        if (!c) scores.set(ak, { n: e.n, first: e.first });
+        if (ak === src) continue;
+        const tk = takerOf(ak);
+        if (!tk) continue;
+        const pool = pools[tk];
+        const c = pool.get(ak);
+        if (!c) pool.set(ak, { n: e.n, first: e.first });
         else { c.n += e.n; if (e.first < c.first) c.first = e.first; }
       }
     }
-    const scores = mainScores.size ? mainScores : dlxScores;
-    if (!scores.size) continue;   // a standalone single — it belongs to nothing
-    let parent = null, best = null;
-    for (const [ak, c] of scores) {
-      if (!best || c.n > best.n || (c.n === best.n && c.first < best.first)) { parent = ak; best = c; }
+    // Most plays (today), or the first album out (switch 3), ties to the other rule
+    const better = (a, ca, b, cb) => {
+      if (ruCfg.pick === 'first') {
+        const sa = stable(a), sb = stable(b);
+        if (sa !== sb) return sa < sb;
+        if (ca.n !== cb.n) return ca.n > cb.n;
+        return ca.first < cb.first;
+      }
+      if (ca.n !== cb.n) return ca.n > cb.n;
+      return ca.first < cb.first;
+    };
+    const pickOne = pool => {
+      let w = null, wc = null;
+      for (const [ak, c] of pool) if (!w || better(ak, c, w, wc)) { w = ak; wc = c; }
+      return w;
+    };
+    // Duets (switch 11 "only duets"): one winner per album credit
+    const pickPerCredit = pool => {
+      const by = new Map();
+      for (const [ak, c] of pool) {
+        const cr = credit(ak);
+        let g = by.get(cr);
+        if (!g) by.set(cr, g = new Map());
+        g.set(ak, c);
+      }
+      return [...by.values()].map(pickOne);
+    };
+    const res = [];
+    if (share11 === 'all') {
+      // Every album with the song (live albums and soundtracks only as the pick)
+      const w = pickOne(pools.main);
+      for (const ak of pools.main.keys()) {
+        const k = kind(ak);
+        if (ak === w || (k !== 'live' && k !== 'ost')) res.push({ ak, as: 0, ae: Infinity });
+      }
+    } else if (share11 === 'duets') {
+      for (const ak of pickPerCredit(pools.main)) res.push({ ak, as: 0, ae: Infinity });
+    } else {
+      const w = pickOne(pools.main);
+      if (w) res.push({ ak: w, as: 0, ae: Infinity });
     }
-    // Only the tracks the parent actually has: a B-side rolls up nowhere.
-    const shared = new Set();
-    for (const sk of tracks) {
-      const m = songAlbums.get(sk);
-      if (m && m.has(parent)) shared.add(sk);
+    if (pools.late.size) {
+      // Switch 7 "from its release date": the best-of from its own start;
+      // the studio album keeps the plays from before it (RIAA: one or the other)
+      const b = pickOne(pools.late);
+      const bs = start(b);
+      for (const r of res) r.ae = Math.min(r.ae, bs);
+      res.push({ ak: b, as: bs, ae: Infinity });
     }
-    /* since: from when the single's plays also count on the album's
-       PERIOD charts (week, month, day, year). Before the album came out a
-       single cannot have helped it chart — see albumChartStart(). */
-    if (shared.size) _rollupCache.set(singleKey, { parent, tracks: shared, since: albumChartStart(parent, albumFirstTz.get(parent)) });
+    if (!res.length && pools.fallback.size) {
+      const d = pickOne(pools.fallback);
+      if (d) res.push({ ak: d, as: 0, ae: Infinity });
+    }
+    return res;
+  };
+
+  // A single's or EP's plays → its album(s), per release or per song
+  const giveToAlbum = (src, lvl, why) => {
+    if (lvl === 'off') return;
+    const songs = relSongs.get(src);
+    if (!songs) return;
+    if (ruCfg.perSong) {
+      for (const sk of songs) for (const w of winners(src, [sk])) add(src, sk, w.ak, lvl, start(w.ak), w.as, w.ae, why);
+    } else {
+      // One decision for the whole release; a song the winner lacks (a B-side)
+      // goes nowhere, so an album's total still equals the sum of its tracks
+      const ws = winners(src, songs);
+      for (const w of ws) {
+        const has = relSongs.get(w.ak);
+        for (const sk of songs) if (has && has.has(sk)) add(src, sk, w.ak, lvl, start(w.ak), w.as, w.ae, why);
+      }
+    }
+  };
+
+  // Every other release of a given kind that has the song (switches 9 and 10)
+  const giveToEvery = (src, lvl, kinds, why) => {
+    if (lvl === 'off') return;
+    for (const sk of relSongs.get(src) || []) {
+      for (const ak of (songAlbums.get(sk) || new Map()).keys()) {
+        if (ak !== src && kinds.includes(kind(ak))) add(src, sk, ak, lvl, start(ak), 0, Infinity, why);
+      }
+    }
+  };
+
+  for (const src of relSongs.keys()) {
+    const k = kind(src);
+    if (k === 'single') {
+      giveToAlbum(src, lvSingle, 'single');
+      if (ruCfg.shareSingles) giveToEvery(src, lvSingle, ['ep', 'deluxe', 'dlx'], 'single');
+    } else if (k === 'ep') {
+      giveToAlbum(src, lvEp, 'ep');
+      if (ruCfg.shareEps) giveToEvery(src, lvEp, ['ep'], 'ep');
+    } else if ((k === 'deluxe') && lvDlx !== 'off') {
+      // A marked deluxe → its main album: shared songs ("All") or all ("Merge")
+      const main = _ruDeluxeMainKey(src);
+      if (main && relSongs.has(main)) {
+        const mainSongs = relSongs.get(main);
+        for (const sk of relSongs.get(src)) {
+          if (ruCfg.deluxe === 'merge' || mainSongs.has(sk)) add(src, sk, main, lvDlx, start(main), 0, Infinity, 'deluxe');
+        }
+      }
+    }
+    // Albums share with each other (switch 11): own plays only, one step
+    if (share11 !== 'off' && (k === 'album' || ((k === 'best' || k === 'comp') && best !== 'off'))) {
+      const cr = credit(src);
+      for (const sk of relSongs.get(src)) {
+        for (const ak of songAlbums.get(sk).keys()) {
+          if (ak === src) continue;
+          const tk = kind(ak);
+          if (!(tk === 'album' || ((tk === 'best' || tk === 'comp') && best !== 'off'))) continue;
+          if (share11 === 'duets' && credit(ak) === cr) continue;
+          add(src, sk, ak, 'charts', start(ak), 0, Infinity, 'album');
+        }
+      }
+    }
   }
-  // Albums still waiting for a real release date are looked up in the
-  // background; the charts redraw once the dates are in.
-  if (_rollupCache.size && rollupAffectsCharts()) setTimeout(_ardQueueLookups, 0);
-  return _rollupCache;
+
+  // Songs count for their single from any release (switch 12)
+  if (lvAll !== 'off') {
+    for (const [single, songs] of relSongs) {
+      if (kind(single) !== 'single') continue;
+      const ss = start(single);
+      for (const sk of songs) {
+        for (const ak of songAlbums.get(sk).keys()) {
+          if (ak !== single) add(ak, sk, single, lvAll, ss, 0, Infinity, 'song');
+        }
+      }
+    }
+  }
+
+  // "First album" needs every candidate's date, not just the winner's
+  if (ruCfg.pick === 'first') for (const ak of relSongs.keys()) if (takerOf(ak)) out.dates.add(ak);
+  return out;
 }
 
-/* INSIDE THE HELPER ONLY — screens ask rollupTargets() below, never this.
-   The album a play should ALSO be credited to, or null. Called once per play
-   inside the chart loops at the 'charts' level, so the off path is one string
-   comparison and the on path is one Map.get plus one Set.has.
-
-   full = false (the default) is for PERIOD charts — weekly, monthly, daily,
-   yearly and everything built from them (runs, peaks, Records, Bubbling
-   Under…): a single's play only counts toward the album from the album's
-   release date on, like a real chart. So the album debuts the week it came
-   out and old charts stay as they were.
-   full = true is for running totals: the album page, certifications and the
-   All-Time chart, which count every play of the single, early ones included —
-   the way a real certification counts a lead single's streams. */
-function rollupParentOf(p, full) {
-  if (singleRollup === 'off') return null;
-  const m = rollupMap();
-  if (!m.size) return null;
-  const e = m.get(albumKeyOf(p));
-  if (!e) return null;
-  if (!e.tracks.has(songKey(p))) return null;
-  if (!full && tzMsOf(p) < e.since) return null;
-  return e.parent;
+/* The main album a marked deluxe belongs to (album key), or null. Filled in
+   with the Deluxe type (plan step 9); until then nothing is marked deluxe. */
+function _ruDeluxeMainKey(ak) {
+  return typeof deluxeMainKeyOf === 'function' ? deluxeMainKeyOf(ak) : null;
 }
 
 /* A stand-in for a single's play, filed under the album it rolls up into:
@@ -2217,11 +2502,10 @@ function rolledPlayAs(p, albumKey) {
 
    Every screen that adds up plays per release asks this, and nothing counts
    singles / EPs / deluxes toward an album by itself. That is what lets the
-   switches (each song its own album, EPs, deluxe, sharing between releases,
-   the certification setting…) be built HERE once and reach every chart,
-   record, plaque and window together. tools/rollup/rollup-scan.mjs lists any
-   function that tallies albums without asking; tools/rollup/rollup-check.mjs
-   compares every number against a saved copy.
+   switches reach every chart, record, plaque and window together.
+   tools/rollup/rollup-scan.mjs lists any function that tallies albums
+   without asking; tools/rollup/rollup-check.mjs compares every number
+   against a saved copy.
 
    rollupTargets(p, purpose) → the OTHER releases (album keys) this play also
    counts for, besides the release it was played from. Never repeats one, and
@@ -2233,33 +2517,58 @@ function rolledPlayAs(p, albumKey) {
    purpose — what the figure is for, because the rules differ:
      RU_PERIOD  week / month / day / year charts and everything built from
                 them (runs, peaks, Records, Bubbling Under, New Entries…):
-                a single's play only counts for the album from the album's
-                start date on, so an album can't chart before it existed.
+                only from the target's start date on.
      RU_TOTAL   running totals on the charts: All-Time, the chart race,
-                insights, play milestones — every play, early ones too.
+                insights, play milestones.
      RU_CERT    certifications: plaques, cert wall and badges, notifications.
-                Today the same as RU_TOTAL; switch 8 gives it its own setting.
+                Switch 8: follow the charts / always / never.
      RU_PAGE    a release's own window (total, Tracks, Song Chart, Listening
-                Score, Events order): counts already at "Album page only".
-   Today (no new switch yet) every purpose answers with the one album a
-   single rolls up into, exactly as rollupParentOf() did — only RU_PAGE
-   answers at the "Album page only" level as well. */
+                Score, Events order): counts "page only" links too. */
 const RU_PERIOD = 'period', RU_TOTAL = 'total', RU_CERT = 'cert', RU_PAGE = 'page';
 const _RU_NONE = Object.freeze([]);
 // One frozen one-item list per album, so the hot chart loops allocate nothing
 const _ruOne = new Map();
+function _ruOneOf(ak) {
+  let one = _ruOne.get(ak);
+  if (!one) { one = Object.freeze([ak]); _ruOne.set(ak, one); }
+  return one;
+}
+
+// Which levels count for a purpose: 2 = charts + page-only links, 1 = charts only, 0 = none
+function _ruReach(purpose) {
+  if (purpose === RU_PAGE) return 2;
+  if (purpose === RU_CERT) return ruCfg.cert === 'never' ? 0 : ruCfg.cert === 'always' ? 2 : 1;
+  return 1;
+}
 
 function rollupOn(purpose) {
-  return purpose === RU_PAGE ? rollupAffectsModal() : rollupAffectsCharts();
+  const reach = _ruReach(purpose);
+  if (!reach || !_ruAnySource()) return false;
+  const m = rollupMap();
+  return m.anyCharts || (reach === 2 && m.anyModal);
 }
 
 function rollupTargets(p, purpose) {
-  if (!rollupOn(purpose)) return _RU_NONE;
-  const par = rollupParentOf(p, purpose !== RU_PERIOD);
-  if (!par || par === albumKeyOf(p)) return _RU_NONE;
-  let one = _ruOne.get(par);
-  if (!one) { one = Object.freeze([par]); _ruOne.set(par, one); }
-  return one;
+  const reach = _ruReach(purpose);
+  if (!reach) return _RU_NONE;
+  const m = rollupMap();
+  if (!m.bySrc.size) return _RU_NONE;
+  const bs = m.bySrc.get(albumKeyOf(p));
+  if (!bs) return _RU_NONE;
+  const list = bs.get(songKey(p));
+  if (!list) return _RU_NONE;
+  const tms = tzMsOf(p);
+  const period = purpose === RU_PERIOD;
+  let one = null, many = null;
+  for (const t of list) {
+    if (reach === 1 && t.lvl !== 'charts') continue;
+    if (tms < t.as || tms >= t.ae) continue;
+    if (period && tms < t.ps) continue;
+    if (one === null) one = t.ak;
+    else (many || (many = [one])).push(t.ak);
+  }
+  if (many) return many;
+  return one === null ? _RU_NONE : _ruOneOf(one);
 }
 
 /* Every release this play counts for, its own first — for the loops that
@@ -2271,12 +2580,14 @@ function rollupAllFor(p, purpose) {
   return more.length ? [own, ...more] : [own];
 }
 
-// The singles counted toward one album, for the line the album page shows.
-function rollupSourcesFor(albumKey) {
+/* The releases counted toward one release, for the line its page shows.
+   kind: 'single' (default, the old line) or null for every source. */
+function rollupSourcesFor(albumKey, kind) {
+  const f = rollupMap().feeds.get(albumKey);
+  if (!f) return [];
+  const want = kind === undefined ? 'single' : kind;
   const out = [];
-  for (const [singleKey, e] of rollupMap()) {
-    if (e.parent === albumKey) out.push(singleKey);
-  }
+  for (const [src, why] of f) if (!want || why === want) out.push(src);
   return out;
 }
 
@@ -2301,6 +2612,9 @@ function rollupSourcesFor(albumKey) {
    d '' = looked up, nothing found; asked again after ARD_RETRY_MS.
    Works the same for every data source: it needs only album + artist names. */
 const ARD_RETRY_MS = 30 * 864e5;   // a "not found" is asked again after a month
+/* When this visit began: a date looked up after it is used for "first album"
+   from the next visit on (see _ruStableStart). */
+const _ardVisitStart = Date.now();
 const ARD_SESSION_MAX = 150;        // lookups per page session, to spare the proxy
 let _ardBusy = false;
 const _ardTried = new Set();        // asked this session (found, missed or failed)
@@ -2380,14 +2694,12 @@ function albumChartStart(parentKey, firstTz) {
 /* Where an album's start date came from, for the album page:
    { ms, src: 'user' | 'found' | 'first' }, or null if no single counts toward it. */
 function albumChartStartInfo(albumKey) {
-  for (const e of rollupMap().values()) {
-    if (e.parent !== albumKey) continue;
-    const r = albumReleaseDateOf(albumKey);
-    const src = r && r.s === 'user' && r.d ? 'user'
-      : (r && r.d && _ardDayMs(r.d) === e.since ? 'found' : 'first');
-    return { ms: e.since, src };
-  }
-  return null;
+  const since = rollupMap().starts.get(albumKey);
+  if (since === undefined) return null;
+  const r = albumReleaseDateOf(albumKey);
+  const src = r && r.s === 'user' && r.d ? 'user'
+    : (r && r.d && _ardDayMs(r.d) === since ? 'found' : 'first');
+  return { ms: since, src };
 }
 
 /* The user typed a date on the album page ('' or null = forget it and go back
@@ -2472,9 +2784,8 @@ async function _ardLookup(album, artist) {
 async function _ardQueueLookups() {
   if (_ardBusy || !rollupOn(RU_PERIOD) || _ardTried.size >= ARD_SESSION_MAX) return;
   const map = _ardMap(), now = Date.now(), want = [];
-  const parents = new Set();
-  for (const e of rollupMap().values()) parents.add(e.parent);
-  for (const pk of parents) {
+  // Every release a play counts toward, and with "first album" every candidate
+  for (const pk of rollupMap().dates) {
     const [album, artist] = _ardSplitKey(pk);
     const k = releaseTypeKey(album, artist);
     if (_ardTried.has(k)) continue;
@@ -8512,6 +8823,8 @@ function syncReleaseSeparationUI() {
   });
   const hint = document.getElementById('rollupHint');
   if (hint) hint.textContent = chartsOk ? t('rollup_hint') : t('rollup_hint_needs_apart');
+  // The other album counting switches (drawn from RU_ROWS)
+  ruRenderRows();
   /* The two ladders are always on show and always editable. They apply to
      anything marked a single or an EP whether or not that type has been
      separated out, so hiding them behind the Apart switch would hide numbers
@@ -8786,6 +9099,82 @@ function rollupAskThenApply(opts) {
     body.innerHTML = `<ul class="ru-ask-pv-list">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`
       + (ex ? `<div class="ru-ask-ex-head">${esc(t('ru_pv_examples'))}</div><ul class="ru-ask-ex">${ex}</ul>` : '');
   }, 60);
+}
+
+/* ─── ALBUM COUNTING ROWS (Settings → Releases → Album Counting) ───────────
+   One entry per switch; each plan step adds its own. Drawn by ruRenderRows()
+   into #ruRows every time the panel syncs, so a row's disabled choices and
+   its warning always match the other settings.
+     key    the ruCfg key
+     label  / note   translation keys for the row name and its explanation
+     opts   [[value, labelKey], …]
+     warn   { value: translationKey } — the plain warning shown under the row
+            while that value is chosen (ALBUM-ROLLUP-PLAN "Warnings")
+     off    value => translationKey | null: why a choice can't be picked now
+     show   () => bool: hide a row that cannot do anything yet (optional)
+     title / warnOn: the preview window's title and warning when choosing a
+            value (falls back to the row label + the value's warning) */
+const RU_ROWS = [
+  { key: 'perSong', label: 'ru_row_persong', note: 'ru_row_persong_note',
+    opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_pick' } },
+  { key: 'pick', label: 'ru_row_pick', note: 'ru_row_pick_note',
+    opts: [['most', 'ru_opt_most'], ['first', 'ru_opt_first']], warn: { first: 'ru_warn_pick' } },
+  // Step 5: best-ofs (marked by hand) and compilations (Various Artists)
+  { key: 'best', label: 'ru_row_best', note: 'ru_row_best_note',
+    opts: [['on', 'ru_opt_yes'], ['from', 'ru_opt_best_from'], ['off', 'ru_opt_no']],
+    warn: { on: 'ru_warn_best_on', from: 'ru_warn_best_from', off: 'ru_warn_best_off' } },
+];
+
+function ruRenderRows() {
+  const box = document.getElementById('ruRows');
+  if (!box) return;
+  box.innerHTML = RU_ROWS.filter(r => !r.show || r.show()).map(r => {
+    const cur = ruCfg[r.key];
+    const btns = r.opts.map(([v, lk], i) => {
+      const why = r.off ? r.off(v) : null;
+      return `<button type="button" class="rt-sep-btn${v === cur ? ' active' : ''}${why ? ' is-disabled' : ''}"${why ? ` disabled title="${esc(t(why))}"` : ''} data-ru-k="${esc(r.key)}" data-ru-i="${i}" onclick="ruRowClick(this)">${esc(t(lk))}</button>`;
+    }).join('');
+    const w = r.warn && r.warn[String(cur)];
+    return `<div class="set-row rt-sep-row ru-row" data-ru-row="${esc(r.key)}">
+        <span class="rt-sep-label">${esc(t(r.label))}</span>
+        <div class="dc-seg rt-sep-seg" role="group" aria-label="${esc(t(r.label))}">${btns}</div>
+      </div>
+      <p class="src-modal-hint rt-sep-hint">${esc(t(r.note))}</p>
+      ${w ? `<p class="ru-row-warn" role="note"><span aria-hidden="true">⚠</span> ${esc(t(w))}</p>` : ''}`;
+  }).join('');
+}
+
+function ruRowClick(btn) {
+  const r = RU_ROWS.find(x => x.key === btn.dataset.ruK);
+  if (!r) return;
+  const opt = r.opts[+btn.dataset.ruI];
+  if (!opt) return;
+  setRollupCfgFromUI(r.key, opt[0]);
+}
+
+/* Changes one switch from Settings. Anything that moves charts, records or
+   plaques asks first in the preview window; a change that moves nothing
+   there (it only touches release pages, or no release is affected in this
+   library) applies at once. */
+function setRollupCfgFromUI(key, value) {
+  const r = RU_ROWS.find(x => x.key === key);
+  if (!r || ruCfg[key] === value) return;
+  if (r.off && r.off(value)) return;
+  const apply = () => {
+    setRollupCfg(key, value);
+    syncReleaseSeparationUI();
+    if (typeof renderAll === 'function') renderAll();
+  };
+  const tryIt = () => _ruCfgSwap({ [key]: value });
+  let pv = null;
+  try { pv = rollupPreview(tryIt); } catch (e) { console.warn('[rollup] preview failed', e); }
+  if (pv && !_ruPreviewLines(pv).length) { apply(); return; }
+  const lk = (r.opts.find(o => o[0] === value) || [])[1];
+  rollupAskThenApply({
+    title: t('ru_ask_change_title', { what: t(r.label), to: lk ? t(lk) : String(value) }),
+    warn: t((r.warn && r.warn[String(value)]) || r.note),
+    tryIt, apply
+  });
 }
 
 function updateSourceModalFields() {
@@ -32947,6 +33336,12 @@ function openAlbumModal(albumKey) {
           /* A "single" with more songs than singles usually have asks whether
              it is really one — the case that used to turn a whole album into
              a single. */
+          /* An unmarked album whose title reads like a best-of ("Greatest Hits",
+             "The Very Best of…") offers the mark; title words only suggest it
+             (ALBUM-ROLLUP-PLAN switch 7), so nothing is marked without a click. */
+          (curType === 'album' && !curPinned && !albIsComp && COMPILATION_TITLE_RE.test(albumName)
+            ? `<button type="button" class="alb-rel-hint" title="${esc(t('rtype_bestof_hint_tip'))}" onclick="setAlbumReleaseType(${jsAlb},${jsArt},'bestof');const l=this.parentNode.querySelector('.alb-rel-type');if(l){l.querySelector('select').value='bestof';l.querySelector('.alb-rel-type-val').textContent=t('rtype_bestof')}this.remove()">${esc(t('rtype_bestof_hint_btn'))}</button>`
+            : '') +
           (curType === 'single' && allTracksSorted.length >= 4
             ? `<button type="button" class="alb-rel-hint" title="${esc(t('rs_hint_tip', { n: allTracksSorted.length }))}" onclick="openReleaseSplitModal(${jsAlb},${jsArt})">${esc(t('rs_hint_btn'))}</button>`
             : ''));

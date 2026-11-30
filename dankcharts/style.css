@@ -54145,3 +54145,12 @@ button.sx-peer { cursor: pointer; }
     background: var(--bg2); border-top: 1px solid var(--border);
   }
 }
+/* A switch's plain warning under its row (ruRenderRows): only while the
+   choice that triggers it is on */
+.ru-row-warn {
+  margin: -2px 0 10px; padding: 8px 10px;
+  border-radius: var(--r-sm, 6px);
+  font-size: var(--fs-sm); line-height: 1.45; color: var(--text2);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-left: 3px solid var(--accent);
+}

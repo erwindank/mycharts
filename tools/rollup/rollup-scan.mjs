@@ -35,7 +35,7 @@ const SITE = path.resolve(HERE, '..', '..', 'dankcharts');
    Keep the reason short and real: it is what the next person reads. */
 export const OWN_PLAYS = {
   // The helper's own workings, and code that files or stores releases
-  'app.js:rollupMap': 'the helper itself: works out which album a single belongs to',
+  'app.js:_ruBuild': 'the helper itself: works out which releases each play also counts for',
   'app.js:stampPlays': 'files each play under its release (keys, compilations), counts nothing',
   'app.js:jointAlbumSuggestions': 'spots joint albums from who is credited, counts nothing per album',
   'app.js:setReleaseTypesBulk': 'saves release marks, counts nothing',

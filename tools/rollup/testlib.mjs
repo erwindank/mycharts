@@ -19,6 +19,8 @@
      • album "Second Wind" — a second album that also has "Sunrise"
      • best-of "Greatest Hits" — studio songs again
      • live album "Live at the Lido"
+   Kai Rivers: single "Wires" (Wires + Riptide) whose songs land on two
+   albums, Static Bloom and Riptide (switches 2 and 3).
    A joint album, a Various Artists compilation, a second artist with a
    single → album and an EP, and filler artists so the charts have
    competition. Plays run from 2025-01-03 to 2026-11-27, more right after
@@ -68,6 +70,11 @@ const RELEASES = [
   { artist: 'The Quiet Club', album: 'Low Lights', out: '2025-05-02', w: 5, tau: 150, base: 0.8, songs: ['Low Lights', 'Neon', 'Carpark', 'Hum'] },
   { artist: 'Juno Vale', album: 'First Light', out: '2025-11-07', w: 5, tau: 70, base: 0.5, songs: ['First Light', 'Cinders'] },
   { artist: 'Ivy Moss', album: 'Weather', out: '2026-05-01', w: 6, tau: 90, base: 0.6, songs: ['Weather', 'Rain Check', 'Sunbreak'] },
+  /* (2026-11-29, switches 2 + 3) A two-song single whose songs end up on two
+     albums: "Wires" is on Static Bloom (first out) and the later Riptide,
+     "Riptide" only on Riptide — per song vs per single, first vs most */
+  { artist: KAI, album: 'Wires', out: '2025-03-07', w: 4, tau: 50, base: 0.3, songs: ['Wires', 'Riptide'] },
+  { artist: KAI, album: 'Riptide', out: '2026-02-06', w: 8, tau: 90, base: 0.7, songs: ['Riptide', 'Wires', 'Shoreline'] },
 ];
 
 /* A Various Artists compilation: each play carries its own artist, the album
@@ -119,6 +126,7 @@ export const MARKS = Object.fromEntries([
   mark(NOVA, 'Sunrise', 'single'),
   mark(NOVA, 'Glow', 'single'),
   mark(KAI, 'Bloom', 'single'),
+  mark(KAI, 'Wires', 'single'),
   mark(NOVA, 'Early Hours', 'ep'),
   mark(NOVA, 'Early Hours, A Moment Later', 'ep'),
   mark(KAI, 'Low Tide', 'ep'),
