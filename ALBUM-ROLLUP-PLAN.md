@@ -750,8 +750,22 @@ For switches 9–11: one song on a single, two EPs and two albums (the
    nothing here (they never won); "from" splits each single's plays at the
    best-of's / compilation's start (studio album before, best-of after).
 6. Switch 1 (EPs).
+   **Built 2026-11-29:** row "Add an EP's plays to its album" (Off / Album page
+   only / Album page + charts; charts needs EPs Apart or Left out, the row
+   shows the level it really works at). Check: "Early Hours" → Horizon,
+   "…A Moment Later" → Second Wind; only those two albums move; at charts
+   while EPs are With albums nothing on the charts moves.
 7. Switch 4 (plays before release).
+   **Built 2026-11-29:** row "Plays from before the album came out" (Count
+   them / Only from release day). Check: period counts unchanged, All-Time
+   totals drop, plaques from early plays go.
 8. Switch 8 (certifications setting).
+   **Built 2026-11-29:** row "Certifications use the added plays" (Follow
+   the charts / Always / Never). Check: Always at page level adds plaques
+   with no chart change; Never = exactly the plaques of all-off. The
+   self-check's one-figure rule now compares the window with the page
+   figure, and with the plaque figure only when both count the same links.
+   `--save-new` saves a first copy for combinations added since the last save.
 9. Deluxe release type (5) and what a deluxe counts (6).
 10. Switches 9, 10 and 11 (sharing between releases) and 12 (songs count
     for their single, with the single's own start date).

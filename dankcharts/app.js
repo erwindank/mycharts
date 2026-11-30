@@ -9115,10 +9115,32 @@ function rollupAskThenApply(opts) {
      title / warnOn: the preview window's title and warning when choosing a
             value (falls back to the row label + the value's warning) */
 const RU_ROWS = [
+  /* Step 6: EPs, the same three levels as singles. "Album page + charts"
+     needs EPs Apart or Left out (otherwise the EP and its album would both
+     rank on one chart with the same plays); `cur` shows the level it
+     actually works at, like the singles row does. */
+  { key: 'eps', label: 'ru_row_eps', note: 'ru_row_eps_note',
+    opts: [['off', 'rollup_off'], ['modal', 'rollup_modal'], ['charts', 'rollup_charts']],
+    cur: () => rollupEpLevel(),
+    off: v => (v === 'charts' && releaseSeparation.ep === 'with') ? 'ru_needs_ep_apart' : null,
+    warn: { modal: 'ru_warn_eps_modal', charts: 'ru_warn_eps_charts' } },
   { key: 'perSong', label: 'ru_row_persong', note: 'ru_row_persong_note',
     opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_pick' } },
   { key: 'pick', label: 'ru_row_pick', note: 'ru_row_pick_note',
     opts: [['most', 'ru_opt_most'], ['first', 'ru_opt_first']], warn: { first: 'ru_warn_pick' } },
+  /* Step 7: plays from before the album came out. Period charts never
+     count them (an album can't chart before it existed); this decides
+     All-Time, plaques and the album's own page. */
+  { key: 'early', label: 'ru_row_early', note: 'ru_row_early_note',
+    opts: [['count', 'ru_opt_early_count'], ['from', 'ru_opt_early_from']],
+    warn: { from: 'ru_warn_early_from' } },
+  /* Step 8: certifications. "Follow the charts" = what the charts count
+     (as before); "Always" also counts the page-only links (so plaques can
+     use a single's plays while the charts don't); "Never" = plaques on each
+     release's own plays only. Every plaque spot asks RU_CERT, so they agree. */
+  { key: 'cert', label: 'ru_row_cert', note: 'ru_row_cert_note',
+    opts: [['follow', 'ru_opt_cert_follow'], ['always', 'ru_opt_cert_always'], ['never', 'ru_opt_cert_never']],
+    warn: { always: 'ru_warn_cert_always', never: 'ru_warn_cert_never' } },
   // Step 5: best-ofs (marked by hand) and compilations (Various Artists)
   { key: 'best', label: 'ru_row_best', note: 'ru_row_best_note',
     opts: [['on', 'ru_opt_yes'], ['from', 'ru_opt_best_from'], ['off', 'ru_opt_no']],
@@ -9129,7 +9151,7 @@ function ruRenderRows() {
   const box = document.getElementById('ruRows');
   if (!box) return;
   box.innerHTML = RU_ROWS.filter(r => !r.show || r.show()).map(r => {
-    const cur = ruCfg[r.key];
+    const cur = r.cur ? r.cur() : ruCfg[r.key];
     const btns = r.opts.map(([v, lk], i) => {
       const why = r.off ? r.off(v) : null;
       return `<button type="button" class="rt-sep-btn${v === cur ? ' active' : ''}${why ? ' is-disabled' : ''}"${why ? ` disabled title="${esc(t(why))}"` : ''} data-ru-k="${esc(r.key)}" data-ru-i="${i}" onclick="ruRowClick(this)">${esc(t(lk))}</button>`;
@@ -9158,7 +9180,7 @@ function ruRowClick(btn) {
    library) applies at once. */
 function setRollupCfgFromUI(key, value) {
   const r = RU_ROWS.find(x => x.key === key);
-  if (!r || ruCfg[key] === value) return;
+  if (!r || (r.cur ? r.cur() : ruCfg[key]) === value) return;
   if (r.off && r.off(value)) return;
   const apply = () => {
     setRollupCfg(key, value);

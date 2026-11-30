@@ -78,6 +78,16 @@ const COMBOS = {
   'sw7-mark':         { roll: 'charts', sep: { single: 'apart', ep: 'with' }, marks: BESTOF },
   'sw7-from':         { roll: 'charts', sep: { single: 'apart', ep: 'with' }, marks: BESTOF, cfg: { best: 'from' } },
   'sw7-off':          { roll: 'charts', sep: { single: 'apart', ep: 'with' }, marks: BESTOF, cfg: { best: 'off' } },
+  // Switch 1: EPs count toward their album (charts needs EPs off the albums chart)
+  'sw1-charts':       { roll: 'charts', sep: { single: 'apart', ep: 'apart' }, cfg: { eps: 'charts' } },
+  'sw1-charts-with':  { roll: 'charts', sep: { single: 'apart', ep: 'with' },  cfg: { eps: 'charts' } },   // acts as page
+  'sw1-page-out':     { roll: 'off',    sep: { single: 'with',  ep: 'out' },   cfg: { eps: 'modal' } },
+  // Switch 4: only from release day on (All-Time, plaques, the album page)
+  'sw4-from':         { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { early: 'from' } },
+  'sw4-from-page':    { roll: 'modal',  sep: { single: 'with',  ep: 'with' }, cfg: { early: 'from' } },
+  // Switch 8: certifications always (page-only links count too) / never
+  'sw8-always-page':  { roll: 'modal',  sep: { single: 'with',  ep: 'with' }, cfg: { cert: 'always' } },
+  'sw8-never':        { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { cert: 'never' } },
 };
 
 const args = process.argv.slice(2);
@@ -277,14 +287,22 @@ async function readEverything() {
      way (rollupOn agrees), an album window's TOTAL PLAYS must equal the
      figure it certifies on. Listed: every album where they differ. */
   out['rule.oneFigure'] = (() => {
-    if (rollupOn(RU_PAGE) !== rollupOn(RU_CERT)) return [];
-    const cert = buildCumulativeMapsForPeriod(new Date(Date.now() + 864e5)).albums;
+    /* The window's total is the page figure (RU_PAGE, straight from the
+       helper). It is also the plaque figure whenever the two count the same
+       links: certifications following the charts and nothing "page only"
+       (switch 8 / a type set With albums make them differ on purpose). */
+    const page = {};
+    for (const p of allPlays) for (const k of rollupAllFor(p, RU_PAGE)) page[k] = (page[k] || 0) + 1;
+    const sameAsCert = rollupOn(RU_PAGE) === rollupOn(RU_CERT) && ruCfg.cert !== 'never'
+      && !(rollupMap().anyModal && ruCfg.cert === 'follow');
+    const cert = sameAsCert ? buildCumulativeMapsForPeriod(new Date(Date.now() + 864e5)).albums : null;
     const bad = [];
     for (const k of albumKeys) {
       const lines = (out[`window.album.${k}.overview`] || '').split('\n');
       const i = lines.indexOf('TOTAL PLAYS');
       const wt = i >= 0 ? +lines[i + 1].replace(/[^\d]/g, '') : NaN;
-      if (wt !== (cert[k] || 0)) bad.push(`${k}: window ${wt}, certifies on ${cert[k] || 0}`);
+      if (wt !== (page[k] || 0)) bad.push(`${k}: window ${wt}, page figure ${page[k] || 0}`);
+      if (cert && wt !== (cert[k] || 0)) bad.push(`${k}: window ${wt}, certifies on ${cert[k] || 0}`);
     }
     return bad;
   })();
@@ -392,6 +410,12 @@ for (const [name, combo] of Object.entries(COMBOS)) {
   const file = path.join(BASE_DIR, name + '.json.gz');
   if (SAVE) {
     fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(data)));
+    continue;
+  }
+  // --save-new: a combination added since the last save gets its copy now
+  if (!fs.existsSync(file) && args.includes('--save-new')) {
+    fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(data)));
+    console.log(`  saved a first copy for ${name}`);
     continue;
   }
   if (!fs.existsSync(file)) { console.log(`  no saved copy for ${name} — run with --save first`); bad++; continue; }
