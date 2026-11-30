@@ -13,9 +13,15 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Listening Scores settings are easier to read":
+    ["As configurações de Notas de escuta ficaram mais fáceis de ler",
+     "Configurações → Lançamentos → Notas de escuta tem os mesmos cartões da Contagem de álbuns, com uma linha curta sobre o que cada botão faz agora. Uma barra colorida mostra quanto cada parte conta para a nota, cada controle mostra sua parte em %, e seus álbuns mais ouvidos mostram ▲ ou ▼ enquanto você arrasta."],
+  "Album Counting is easier to read":
+    ["A Contagem de álbuns ficou mais fácil de ler",
+     "Os botões em Configurações → Lançamentos → Contagem de álbuns agora são cartões em quatro grupos: Singles e EPs, Deluxes e coletâneas, Músicas em mais de um lançamento, e Lançamentos e certificados. Cada cartão tem uma linha curta dizendo o que a sua escolha faz agora, e a explicação longa fica a um toque em Como funciona."],
   "Set up your releases step by step":
     ["Configure seus lançamentos passo a passo",
-     "Configurações → Lançamentos tem um novo botão Começar que guia você por onde singles, EPs e deluxes entram nas paradas e como contam para o álbum, uma pergunta simples de cada vez. Uma das suas músicas se move numa pequena estante de discos enquanto você responde, e antes de qualquer mudança você vê o que acontece com toda a sua biblioteca. Dá para começar com uma configuração pronta, como o estilo Billboard, ou manter o que você tem. “Qual álbum recebe os plays” e “Os álbuns dividem entre si” agora ficam juntos."],
+     "Configurações → Lançamentos tem um novo botão Começar que guia você por onde singles, EPs e deluxes entram nas paradas e como contam para o álbum, uma pergunta simples de cada vez. Músicas reais se movem numa pequena estante de discos enquanto você responde (Myles Smith, ABBA, 3OH!3 e Katy Perry, Taylor Swift), e antes de qualquer mudança você vê o que acontece com toda a sua biblioteca. Dá para começar com uma configuração pronta, como o estilo Billboard, ou manter o que você tem. “Qual álbum recebe os plays” e “Os álbuns dividem entre si” agora ficam juntos."],
   "Charts Guide: the Releases lesson is now hands-on":
     ["Guia das paradas: a lição de Lançamentos agora é prática",
      "A lição Lançamentos e contagem de álbuns agora é um estúdio para brincar: uma música inventada em seis lançamentos, botões de verdade em abas, linhas pontilhadas mostrando para onde vão os plays, uma soma para cada número, suas paradas como ficariam, seis pequenas missões, onde você vai ver cada mudança no app, uma linha do tempo, configurações prontas para testar e uma lista “Algo parece errado?” que repete cada problema e abre o ajuste certo."],

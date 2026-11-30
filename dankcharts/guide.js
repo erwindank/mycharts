@@ -32,7 +32,7 @@
   'use strict';
 
   // Bump when the lesson files or the pictures change (it's their ?v=)
-  const GUIDE_V = '44';
+  const GUIDE_V = '45';
   const STORE = 'dc_guide_progress';
   const LANG_FILES = ['es', 'pt-BR', 'pt-PT'];
 
@@ -985,7 +985,6 @@
   const RU_SW = [
     { k: 'sepS', tab: 'where', e: '💿', label: 'rtype_sep_singles', opts: [['with', 'rtype_sep_with'], ['apart', 'rtype_sep_apart'], ['out', 'rtype_sep_out']] },
     { k: 'sepE', tab: 'where', e: '📀', label: 'rtype_sep_eps', opts: [['with', 'rtype_sep_with'], ['apart', 'rtype_sep_apart'], ['out', 'rtype_sep_out']] },
-    { k: 'sepD', tab: 'where', e: '💎', label: 'rtype_sep_deluxes', opts: [['with', 'rtype_sep_with'], ['apart', 'rtype_sep_apart'], ['out', 'rtype_sep_out']] },
     { k: 'singles', tab: 'singles', e: '💿', label: 'rollup_label', opts: [['off', 'rollup_off'], ['modal', 'rollup_modal'], ['charts', 'rollup_charts']] },
     { k: 'eps', tab: 'singles', e: '📀', label: 'ru_row_eps', opts: [['off', 'rollup_off'], ['modal', 'rollup_modal'], ['charts', 'rollup_charts']] },
     // One question, two real settings: "Which album gets the plays" + "Albums share with each other: All albums"
@@ -995,6 +994,8 @@
     { k: 'duets', tab: 'albums', e: '🎤', label: 'ru_opt_duets', sub: true, hide: s => s.shareAlbums === 'all', opts: [['off', 'ru_opt_off'], ['on', 'ru_opt_on']],
       get: s => (s.shareAlbums === 'duets' ? 'on' : 'off'), set: (s, v) => ({ shareAlbums: v === 'on' ? 'duets' : 'off' }) },
     { k: 'deluxe', tab: 'albums', e: '💎', label: 'ru_row_deluxe', opts: [['own', 'ru_opt_dlx_own'], ['all', 'ru_opt_dlx_all'], ['new', 'ru_opt_dlx_new'], ['merge', 'ru_opt_dlx_merge']] },
+    // Where the deluxe charts sits with the deluxe question; folded into its album it doesn't chart at all
+    { k: 'sepD', tab: 'albums', e: '📍', label: 'rtype_sep_deluxes', sub: true, hide: s => s.deluxe === 'merge', opts: [['with', 'rtype_sep_with'], ['apart', 'rtype_sep_apart'], ['out', 'rtype_sep_out']] },
     { k: 'shareSingles', tab: 'sharing', e: '🔁', label: 'ru_row_share_singles', need: 'singles', opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']] },
     { k: 'shareEps', tab: 'sharing', e: '🔀', label: 'ru_row_share_eps', need: 'eps', opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']] },
     { k: 'singleAll', tab: 'sharing', e: '🎯', label: 'ru_row_single_all', opts: [['off', 'rollup_off'], ['modal', 'ru_opt_single_page'], ['charts', 'ru_opt_single_charts']] },

@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 533;
+const DC_CL_I18N_V = 536;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,9 +514,15 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-30', t: 'change', a: 'settings',
+    title: "Listening Scores settings are easier to read",
+    detail: "Settings → Releases → Listening Scores has the same cards as Album Counting, with one short line on what each switch does now. A colourful bar shows how much each part counts toward the score, each slider shows its share as a %, and your most played albums show ▲ or ▼ as you drag." },
+  { d: '2026-11-30', t: 'change', a: 'settings',
+    title: "Album Counting is easier to read",
+    detail: "The switches in Settings → Releases → Album Counting are now cards in four small groups: Singles & EPs, Deluxes & best-ofs, Songs on more than one release, and Release days & plaques. Each card has one short line saying what your choice does right now, and the longer explanation is one click away under How it works." },
   { d: '2026-11-30', t: 'feature', a: 'settings',
     title: "Set up your releases step by step",
-    detail: "Settings → Releases has a new Start button that walks you through where singles, EPs and deluxes chart and how they count toward their album, one plain question at a time. One of your own songs moves on a little record shelf as you answer, and before anything changes you see what it does to your whole library. You can start from a ready-made setup like Billboard-style, or keep what you have. “Which album gets the plays” and “Albums share with each other” now sit together too." },
+    detail: "Settings → Releases has a new Start button that walks you through where singles, EPs and deluxes chart and how they count toward their album, one plain question at a time. Real songs move on a little record shelf as you answer (Myles Smith, ABBA, 3OH!3 & Katy Perry, Taylor Swift), and before anything changes you see what it does to your whole library. You can start from a ready-made setup like Billboard-style, or keep what you have. “Which album gets the plays” and “Albums share with each other” now sit together too." },
   { d: '2026-11-30', t: 'feature', a: 'guide',
     title: "Charts Guide: the Releases lesson is now hands-on",
     detail: "The Releases & album counting lesson is now a studio you play with: one made-up song on six releases, real switches in tabs, dotted lines showing where plays go, a sum for every number, your charts as they would look, six small missions, where you’ll see each change across the app, a timeline, ready-made setups to try, and a “Something looks off?” list that replays each problem and opens the right setting." },

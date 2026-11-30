@@ -13,9 +13,15 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Listening Scores settings are easier to read":
+    ["As definições de Notas de escuta ficaram mais fáceis de ler",
+     "Definições → Lançamentos → Notas de escuta tem os mesmos cartões da Contagem de álbuns, com uma linha curta sobre o que cada interruptor faz agora. Uma barra colorida mostra quanto cada parte conta para a nota, cada controlo mostra a sua parte em %, e os teus álbuns mais ouvidos mostram ▲ ou ▼ enquanto arrastas."],
+  "Album Counting is easier to read":
+    ["A Contagem de álbuns ficou mais fácil de ler",
+     "Os interruptores em Definições → Lançamentos → Contagem de álbuns são agora cartões em quatro grupos: Singles e EPs, Deluxes e coletâneas, Músicas em mais de um lançamento, e Lançamentos e certificações. Cada cartão tem uma linha curta a dizer o que a tua escolha faz agora, e a explicação longa fica a um toque em Como funciona."],
   "Set up your releases step by step":
     ["Configura os teus lançamentos passo a passo",
-     "Definições → Lançamentos tem um novo botão Começar que te guia por onde os singles, EP e deluxe entram nas tabelas e como contam para o álbum, uma pergunta simples de cada vez. Uma das tuas músicas mexe-se numa pequena estante de discos enquanto respondes, e antes de qualquer mudança vês o que acontece a toda a tua biblioteca. Podes começar com uma configuração pronta, como o estilo Billboard, ou manter o que tens. “Que álbum recebe as reproduções” e “Os álbuns partilham entre si” ficam agora juntos."],
+     "Definições → Lançamentos tem um novo botão Começar que te guia por onde os singles, EP e deluxe entram nas tabelas e como contam para o álbum, uma pergunta simples de cada vez. Músicas reais mexem-se numa pequena estante de discos enquanto respondes (Myles Smith, ABBA, 3OH!3 e Katy Perry, Taylor Swift), e antes de qualquer mudança vês o que acontece a toda a tua biblioteca. Podes começar com uma configuração pronta, como o estilo Billboard, ou manter o que tens. “Que álbum recebe as reproduções” e “Os álbuns partilham entre si” ficam agora juntos."],
   "Charts Guide: the Releases lesson is now hands-on":
     ["Guia das tabelas: a lição de Lançamentos é agora prática",
      "A lição Lançamentos e contagem de álbuns é agora um estúdio para experimentar: uma música inventada em seis lançamentos, interruptores reais em separadores, linhas tracejadas a mostrar para onde vão as reproduções, uma soma para cada número, as tuas tabelas como ficariam, seis pequenas missões, onde vais ver cada mudança na app, uma linha do tempo, configurações prontas para experimentar e uma lista “Algo não bate certo?” que repete cada problema e abre a definição certa."],

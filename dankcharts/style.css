@@ -51557,22 +51557,73 @@ a.tb-more-item:hover { text-decoration: none; }
 .as-w-head { margin: 12px 0 6px; }
 /* small uppercase sub-headings inside Settings (.ao-kicker is only styled in the side panels) */
 #asGroup .ao-kicker { display: block; font-size: var(--fs-xs, 0.75rem); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); }
-.as-weights { display: flex; flex-direction: column; gap: 8px; }
-.as-w-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 160px) 2.2em; align-items: center; gap: 10px; cursor: pointer; }
-.as-w-l { display: flex; flex-direction: column; font-weight: 700; font-size: var(--fs-sm, 0.85rem); color: var(--text); min-width: 0; }
+/* The two switch cards (2026-11-30) use the Album Counting card look
+   (.ru-card); here the label is the whole top row: emoji, words, switch */
+.as-cards { margin-top: var(--sp-3); }
+.as-card > .src-switch-row { flex: 1 1 100%; justify-content: flex-start; gap: 12px; }
+.as-card .ru-card-txt { flex: 1 1 auto; }
+.as-card[hidden] { display: none; }
+
+/* The recipe: one bar split by each part's share. A segment's emoji only
+   shows when the segment is wide enough to hold it. */
+.as-recipe {
+  display: flex; gap: 3px; height: 30px; margin: 2px 0 12px;
+  border-radius: 999px; overflow: hidden;
+}
+.as-recipe > i {
+  flex-basis: 0; min-width: 6px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--c) 75%, transparent);
+  container-type: inline-size; font-style: normal; font-size: 0.95rem;
+  transition: flex-grow .2s ease;
+}
+.as-recipe > i > span { line-height: 1; }
+@container (max-width: 26px) { .as-recipe > i > span { display: none; } }
+
+/* One row per part: emoji tile, name + what it measures, its slider in the
+   part's colour, and its share of the score */
+.as-weights { display: flex; flex-direction: column; gap: 6px; }
+.as-w-row {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(90px, 160px) 3.2em;
+  align-items: center; gap: 10px; cursor: pointer;
+  padding: 8px 10px; border-radius: var(--r-md, 10px);
+  border: 1px solid transparent;
+  transition: border-color .15s ease, background-color .15s ease, opacity .15s ease;
+}
+.as-w-row:hover { background: color-mix(in srgb, var(--c) 6%, transparent); border-color: color-mix(in srgb, var(--c) 25%, transparent); }
+.as-w-emo {
+  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  font-size: 1.05rem; line-height: 1;
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+}
+.as-w-l { display: flex; flex-direction: column; gap: 1px; font-weight: 700; font-size: var(--fs-sm, 0.85rem); color: var(--text); min-width: 0; }
 .as-w-d { font-weight: 400; font-size: var(--fs-xs, 0.75rem); color: var(--text3); line-height: 1.35; }
-.as-w-row input[type="range"] { width: 100%; accent-color: var(--accent); }
-.as-w-v { text-align: right; font-variant-numeric: tabular-nums; color: var(--text2); }
-.as-preview { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.as-w-row input[type="range"] { width: 100%; accent-color: var(--c); }
+.as-w-v { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-md, 1rem); color: var(--text); }
+/* a part set to 0 is left out: dimmed, and its share reads "Off" */
+.as-w-row.is-off { opacity: .55; }
+.as-w-row.is-off .as-w-v { font-size: var(--fs-xs); color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+
+/* The live preview: a score bar under each album and ▲/▼ since Settings opened */
+.as-preview { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
 .as-preview:empty { display: none; }
-.as-prev-h { margin-bottom: 2px; }
-.as-prev-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm, 6px); background: var(--bg3); }
-.as-prev-t { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-sm, 0.85rem); }
-.as-prev-t b, .as-prev-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.as-prev-t span { color: var(--text3); font-size: var(--fs-xs, 0.75rem); }
+.as-prev-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 2px; }
+.as-prev-hint { font-size: var(--fs-xs); color: var(--text3); }
+.as-prev-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-md, 10px); background: var(--bg3); }
+.as-prev-t { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-sm, 0.85rem); }
+.as-prev-t b, .as-prev-t > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-prev-t > span { color: var(--text3); font-size: var(--fs-xs, 0.75rem); }
+.as-prev-bar { display: block; height: 4px; margin-top: 6px; border-radius: 99px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+.as-prev-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width .25s ease; }
+.as-prev-d { flex: none; font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.as-prev-d.is-up { color: var(--green); }
+.as-prev-d.is-down { color: var(--rose); }
 @media (max-width: 480px) {
-  .as-w-row { grid-template-columns: minmax(0, 1fr) 2.2em; }
-  .as-w-row input[type="range"] { grid-column: 1 / -1; grid-row: 2; }
+  .as-w-row { grid-template-columns: 34px minmax(0, 1fr) 3.2em; }
+  .as-w-row input[type="range"] { grid-column: 2 / -1; grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-recipe > i, .as-w-row, .as-prev-bar > i { transition: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -54145,6 +54196,60 @@ button.sx-peer { cursor: pointer; }
     background: var(--bg2); border-top: 1px solid var(--border);
   }
 }
+/* Album Counting as cards (ruRenderRows, 2026-11-30): four small chapters,
+   each switch a card with an emoji tile, its name, one short line on what
+   the current choice does, the buttons, and the long text folded away */
+#ruRows { display: grid; gap: var(--sp-4, 1rem); margin-top: var(--sp-3); }
+.ru-chapter-head { display: flex; flex-direction: column; gap: 2px; margin: 0 2px var(--sp-2); }
+.ru-chapter-t {
+  font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--accent);
+}
+.ru-chapter-d { font-size: var(--fs-sm); color: var(--text3); }
+.ru-cards { display: grid; gap: var(--sp-2); }
+/* flex + wrap: the buttons sit beside the name when they fit, under it when
+   they don't (the four deluxe choices on a phone) */
+.ru-card {
+  margin: 0; padding: 12px 14px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  border: 1px solid var(--border); border-radius: var(--r-md, 10px);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.ru-card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.ru-card-head { flex: 1 1 15rem; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.ru-card-emo {
+  flex: none; width: 38px; height: 38px; border-radius: 10px;
+  display: grid; place-items: center; font-size: 1.2rem; line-height: 1;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.ru-card-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ru-card .rt-sep-label { color: var(--text); font-weight: 600; }
+.ru-card-now { font-size: var(--fs-sm); line-height: 1.4; color: var(--text2); }
+.ru-card .rt-sep-seg { flex: none; max-width: 100%; flex-wrap: wrap; }
+.ru-card > .ru-row-warn, .ru-card > .ru-card-more { flex: 1 1 100%; margin: 0; }
+/* Inside a card the warning is a soft amber note, no side stripe */
+.ru-card > .ru-row-warn {
+  border-left: 0; border-radius: 8px; padding: 7px 10px;
+  font-size: var(--fs-xs);
+  background: color-mix(in srgb, var(--amber, #f5b942) 10%, transparent);
+}
+.ru-card > .ru-row-warn > span[aria-hidden] { color: var(--amber, #f5b942); }
+/* "How it works": the old long explanation, one click away */
+.ru-card-more summary {
+  cursor: pointer; width: max-content; list-style: none;
+  font-size: var(--fs-xs); font-weight: 600; color: var(--text3);
+}
+.ru-card-more summary::-webkit-details-marker { display: none; }
+.ru-card-more summary::after { content: "›"; display: inline-block; margin-left: 5px; transition: transform .15s ease; }
+.ru-card-more[open] summary::after { transform: rotate(90deg); }
+.ru-card-more summary:hover, .ru-card-more summary:focus-visible { color: var(--accent); }
+.ru-card-more p { margin: 6px 0 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--text2); }
+@media (prefers-reduced-motion: reduce) {
+  .ru-card, .ru-card-more summary::after { transition: none; }
+}
+
 /* A switch's plain warning under its row (ruRenderRows): only while the
    choice that triggers it is on */
 .ru-row-warn {
@@ -54275,6 +54380,8 @@ button.sx-peer { cursor: pointer; }
    ═══════════════════════════════════════════════════════════════ */
 .rs-shelf { position: relative; display: grid; gap: 54px; padding: 4px 0; }
 .rs-row { display: flex; justify-content: center; gap: 12px; position: relative; z-index: 1; }
+/* Phones: at most three cards in a row (Myles Smith has two singles + two EPs) */
+@media (max-width: 560px) { .rs-row { flex-wrap: wrap; row-gap: 10px; } .rs-rel { flex: 1 1 calc(33.3% - 6px); max-width: calc(50% - 4px); } }
 .rs-row:empty { display: none; }
 .rs-flows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
 .rs-flows path { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 0.1 7; animation: rsDrift 1.2s linear infinite; }
@@ -54469,13 +54576,16 @@ button.sx-peer { cursor: pointer; }
 .dc-modal.ru-wiz { width: min(1000px, 100%); max-width: 1000px; }
 .ru-wiz-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .ru-wiz-top h2 { margin: 0; font: 800 1.15rem var(--font-display); letter-spacing: -.02em; color: var(--text); }
-.ru-wiz-dots { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-.ru-wiz-dots button { width: 22px; height: 6px; border-radius: 3px; border: 0; padding: 0; background: var(--border); cursor: pointer; }
-.ru-wiz-dots button.done { background: color-mix(in srgb, var(--accent) 55%, var(--border)); }
-.ru-wiz-dots button.now { background: var(--accent); width: 34px; }
-.ru-wiz-dots button:disabled { cursor: default; }
+/* Named steps under the title: every one can be opened at any time */
+.ru-wiz-steps { display: flex; gap: 4px; padding: 8px 14px; overflow-x: auto; border-bottom: 1px solid var(--border); flex-shrink: 0; scrollbar-width: thin; }
+.ru-wiz-step { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px solid transparent; background: none; cursor: pointer;
+  font: 600 var(--fs-xs) var(--font-sans); color: var(--text2); white-space: nowrap; }
+.ru-wiz-step:hover { background: var(--raised); color: var(--text); }
+.ru-wiz-step .n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; font: 700 10px var(--font-mono); background: var(--bg3); color: var(--text3); }
+.ru-wiz-step.now { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.ru-wiz-step.now .n { background: var(--accent); color: var(--on-accent); }
 .ru-wiz-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow-y: auto; min-height: 0; flex: 1 1 auto; }
-@media (max-width: 820px) { .ru-wiz-body { grid-template-columns: minmax(0, 1fr); } .ru-wiz-dots { display: none; } }
+@media (max-width: 820px) { .ru-wiz-body { grid-template-columns: minmax(0, 1fr); } }
 .ru-wiz-q { padding: 22px; display: grid; gap: 14px; align-content: start; }
 .ru-wiz-kicker { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
 .ru-wiz-q h3 { margin: 0; font: 800 1.5rem/1.1 var(--font-display); letter-spacing: -.025em; color: var(--text); text-wrap: balance; }
@@ -54512,7 +54622,15 @@ button.sx-peer { cursor: pointer; }
 .ru-wiz-side .rs-sums li, .ru-wiz-side .rs-mc { background: var(--bg2); }
 .ru-wiz-side-h { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: var(--fs-sm); color: var(--text); }
 .ru-wiz-side-h span { font: 600 10px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text3); }
-.ru-wiz-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); flex-shrink: 0; }
+/* Close with changed answers: a small in-site question over the window */
+.dc-modal.ru-wiz { position: relative; }
+.ru-wiz-leave { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--bg) 70%, transparent); border-radius: inherit; }
+.ru-wiz-leave[hidden] { display: none; }
+.ru-wiz-leave-box { width: min(380px, 100%); display: grid; gap: 8px; padding: 18px; border-radius: var(--r-lg, 14px); background: var(--bg2); border: 1px solid var(--border); box-shadow: 0 16px 40px rgba(0,0,0,.35); }
+.ru-wiz-leave-box b { font: 700 1.05rem var(--font-display); color: var(--text); }
+.ru-wiz-leave-box p { margin: 0; font-size: var(--fs-sm); color: var(--text2); }
+.ru-wiz-leave-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.ru-wiz-foot { display: flex; justify-content: space-between; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); flex-shrink: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .rs-flows path { animation: none; }

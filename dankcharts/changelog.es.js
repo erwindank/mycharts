@@ -13,9 +13,15 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Listening Scores settings are easier to read":
+    ["Los ajustes de Puntuaciones de escucha se leen más fácil",
+     "Ajustes → Lanzamientos → Puntuaciones de escucha tiene las mismas tarjetas que Conteo de álbumes, con una línea corta sobre qué hace cada interruptor ahora. Una barra de colores muestra cuánto cuenta cada parte para la nota, cada barra deslizante muestra su parte en %, y tus álbumes más escuchados muestran ▲ o ▼ mientras la mueves."],
+  "Album Counting is easier to read":
+    ["El Conteo de álbumes se lee más fácil",
+     "Los interruptores de Ajustes → Lanzamientos → Conteo de álbumes ahora son tarjetas en cuatro grupos: Sencillos y EP, Deluxes y grandes éxitos, Canciones en más de un lanzamiento, y Fechas de salida y placas. Cada tarjeta tiene una línea corta que dice qué hace tu elección ahora mismo, y la explicación larga está a un toque en Cómo funciona."],
   "Set up your releases step by step":
     ["Configura tus lanzamientos paso a paso",
-     "Ajustes → Lanzamientos tiene un nuevo botón Empezar que te guía por dónde entran en los rankings los sencillos, EP y deluxe y cómo cuentan para su álbum, con una pregunta sencilla cada vez. Una de tus canciones se mueve en un pequeño estante de discos mientras respondes, y antes de que cambie nada ves qué le pasa a toda tu biblioteca. Puedes empezar con una configuración lista, como el estilo Billboard, o mantener lo que tienes. «Qué álbum recibe las reproducciones» y «Los álbumes comparten entre sí» ahora están juntos."],
+     "Ajustes → Lanzamientos tiene un nuevo botón Empezar que te guía por dónde entran en los rankings los sencillos, EP y deluxe y cómo cuentan para su álbum, con una pregunta sencilla cada vez. Canciones reales se mueven en un pequeño estante de discos mientras respondes (Myles Smith, ABBA, 3OH!3 y Katy Perry, Taylor Swift), y antes de que cambie nada ves qué le pasa a toda tu biblioteca. Puedes empezar con una configuración lista, como el estilo Billboard, o mantener lo que tienes. «Qué álbum recibe las reproducciones» y «Los álbumes comparten entre sí» ahora están juntos."],
   "Charts Guide: the Releases lesson is now hands-on":
     ["Guía de rankings: la lección de Lanzamientos ahora es práctica",
      "La lección Lanzamientos y conteo de álbumes ahora es un estudio para jugar: una canción inventada en seis lanzamientos, interruptores reales en pestañas, líneas de puntos que muestran adónde van las reproducciones, una suma para cada número, tus rankings como quedarían, seis pequeñas misiones, dónde verás cada cambio en la app, una línea de tiempo, configuraciones listas para probar y una lista de «¿Algo no cuadra?» que repite cada problema y abre el ajuste correcto."],
