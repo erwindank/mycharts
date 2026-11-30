@@ -377,7 +377,7 @@ function recxCertWallFor(table) {
       + tally(t('rec_th_album_cert'), src.ad, src.ap, src.ag)
       // Singles and EPs get their own line while that type is Apart (app.js
       // counts them apart from albums then)
-      + separatedTypes().map(function (ty) {
+      + separatedTypes().filter(function (ty) { return ty === 'single' || ty === 'ep'; }).map(function (ty) {
           const x = ty === 'ep' ? 'e' : 'n';
           return tally(t('rec_th_' + ty + '_cert'), src[x + 'd'] || 0, src[x + 'p'] || 0, src[x + 'g'] || 0);
         }).join('')

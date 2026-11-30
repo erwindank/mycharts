@@ -36,6 +36,8 @@ const SITE = path.resolve(HERE, '..', '..', 'dankcharts');
 export const OWN_PLAYS = {
   // The helper's own workings, and code that files or stores releases
   'app.js:_ruBuild': 'the helper itself: works out which releases each play also counts for',
+  'app.js:deluxeSuggestMain': 'finds which album a release looks like a deluxe of, from the songs each release really has',
+  'app.js:_dxIndex': 'the deluxe move ("Only its new songs"): needs the real songs of the main album before anything is renamed',
   'app.js:stampPlays': 'files each play under its release (keys, compilations), counts nothing',
   'app.js:jointAlbumSuggestions': 'spots joint albums from who is credited, counts nothing per album',
   'app.js:setReleaseTypesBulk': 'saves release marks, counts nothing',

@@ -57,6 +57,7 @@ const NOW = new Date('2026-11-28T12:00:00+01:00');
    With albums / Apart / Left out — every level, every placement, and the
    pairs between them, in nine loads. New switches add their own rows. */
 // Extra marks some combinations add on top of the test library's
+const DELUXE = { 'nova lane|||horizon (deluxe)': { t: 'deluxe', s: 'user', a: 'Nova Lane', n: 'Horizon (Deluxe)', m: 'Horizon' } };
 const BESTOF = { 'nova lane|||greatest hits': { t: 'bestof', s: 'user', a: 'Nova Lane', n: 'Greatest Hits' } };
 
 const COMBOS = {
@@ -88,6 +89,13 @@ const COMBOS = {
   // Switch 8: certifications always (page-only links count too) / never
   'sw8-always-page':  { roll: 'modal',  sep: { single: 'with',  ep: 'with' }, cfg: { cert: 'always' } },
   'sw8-never':        { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { cert: 'never' } },
+  // Deluxe type (5) and what a deluxe counts (6): "Horizon (Deluxe)" marked, of "Horizon"
+  'sw5-mark':         { roll: 'charts', sep: { single: 'apart', ep: 'with' }, marks: DELUXE },
+  'sw5-apart':        { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'apart' }, marks: DELUXE },
+  'sw6-all-apart':    { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'apart' }, marks: DELUXE, cfg: { deluxe: 'all' } },
+  'sw6-all-with':     { roll: 'off',    sep: { single: 'with',  ep: 'with', deluxe: 'with' },  marks: DELUXE, cfg: { deluxe: 'all' } },
+  'sw6-new':          { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'with' },  marks: DELUXE, cfg: { deluxe: 'new' } },
+  'sw6-merge':        { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'with' },  marks: DELUXE, cfg: { deluxe: 'merge' } },
 };
 
 const args = process.argv.slice(2);

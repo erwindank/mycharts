@@ -767,6 +767,26 @@ For switches 9–11: one song on a single, two EPs and two albums (the
    figure, and with the plaque figure only when both count the same links.
    `--save-new` saves a first copy for combinations added since the last save.
 9. Deluxe release type (5) and what a deluxe counts (6).
+   **Built 2026-11-29:** type `deluxe` (album page select + "Deluxe of"
+   picker that stores the main album in the mark's `m`; until picked, the
+   title minus its deluxe part is shown as a guess). "Deluxe?" button on an
+   unmarked album whose title reads like one or that holds ≥ 70% of an
+   earlier album's songs plus more (deluxeSuggestMain). Deluxe joins
+   SEPARABLE_TYPES (Settings row "Deluxe editions in the albums chart");
+   the places that knew only singles / EPs learned it (Records pills + New
+   Charts records + icon, artist Music tab, Soundtrack Number ones and top
+   lists, chart headings); deluxes certify on the album ladder, in the
+   album column. Switch 6 row: Its own plays (default) / All its songs /
+   Only its new songs (in-memory move in stampPlays via _dxIndex/_dxApply,
+   after the split; rawAlbumOf gives the real name back) / Merge into the
+   album (deluxe acts as Left out, CERT.none = no plaques of its own).
+   Trap 6: the Dank 100 now reads rawAlbumOf. Trap 10: Best Deluxe follows
+   the mark once any deluxe is marked; until then title words still count
+   (so the category doesn't empty for everyone overnight).
+   Checks (Horizon (Deluxe) marked, of Horizon): All → only Horizon gains
+   (shared songs); Only new → Horizon gains, the deluxe shrinks, and the
+   Sunrise single now goes to Horizon (most plays moved there); Merge →
+   Horizon gains every deluxe play and the deluxe loses its plaques.
 10. Switches 9, 10 and 11 (sharing between releases) and 12 (songs count
     for their single, with the single's own start date).
 11. No-burst notifications, album window "where these plays come from" line,

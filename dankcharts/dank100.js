@@ -182,9 +182,14 @@
       for (var j = 0; j < credits.length; j++) {
         if (credits[j]) tally(artists, baseKey(credits[j]), credits[j], '', ms);
       }
-      if (p.album && p.album !== '—') {
+      /* The album as the source has it (2026-11-29, ALBUM-ROLLUP-PLAN trap 6):
+         the "Single, then album" split and the deluxe move rename plays in
+         memory for this user's own charts only — the shared chart counts
+         every member's real albums the same way. */
+      var realAlbum = (typeof rawAlbumOf === 'function') ? rawAlbumOf(p) : p.album;
+      if (realAlbum && realAlbum !== '—') {
         var aa = aaFn(p);
-        tally(albums, albumMatchKey(p.album, aa), p.album, aa, ms);
+        tally(albums, albumMatchKey(realAlbum, aa), realAlbum, aa, ms);
       }
     }
 

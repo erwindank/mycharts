@@ -243,6 +243,8 @@ function stampPlays(plays) {
      apart from plays a since-removed split had renamed, which go back. */
   const rsIdx = _rsIndex();
   const rsStarts = rsIdx.byParent.size ? _rsStartDays(plays, rsIdx) : null;
+  // "Only its new songs" deluxe move (switch 6), after the split — see _dxApply
+  const dxIdx = _dxIndex(plays);
   /* Phone speed (2026-11-03): at 240k plays this loop was a 2.3s freeze on a
      phone, because it rebuilt the same strings and Dates for every play.
      - Song / album keys are pure functions of a few raw strings, so they are
@@ -257,6 +259,7 @@ function stampPlays(plays) {
   const slices = new Map();
   for (const p of plays) {
     if (rsStarts || p._rsTo !== undefined) _rsApply(p, rsIdx, rsStarts || new Map());
+    if (dxIdx || p._dxTo !== undefined) _dxApply(p, dxIdx);
     let byTitle = skBy.get(p.artist);
     if (byTitle === undefined) { byTitle = new Map(); skBy.set(p.artist, byTitle); }
     let sk = byTitle.get(p.title);
@@ -1322,7 +1325,9 @@ const RELEASE_TYPES_KEY = 'dc_release_types';
    everywhere; the only thing that reads it is the album counting switch
    "Best-ofs and compilations get single plays". Set by hand; a title like
    "Greatest Hits" only suggests it (the album page's "Best-of?" button). */
-const RELEASE_TYPE_IDS = ['album', 'single', 'ep', 'live', 'soundtrack', 'bestof'];
+/* 'deluxe' (step 9): a deluxe / expanded edition, which remembers its main
+   album (the mark's `m`) — see DELUXE EDITIONS below. */
+const RELEASE_TYPE_IDS = ['album', 'single', 'ep', 'deluxe', 'live', 'soundtrack', 'bestof'];
 
 // Parsed map, or null when it has not been read from localStorage yet.
 // Shape: { 'artist|||album': { t: 'single', s: 'user' } }
@@ -1349,12 +1354,13 @@ let _albumRdMap = null;   // parsed map, null = not read yet
 // Called by the Firestore sync when the map arrives from another device.
 window.dcResetReleaseTypesCache = () => {
   const splitsBefore = _rsSig(_rtMap());
+  const dxBefore = _dxSig(_rtMap());
   _releaseTypeMap = null;
   _releaseEpoch++; _dcCertTlReset();
   /* A "Single, then album" release set up on another device moves plays from
      one release to another, which only a re-stamp does (see _rsApply). Marks
      of any other kind keep the stamps as they are. */
-  if (_rsSig(_rtMap()) !== splitsBefore) _rsRestamp();
+  if (_rsSig(_rtMap()) !== splitsBefore || (dxBefore !== _dxSig(_rtMap()) && typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'new')) _rsRestamp();
 };
 
 // The key an album entry is filed under. Artist is the album credit — what
@@ -1410,11 +1416,13 @@ function releaseTypeSource(album, artist) {
 function _saveReleaseTypes(map) {
   const json = JSON.stringify(map);
   const splitsBefore = _rsSig(_rtMap());
+  const dxBefore = _dxSig(_rtMap());
   localStorage.setItem(RELEASE_TYPES_KEY, json);
   _releaseTypeMap = map;
   _releaseEpoch++; _dcCertTlReset();
-  // Only a split moves plays between releases — see _rsApply()
-  if (_rsSig(map) !== splitsBefore) _rsRestamp();
+  // Only a split moves plays between releases — see _rsApply() — and,
+  // with "Only its new songs" on, a deluxe mark (_dxApply)
+  if (_rsSig(map) !== splitsBefore || (dxBefore !== _dxSig(map) && typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'new')) _rsRestamp();
   if (typeof dcInvalidateRecords === 'function') dcInvalidateRecords();
   if (typeof dcSaveReleaseTypesToFirestore === 'function') dcSaveReleaseTypesToFirestore(json);
 }
@@ -1599,6 +1607,8 @@ function _rsSig(map) {
    that changed p.album since leaves the rename stale, and then the new name
    is the real one. */
 function rawAlbumOf(p) {
+  // The deluxe move (switch 6 "Only its new songs") renames too — _dxApply
+  if (p._dxTo !== undefined && p.album === p._dxTo) return p._dxFrom;
   return (p._rsTo !== undefined && p.album === p._rsTo) ? p._rsFrom : p.album;
 }
 
@@ -1659,6 +1669,183 @@ function _rsApply(p, idx, starts) {
   }
 }
 
+/* ─── DELUXE EDITIONS (ALBUM-ROLLUP-PLAN switches 5 + 6, step 9) ──────────
+   A deluxe is a release type the user sets, and it remembers WHICH album it
+   is a deluxe of (the mark's `m`, the main album's name, same artist). Not
+   every deluxe says "Deluxe" ("Midnights (3am Edition)", "…: The
+   Anthology"), so three layers find the main album:
+     1. the user's pick (`m`), once set never guessed again;
+     2. the title minus its deluxe part ("Bright (Deluxe)" → "Bright");
+     3. songs: a later release by the same artist that holds ≥ 70% of an
+        album's songs plus extra ones (only SUGGESTED, on the album page).
+   Nothing becomes a deluxe without the user. */
+
+// The title with its edition part taken off, or '' if nothing comes off
+function deluxeBaseTitle(title) {
+  const t0 = String(title || '').trim();
+  let t = t0;
+  // "(Deluxe)", "[Expanded Edition]", "(3am Edition)", "(Anniversary…)"
+  t = t.replace(/\s*[([\[][^)\]]*\b(?:deluxe|expanded|edition|anniversary|anthology|special|complete|extended|platinum|bonus|reloaded|repackage)\b[^)\]]*[)\]]\s*$/i, '');
+  // ": The Moonlight Edition", " - Deluxe", " – The Anthology"
+  t = t.replace(/\s*(?:[-–—:])\s*(?:the\s+)?[^-–—:]*\b(?:deluxe|edition|anthology|expanded|anniversary|reloaded)\b[^-–—:]*$/i, '');
+  // "Bright Deluxe", "Bright Deluxe Edition"
+  t = t.replace(/\s+deluxe(?:\s+edition)?\s*$/i, '');
+  t = t.trim();
+  return t && t !== t0 ? t : '';
+}
+
+/* Album keys by their lower-case form, to turn a name typed or guessed in any
+   case into the key the charts use. Rebuilt when the plays move. */
+let _akLcIdx = null, _akLcGen = null;
+function _albumKeyByLc(lc) {
+  const gen = _playsVersion + '|' + _stampEpoch;
+  if (!_akLcIdx || _akLcGen !== gen) {
+    _akLcIdx = new Map();
+    _akLcGen = gen;
+    for (const p of allPlays) {
+      if (!p.album || p.album === '—') continue;
+      const ak = albumKeyOf(p);
+      const l = ak.toLowerCase();
+      if (!_akLcIdx.has(l)) _akLcIdx.set(l, ak);
+    }
+  }
+  return _akLcIdx.get(lc) || null;
+}
+
+/* The main album (album key) of a release marked Deluxe, or null: the
+   user's pick, else the title minus its deluxe part — only if that album is
+   in the library. */
+function deluxeMainKeyOf(ak) {
+  const i = ak.lastIndexOf('|||');
+  const album = ak.slice(0, i), artist = ak.slice(i + 3);
+  const e = _rtMap()[releaseTypeKey(album, artist)];
+  if (!e || e.t !== 'deluxe') return null;
+  const name = e.m || deluxeBaseTitle(album);
+  if (!name) return null;
+  const main = _albumKeyByLc((name + '|||' + artist).toLowerCase());
+  return main && main !== ak ? main : null;
+}
+
+/* Marks a release as a deluxe of `mainName` (or clears the pick with '').
+   Keeps any other field of the mark. */
+function setDeluxeMain(album, artist, mainName) {
+  const k = releaseTypeKey(album, artist);
+  const map = { ..._rtMap() };
+  const prev = map[k] && map[k].t === 'deluxe' ? map[k] : { t: 'deluxe', s: 'user', a: String(artist || ''), n: String(album || '') };
+  const e = { ...prev, t: 'deluxe', s: 'user' };
+  if (mainName) e.m = String(mainName); else delete e.m;
+  map[k] = e;
+  _saveReleaseTypes(map);
+}
+
+/* Song overlap (layer 3): the album this release looks like a deluxe of, or
+   null — same artist, holds ≥ 70% of the album's songs plus at least one
+   more, first played after it. For the album page's suggestion only. */
+function deluxeSuggestMain(ak) {
+  const songsOf = new Map(), first = new Map();
+  const credit = ak.slice(ak.lastIndexOf('|||') + 3);
+  for (const p of allPlays) {
+    if (!p.album || p.album === '—') continue;
+    const k = albumKeyOf(p);
+    if (k.slice(k.lastIndexOf('|||') + 3) !== credit) continue;
+    let s = songsOf.get(k);
+    if (!s) songsOf.set(k, s = new Set());
+    s.add(songKey(p));
+    const ms = msOf(p);
+    if (!first.has(k) || ms < first.get(k)) first.set(k, ms);
+  }
+  const mine = songsOf.get(ak);
+  if (!mine) return null;
+  let best = null, bestShare = 0;
+  for (const [k, s] of songsOf) {
+    if (k === ak || s.size < 3) continue;
+    const i = k.lastIndexOf('|||');
+    const ty = releaseTypeOf(k.slice(0, i), k.slice(i + 3));
+    if (ty !== 'album' && ty !== 'bestof') continue;
+    let shared = 0;
+    for (const sk of s) if (mine.has(sk)) shared++;
+    const share = shared / s.size;
+    if (share >= 0.7 && mine.size > shared && first.get(ak) > first.get(k) && share > bestShare) { best = k; bestShare = share; }
+  }
+  return best;
+}
+
+/* "Only its new songs" (switch 6): a deluxe's plays of songs that are also
+   on its main album MOVE to the main album before keys are built, so the
+   deluxe keeps only its bonus songs. Renames in memory only (rawAlbumOf
+   gives the real name back for the Dank 100, Raw Data, search, the sheet).
+   Runs after the "Single, then album" split (_rsApply); the two never touch
+   the same play — one renames deluxes, the other the split album's single
+   half (trap 5). */
+function _dxIndex(plays) {
+  if (typeof ruCfg === 'undefined' || ruCfg.deluxe !== 'new') return null;
+  const m = _rtMap();
+  const byMain = new Map();   // main album key (lower case) -> [info]
+  const all = new Map();      // deluxe key (lower case) -> info
+  for (const k in m) {
+    const e = m[k];
+    if (!e || e.t !== 'deluxe') continue;
+    const name = e.m || deluxeBaseTitle(e.n || k.slice(k.indexOf('|||') + 3));
+    if (!name) continue;
+    const credit = e.a || k.slice(0, k.indexOf('|||'));
+    const info = { main: null, songs: new Set() };
+    const mk = releaseTypeKey(name, credit);
+    if (mk === k) continue;
+    if (!byMain.has(mk)) byMain.set(mk, []);
+    byMain.get(mk).push(info);
+    all.set(k, info);
+  }
+  if (!all.size) return null;
+  for (const p of plays) {
+    const a = rawAlbumOf(p);
+    if (!a || a === '—') continue;
+    const infos = byMain.get(releaseTypeKey(a, _rsArtistOf(p, a)));
+    if (!infos) continue;
+    for (const info of infos) { if (!info.main) info.main = a; info.songs.add(rsSongKey(p.title)); }
+  }
+  for (const [k, info] of all) if (!info.main) all.delete(k);
+  return all.size ? all : null;
+}
+
+function _dxApply(p, idx) {
+  // Undo an earlier move first, so turning the switch off puts plays back
+  if (p._dxTo !== undefined) {
+    if (p.album === p._dxTo) p.album = p._dxFrom;
+    p._dxFrom = undefined; p._dxTo = undefined;
+  }
+  if (!idx) return;
+  const a = p.album;
+  if (!a || a === '—') return;
+  const info = idx.get(releaseTypeKey(a, _rsArtistOf(p, a)));
+  if (!info || !info.songs.has(rsSongKey(p.title))) return;
+  p._dxFrom = a; p._dxTo = info.main; p.album = info.main;
+}
+
+// What the deluxe marks say, as one string — a change means plays may move
+function _dxSig(map) {
+  let out = '';
+  for (const k in map) if (map[k] && map[k].t === 'deluxe') out += k + '\u0001' + (map[k].m || '') + '\u0002';
+  return out;
+}
+
+/* Is this a deluxe for the Best Deluxe award (trap 10)? The mark decides;
+   until the user has marked any deluxe, title words still count, so the
+   category doesn't empty overnight. */
+function isDeluxeRelease(album, artist) {
+  if (_rtHasType('deluxe')) return releaseTypeOf(album, artist) === 'deluxe';
+  return _isDeluxeAlbum(album);
+}
+let _rtTypeSeen = null, _rtTypeSeenMap = null;
+function _rtHasType(type) {
+  const m = _rtMap();
+  if (_rtTypeSeenMap !== m) {
+    _rtTypeSeen = new Set();
+    for (const k in m) if (m[k] && m[k].t) _rtTypeSeen.add(m[k].t);
+    _rtTypeSeenMap = m;
+  }
+  return _rtTypeSeen.has(type);
+}
+
 /* After a split changed: every stamp is stale, the certification timeline
    and first-seen maps are built from album keys, and the charts redraw. */
 function _rsRestamp() {
@@ -1693,7 +1880,8 @@ function setReleaseSplit(album, artist, so, sb, date) {
    albums that happen to be marked — the mark is there so it can be seen and
    so a later feature can use it, not to split the chart four ways. */
 const RELEASE_SEP_KEY = 'dc_release_separation';
-const SEPARABLE_TYPES = ['single', 'ep'];
+// 'deluxe' joined 2026-11-29 (ALBUM-ROLLUP-PLAN step 9)
+const SEPARABLE_TYPES = ['single', 'ep', 'deluxe'];
 
 // { single: 'with' | 'apart' | 'out', ep: (same) } — 'with' is the default,
 // so a user who never opens the setting keeps the chart they have.
@@ -1702,7 +1890,7 @@ const SEPARABLE_TYPES = ['single', 'ep'];
 // whatever is still With albums)" and the left-out releases simply never rank.
 const RELEASE_SEP_MODES = ['with', 'apart', 'out'];
 let releaseSeparation = (() => {
-  const base = { single: 'with', ep: 'with' };
+  const base = { single: 'with', ep: 'with', deluxe: 'with' };
   try {
     const saved = JSON.parse(localStorage.getItem(RELEASE_SEP_KEY) || 'null');
     if (saved && typeof saved === 'object') {
@@ -1715,12 +1903,21 @@ let releaseSeparation = (() => {
 // The types currently pulled out, in display order. Empty for almost everyone,
 // and every caller below short-circuits on that — a user who has separated
 // nothing pays one .length read per chart build.
+/* How a type really sits: a deluxe whose plays are merged into its album
+   (album counting switch 6 "Merge into the album") is off every chart, the
+   way Billboard folds editions into the original — it acts as Left out
+   whatever its own setting says. */
+function _sepModeOf(k) {
+  if (k === 'deluxe' && typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'merge') return 'out';
+  return releaseSeparation[k];
+}
+
 function separatedTypes() {
-  return SEPARABLE_TYPES.filter(k => releaseSeparation[k] === 'apart');
+  return SEPARABLE_TYPES.filter(k => _sepModeOf(k) === 'apart');
 }
 
 function isTypeSeparated(type) {
-  return releaseSeparation[type] === 'apart';
+  return _sepModeOf(type) === 'apart';
 }
 
 /* The types set to "Leave out": kept off every albums-like chart, with no
@@ -1728,11 +1925,11 @@ function isTypeSeparated(type) {
    pill, filter chip and per-type column is built from, and a left-out type
    must not grow any of those. */
 function hiddenTypes() {
-  return SEPARABLE_TYPES.filter(k => releaseSeparation[k] === 'out');
+  return SEPARABLE_TYPES.filter(k => _sepModeOf(k) === 'out');
 }
 
 function isTypeHidden(type) {
-  return releaseSeparation[type] === 'out';
+  return _sepModeOf(type) === 'out';
 }
 
 /* The bucket albumBucketOf() gives a left-out release. No chart, chip or
@@ -1865,6 +2062,7 @@ function retitleAlbumsSectionForFilter() {
   if (stk) {
     stk.classList.toggle('dc-stk--ep', wantNow === 'ep');
     stk.classList.toggle('dc-stk--single', wantNow === 'single');
+    stk.classList.toggle('dc-stk--deluxe', wantNow === 'deluxe');
   }
   if (!sepOn) return;
   const want = albumsFilterBucket();
@@ -9124,6 +9322,13 @@ const RU_ROWS = [
     cur: () => rollupEpLevel(),
     off: v => (v === 'charts' && releaseSeparation.ep === 'with') ? 'ru_needs_ep_apart' : null,
     warn: { modal: 'ru_warn_eps_modal', charts: 'ru_warn_eps_charts' } },
+  /* Step 9: what a deluxe counts (needs releases marked Deluxe). "All its
+     songs" reaches the charts only while deluxes are off the Albums chart;
+     "Merge" takes the deluxe off every chart itself. */
+  { key: 'deluxe', label: 'ru_row_deluxe', note: 'ru_row_deluxe_note',
+    opts: [['own', 'ru_opt_dlx_own'], ['all', 'ru_opt_dlx_all'], ['new', 'ru_opt_dlx_new'], ['merge', 'ru_opt_dlx_merge']],
+    warn: { all: 'ru_warn_dlx_all', new: 'ru_warn_dlx_new', merge: 'ru_warn_dlx_merge' },
+    warnIf: { all: () => releaseSeparation.deluxe === 'with' ? 'ru_warn_dlx_all_with' : null } },
   { key: 'perSong', label: 'ru_row_persong', note: 'ru_row_persong_note',
     opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_pick' } },
   { key: 'pick', label: 'ru_row_pick', note: 'ru_row_pick_note',
@@ -9156,7 +9361,8 @@ function ruRenderRows() {
       const why = r.off ? r.off(v) : null;
       return `<button type="button" class="rt-sep-btn${v === cur ? ' active' : ''}${why ? ' is-disabled' : ''}"${why ? ` disabled title="${esc(t(why))}"` : ''} data-ru-k="${esc(r.key)}" data-ru-i="${i}" onclick="ruRowClick(this)">${esc(t(lk))}</button>`;
     }).join('');
-    const w = r.warn && r.warn[String(cur)];
+    // A choice's warning can depend on another setting (warnIf)
+    const w = (r.warnIf && r.warnIf[String(cur)] && r.warnIf[String(cur)]()) || (r.warn && r.warn[String(cur)]);
     return `<div class="set-row rt-sep-row ru-row" data-ru-row="${esc(r.key)}">
         <span class="rt-sep-label">${esc(t(r.label))}</span>
         <div class="dc-seg rt-sep-seg" role="group" aria-label="${esc(t(r.label))}">${btns}</div>
@@ -10374,7 +10580,7 @@ function _dcSyncAroundSizeRows() {
       const b = type === 'albums' ? _aroundKey('albums') : null;
       neLabel.textContent = type === 'songs' ? t('sec_new_songs')
         : type === 'artists' ? t('sec_new_artists')
-        : (b === 'single' || b === 'ep') ? t('sec_new_of_type', { type: albumBucketNoun(true) })
+        : (b === 'single' || b === 'ep' || b === 'deluxe') ? t('sec_new_of_type', { type: albumBucketNoun(true) })
         : t('sec_new_albums');
     }
     if (!panel) return;
@@ -13148,7 +13354,8 @@ function buildRecords() {
     // Same glyph family as every other expandable table in Records: ▶▶ closed,
     // ▼▼ open.
     // A column each for singles and EPs while that type is Apart
-    const certSepCols = separatedTypes().map(function (ty) { return { pre: ty === 'ep' ? 'e' : 'n', label: t('rec_th_' + ty + '_cert') }; });
+    // (a deluxe certifies on the album ladder, so it stays in the album column)
+    const certSepCols = separatedTypes().filter(function (ty) { return ty === 'single' || ty === 'ep'; }).map(function (ty) { return { pre: ty === 'ep' ? 'e' : 'n', label: t('rec_th_' + ty + '_cert') }; });
     ch += recTable(['#', t('rec_th_artist'), t('rec_th_song_cert'), t('rec_th_album_cert')].concat(certSepCols.map(function (c) { return c.label; })).concat([
         '<button class="rec-expand-all-btn" onclick="event.stopPropagation();toggleAllCertLedgers(\'' + certTblId + '\',this)" title="' + esc(t('rec_expand_all')) + '">▶▶</button>']),
       certW.map(function (e, i) {
@@ -13467,6 +13674,8 @@ function buildRecords() {
     // nothing about it; EPs keep both records.
     singles: [pt => ncRecAlbumDebut(pt, 'singles')],
     eps: [pt => ncRecAlbumDebut(pt, 'eps'), pt => ncRecAlbumTracks(pt, 'eps')],
+    // Deluxe editions set Apart (step 9): full-length, so both records
+    deluxes: [pt => ncRecAlbumDebut(pt, 'deluxes'), pt => ncRecAlbumTracks(pt, 'deluxes')],
   };
 
   let nch = '<div class="dc-seg nc-rec-tabs" id="ncRecTypeTabs" role="tablist" aria-label="New Charts record type">';
@@ -15886,7 +16095,13 @@ const REC_ENT_ICON_PARTS = {
   eps: '<path d="M2.1 12.2V3.1a1 1 0 0 1 1-1h9.1"/>'
     + '<circle cx="9.5" cy="9.5" r="3.9"/>'
     + '<path class="rei-groove" d="M9.5 7.1a2.4 2.4 0 0 1 2.1 1.2"/>'
-    + '<circle cx="9.5" cy="9.5" r="0.55" fill="currentColor" stroke="none"/>'
+    + '<circle cx="9.5" cy="9.5" r="0.55" fill="currentColor" stroke="none"/>',
+  /* A deluxe edition (step 9): the album's disc with a little star on its
+     sleeve corner — the same record, with more on it. */
+  deluxes: '<circle cx="7.4" cy="8.6" r="5.3"/>'
+    + '<path class="rei-groove" d="M7.4 5.2a3.4 3.4 0 0 1 2.95 1.7"/>'
+    + '<circle cx="7.4" cy="8.6" r="1.1" fill="currentColor" stroke="none"/>'
+    + '<path d="M13 1.4l.55 1.3 1.3.55-1.3.55L13 5.1l-.55-1.3-1.3-.55 1.3-.55z" fill="currentColor" stroke="none"/>'
 };
 
 // One glyph, wherever an entity is named: the pill row, and the section title
@@ -15908,7 +16123,7 @@ function recEntIco(key) {
 function recAlbumEnts() {
   const ents = [{ key: 'albums', bucket: 'album', label: t('rec_th_albums'), icon: recEntIco('albums') }];
   for (const ty of separatedTypes()) {
-    const key = ty === 'ep' ? 'eps' : 'singles';
+    const key = ty === 'ep' ? 'eps' : ty === 'deluxe' ? 'deluxes' : 'singles';
     ents.push({ key, bucket: ty, label: t('rtype_' + ty + '_plural'), icon: recEntIco(key) });
   }
   return ents;
@@ -15932,7 +16147,7 @@ function recSplitAlbums(container, bucket) {
    result.albums holding every bucket (see _buildChartRunFull) — a release is
    in exactly one bucket so the keys never collide — so 'singles' and 'eps'
    both look themselves up there. Song and artist entities pass through. */
-const REC_ALBUM_ENT_BUCKET = { albums: 'album', singles: 'single', eps: 'ep' };
+const REC_ALBUM_ENT_BUCKET = { albums: 'album', singles: 'single', eps: 'ep', deluxes: 'deluxe' };
 
 function recRunKey(entKey) {
   return REC_ALBUM_ENT_BUCKET[entKey] ? 'albums' : entKey;
@@ -22995,7 +23210,7 @@ function showCrPreview(periodKey, type, encodedKey, boxEl, periodName, mixed) {
     const kd = pm.albums[key];
     const bucket = kd ? albumBucketOf(kd._album, kd._artist) : albumBucketOfKey(key);
     pool = pool.filter(([, d]) => albumBucketOf(d._album, d._artist) === bucket);
-    if (bucket === 'single' || bucket === 'ep') typeLabel = t('rtype_' + bucket + '_plural');
+    if (bucket === 'single' || bucket === 'ep' || bucket === 'deluxe') typeLabel = t('rtype_' + bucket + '_plural');
   }
   // Daily: the day's chart as the Daily tab ranked it (daily.js)
   const ranked = period === 'day'
@@ -24420,7 +24635,7 @@ function showBuCrPreview(periodKey, type, encodedKey, boxEl) {
   if (type === 'albums' && albumBucketsOn() && !albumsViewIsMixed()) {
     const bucket = albumBucketOfKey(key);
     entries = entries.filter(e => albumBucketOfKey(e.key) === bucket);
-    if (bucket === 'single' || bucket === 'ep') typeLabels.albums = t('rtype_' + bucket + '_plural');
+    if (bucket === 'single' || bucket === 'ep' || bucket === 'deluxe') typeLabels.albums = t('rtype_' + bucket + '_plural');
   }
   const items = entries.map(e => {
     const isActive = (e.key === key);
@@ -27041,7 +27256,11 @@ const CERT = {
   song:   { gold: 50,  plat: 100, diamond: 200 },
   album:  { gold: 120, plat: 300, diamond: 600 },
   single: { gold: 60,  plat: 125, diamond: 250 },
-  ep:     { gold: 90,  plat: 175, diamond: 350 }
+  ep:     { gold: 90,  plat: 175, diamond: 350 },
+  /* No plaques at all: a deluxe merged into its album (album counting switch
+     6 "Merge into the album") has no chart row and no plaques of its own —
+     its plays certify the album. certKindFor() returns 'none' for it. */
+  none:   Object.freeze({ gold: Infinity, plat: Infinity, diamond: Infinity })
 };
 (function () {
   try {
@@ -27075,6 +27294,7 @@ const CERT = {
    they can be seen, but they are full-length records and are judged as one. */
 function certKindFor(album, artist) {
   const t = releaseTypeOf(album, artist);
+  if (t === 'deluxe' && typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'merge') return 'none';
   return (t === 'single' || t === 'ep') ? t : 'album';
 }
 
@@ -31308,7 +31528,7 @@ function amMusicRender() {
       ${_amIco(icon)}<span>${esc(label)}</span><span class="am-type-n">${distinct(k).toLocaleString()}</span></button>`;
   // How many list buttons there are (Songs, Albums, then Singles / EPs /
   // Appears on when the artist has them) — the phone layout wraps by it
-  const nTypes = 2 + ['singles', 'eps', 'appears'].filter(k => L[k]).length;
+  const nTypes = 2 + ['singles', 'eps', 'deluxes', 'appears'].filter(k => L[k]).length;
   const chartBtn = c => {
     const n = L[ty][c].length;
     return `<button type="button" class="am-chip${c === ch ? ' is-on' : ''}" aria-pressed="${c === ch}" ${n ? '' : 'disabled'} onclick="amSetChart('${c}')">${esc(t('am_c_' + c))}<span class="am-chip-n">${n.toLocaleString()}</span></button>`;
@@ -31322,7 +31542,7 @@ function amMusicRender() {
     // every song's own count, so 12 songs in one year read "12 years")
     : { v: new Set(list.flatMap(r => r.periodKeys || [])).size, l: t('am_sum_spells_' + ch) };
   const sumCell = (v, l, tone) => `<div class="am-sum-cell am-tone-${tone}"><span class="am-sum-v">${v.toLocaleString()}</span><span class="am-sum-l">${esc(l)}</span></div>`;
-  const what = t(ty === 'songs' ? 'ig_type_songs' : ty === 'singles' ? 'rtype_single_plural' : ty === 'eps' ? 'rtype_ep_plural' : 'ig_type_albums');
+  const what = t(ty === 'songs' ? 'ig_type_songs' : ty === 'singles' ? 'rtype_single_plural' : ty === 'eps' ? 'rtype_ep_plural' : ty === 'deluxes' ? 'rtype_deluxe_plural' : 'ig_type_albums');
   // Appears on is counted in albums and has its own intro (not "by this artist")
   const unitTy = ty === 'appears' ? 'albums' : ty;
 
@@ -31353,7 +31573,7 @@ function amMusicRender() {
       `<button class="dc-btn dc-btn-normal dc-btn-sm am-share" onclick="tpOpenArtistCard(${esc(JSON.stringify(_am.artistName))})">${esc(t('tp_card_open_artist'))}</button></span>` : '';
   el.innerHTML = `<div class="am">
     ${onAlbum ? '' /* album: no type switch, share is a card below — no empty top row */ : `<div class="am-top">
-      <div class="am-type${nTypes > 2 ? ' am-type--more' : ''}${nTypes === 4 ? ' am-type--4' : ''}${nTypes === 5 ? ' am-type--5' : ''}" role="tablist">${typeBtn('songs', t('ig_type_songs'), 'note')}${typeBtn('albums', t('ig_type_albums'), 'disc')}${L.singles ? typeBtn('singles', t('rtype_single_plural'), 'sparkle') : ''}${L.eps ? typeBtn('eps', t('rtype_ep_plural'), 'layout') : ''}${L.appears ? typeBtn('appears', t('am_type_appears'), 'link') : ''}</div>
+      <div class="am-type${nTypes > 2 ? ' am-type--more' : ''}${nTypes === 4 ? ' am-type--4' : ''}${nTypes >= 5 ? ' am-type--5' : ''}" role="tablist">${typeBtn('songs', t('ig_type_songs'), 'note')}${typeBtn('albums', t('ig_type_albums'), 'disc')}${L.singles ? typeBtn('singles', t('rtype_single_plural'), 'sparkle') : ''}${L.eps ? typeBtn('eps', t('rtype_ep_plural'), 'layout') : ''}${L.deluxes ? typeBtn('deluxes', t('rtype_deluxe_plural'), 'star') : ''}${L.appears ? typeBtn('appears', t('am_type_appears'), 'link') : ''}</div>
       ${share}
     </div>`}
     <p class="am-intro">${intro} <span>${esc(t(ch === 'all' ? 'am_tap_hist' : 'am_tap_run'))}</span></p>
@@ -31407,7 +31627,7 @@ function amRenderList() {
   box.innerHTML = shown.map((r, i) => {
     const meta = ch === 'all'
       ? chip('calendar', `${esc(t('am_th_first'))} <b>${fmt(new Date(r.first))}</b>`) + chip('clock', `${esc(t('am_th_last'))} <b>${fmt(new Date(r.last))}</b>`)
-      : `<button type="button" class="am-m am-m-link" onclick="goToPeriodFromArtistModal('${r.best.period}','${esc(r.best.key)}','${{ songs: 'songs', albums: 'album', singles: 'single', eps: 'ep' }[ty] || ''}')" title="${esc(t('am_open_chart'))}">${_amIco('trophy')}${esc(t(bestKey))} <b>${esc(r.best.label)}</b>${_amIco('next')}</button>` +
+      : `<button type="button" class="am-m am-m-link" onclick="goToPeriodFromArtistModal('${r.best.period}','${esc(r.best.key)}','${{ songs: 'songs', albums: 'album', singles: 'single', eps: 'ep', deluxes: 'deluxe' }[ty] || ''}')" title="${esc(t('am_open_chart'))}">${_amIco('trophy')}${esc(t(bestKey))} <b>${esc(r.best.label)}</b>${_amIco('next')}</button>` +
         chip('bars', `<b>${r.spells}</b> ${esc(tUnit(unitKey, r.spells))}`, t('am_on_chart')) +
         chip('headphones', `<b>${r.bestPlays}</b> ${esc(tUnit('plays', r.bestPlays))}`, t('am_best_plays_tip')) +
         (r.days ? chip('calendar', `<b>${r.days}</b>d`, t('am_th_days')) : '') +
@@ -33098,7 +33318,7 @@ function openArtistModal(artistName) {
      it ranks on its own singles / EPs chart and leaves the Albums list.
      A type with no marks for this artist gets no button. */
   const relLists = {};
-  for (const [listKey, rt] of [['singles', 'single'], ['eps', 'ep']]) {
+  for (const [listKey, rt] of [['singles', 'single'], ['eps', 'ep'], ['deluxes', 'deluxe']]) {
     const isRt = r => releaseTypeOf(r.name, r.artist) === rt;
     if (!AM_CHARTS.some(c => albumLists[c].some(isRt))) continue;
     relLists[listKey] = {};
@@ -33364,6 +33584,16 @@ function openAlbumModal(albumKey) {
           (curType === 'album' && !curPinned && !albIsComp && COMPILATION_TITLE_RE.test(albumName)
             ? `<button type="button" class="alb-rel-hint" title="${esc(t('rtype_bestof_hint_tip'))}" onclick="setAlbumReleaseType(${jsAlb},${jsArt},'bestof');const l=this.parentNode.querySelector('.alb-rel-type');if(l){l.querySelector('select').value='bestof';l.querySelector('.alb-rel-type-val').textContent=t('rtype_bestof')}this.remove()">${esc(t('rtype_bestof_hint_btn'))}</button>`
             : '') +
+          /* "Deluxe?" (step 9): an unmarked album that reads like a deluxe by
+             its title, or holds most of an earlier album's songs plus more.
+             Only a suggestion — one click marks it, with its main album. */
+          (() => {
+            if (curType !== 'album' || curPinned || albIsComp) return '';
+            const sugg = deluxeSuggestMain(albumKey);
+            if (!sugg && !_isDeluxeAlbum(albumName)) return '';
+            const mainName = sugg ? sugg.slice(0, sugg.lastIndexOf('|||')) : '';
+            return `<button type="button" class="alb-rel-hint" title="${esc(mainName ? t('rtype_deluxe_hint_tip_of', { album: mainName }) : t('rtype_deluxe_hint_tip'))}" onclick="setDeluxeMain(${jsAlb},${jsArt},${esc(JSON.stringify(mainName))});openAlbumModal(${esc(JSON.stringify(albumKey))})">${esc(t('rtype_deluxe_hint_btn'))}</button>`;
+          })() +
           (curType === 'single' && allTracksSorted.length >= 4
             ? `<button type="button" class="alb-rel-hint" title="${esc(t('rs_hint_tip', { n: allTracksSorted.length }))}" onclick="openReleaseSplitModal(${jsAlb},${jsArt})">${esc(t('rs_hint_btn'))}</button>`
             : ''));
@@ -33394,8 +33624,32 @@ function openAlbumModal(albumKey) {
        elsewhere it changes nothing. The date is written in the page's own
        font and the reader's language; the real date box is hidden behind
        "Change", which opens the browser's picker. */
+    /* "Deluxe of" (step 9): which album this deluxe belongs to. The user's
+       pick wins; until then the title's guess shows, marked as a guess. */
+    let deluxeRow = '';
+    if (!split && curType === 'deluxe') {
+      const ent = _rtMap()[releaseTypeKey(albumName, artistName)] || {};
+      const cur = deluxeMainKeyOf(albumKey);
+      const curName = cur ? cur.slice(0, cur.lastIndexOf('|||')) : '';
+      const cands = new Set();
+      for (const p of allPlays) {
+        if (!p.album || p.album === '—' || albumArtist(p) !== artistName || p.album === albumName) continue;
+        const ty = releaseTypeOf(p.album, artistName);
+        if (ty === 'album' || ty === 'bestof') cands.add(p.album);
+      }
+      const opts = `<option value="">${esc(t('rp_deluxe_pick'))}</option>` + [...cands].sort((a, b) => a.localeCompare(b))
+        .map(n => `<option value="${esc(n)}"${n === curName ? ' selected' : ''}>${esc(n)}</option>`).join('');
+      deluxeRow = rowHtml(t('rp_deluxe_of'),
+        `<label class="alb-rel-type${ent.m ? ' is-set' : ''}">
+           <span class="alb-rel-type-val">${esc(curName || t('rp_deluxe_pick'))}</span>
+           <svg class="alb-rel-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
+           <select aria-label="${esc(t('rp_deluxe_of'))}" onchange="setDeluxeMain(${jsAlb},${jsArt},this.value);openAlbumModal(${esc(JSON.stringify(albumKey))})">${opts}</select>
+         </label>` + (curName && !ent.m ? `<small class="alb-rel-dline">${esc(t('rp_deluxe_guess'))}</small>` : ''));
+    }
+
     let dateRow = '';
-    if (rolledSingles.length && rollupOn(RU_PERIOD)) {
+    // Any release counted toward this album (singles, EPs, a deluxe…) — step 9
+    if (rollupOn(RU_PERIOD) && albumChartStartInfo(albumKey)) {
       const info = albumChartStartInfo(albumKey);
       if (info && isFinite(info.ms)) {
         const jsKey = esc(JSON.stringify(albumKey));
@@ -33422,7 +33676,7 @@ function openAlbumModal(albumKey) {
     </label>
     <div class="alb-rel-panel">
       <div class="alb-rel-h">${esc(t('rp_title'))}</div>
-      ${typeRow}${ownRow}${dateRow}
+      ${typeRow}${deluxeRow}${ownRow}${dateRow}
     </div>` +
     /* A merged total has to say so, or the page silently disagrees with the
        chart the user came from. "See" lists the singles it counted, each one
@@ -53555,7 +53809,7 @@ async function _awardsGetCandidates(catDef, eligStart, eligEnd, log) {
   if (f === 'deluxe') {
     const m = {};
     for (const p of inWin) {
-      if (!p.album || !_isDeluxeAlbum(p.album)) continue;
+      if (!p.album || !isDeluxeRelease(p.album, _pa(p))) continue;
       const k = _ak(p);
       if (!m[k]) m[k] = { album: p.album, artist: _pa(p), plays: 0 };
       m[k].plays++;
@@ -55800,7 +56054,7 @@ function _awardsPickerPlayFits(p, f = _awardsPickerCatFilter) {
   // The album guard comes first so the fake play _awardsPickerHasFit() probes with
   // answers false instead of reaching releaseTypeOf() with nothing to look up.
   if (f === 'soundtrack') return !!p.album && releaseTypeOfPlay(p) === 'soundtrack';
-  if (f === 'deluxe')     return !!p.album && _isDeluxeAlbum(p.album);
+  if (f === 'deluxe')     return !!p.album && isDeluxeRelease(p.album, albumArtist(p));
   if (_AWARDS_PLAY_TESTS[f]) return _AWARDS_PLAY_TESTS[f](p);
   // Half the answer — the pop half is genre, so it waits for _awardsPickerItemFits().
   if (f === 'pop_solo')   return !_isCollab(p);
@@ -60841,7 +61095,7 @@ function stNo1Reigns(type, unit) {
   // Singles and EPs live in the albums run: while a type is separated, that
   // run ranks each bucket on its own (an album #1, a singles #1, an EPs #1
   // every week), so keep only the rows of the bucket asked for
-  const isRel = type === 'albums' || type === 'single' || type === 'ep';
+  const isRel = type === 'albums' || type === 'single' || type === 'ep' || type === 'deluxe';
   const bucket = type === 'albums' ? 'album' : type;
   const res = full && full.result && full.result[isRel ? 'albums' : type];
   if (!res) return [];
@@ -60896,7 +61150,7 @@ function stRenderNumberOnes() {
   sec.style.display = '';
 
   // Singles / EPs only while that type is separated; back to Songs if not
-  if ((stNo1Type === 'single' || stNo1Type === 'ep') && !isTypeSeparated(stNo1Type)) stNo1Type = 'songs';
+  if ((stNo1Type === 'single' || stNo1Type === 'ep' || stNo1Type === 'deluxe') && !isTypeSeparated(stNo1Type)) stNo1Type = 'songs';
   const type = stNo1Type;
   // Weekly or daily #1s, in both the year and the month view (the year got
   // the Daily switch on 2026-11-06; "Show all" keeps the long list short)
@@ -60914,7 +61168,7 @@ function stRenderNumberOnes() {
   let h = '<div class="dc-seg st-no1-seg" role="group" aria-label="' + esc(t('d100_no1_title')) + '">' +
     // + Singles / EPs for whoever charts them separately (Settings → Charts)
     ['songs', 'artists', 'albums'].concat(separatedTypes()).map(ty =>
-      `<button type="button" class="${ty === type ? 'active' : ''}" aria-pressed="${ty === type}" onclick="stSetNo1Type('${ty}')">${esc(t(ty === 'single' || ty === 'ep' ? 'rtype_' + ty + '_plural' : 'd100_type_' + ty))}</button>`).join('') +
+      `<button type="button" class="${ty === type ? 'active' : ''}" aria-pressed="${ty === type}" onclick="stSetNo1Type('${ty}')">${esc(t(ty === 'single' || ty === 'ep' || ty === 'deluxe' ? 'rtype_' + ty + '_plural' : 'd100_type_' + ty))}</button>`).join('') +
     '</div>';
   // Weekly / Daily number ones (year and month views)
   {
@@ -61700,7 +61954,7 @@ function stRenderTopCharts(plays) {
   }
   const typesEl = document.getElementById('stTopReleaseTypes');
   if (typesEl) {
-    const TYPE_TITLE = { single: 'st_top_singles', ep: 'st_top_eps' };
+    const TYPE_TITLE = { single: 'st_top_singles', ep: 'st_top_eps', deluxe: 'st_top_deluxes' };
     const types = separatedTypes().filter(typ => buckets[typ] && buckets[typ].length);
     typesEl.innerHTML = types.map(typ => `<div class="st-sub st-cf-section">
         <div class="st-sub-title">${esc(t(TYPE_TITLE[typ]))}</div>
