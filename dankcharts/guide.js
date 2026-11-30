@@ -32,7 +32,7 @@
   'use strict';
 
   // Bump when the lesson files or the pictures change (it's their ?v=)
-  const GUIDE_V = '41';
+  const GUIDE_V = '42';
   const STORE = 'dc_guide_progress';
   const LANG_FILES = ['es', 'pt-BR', 'pt-PT'];
 
@@ -323,6 +323,13 @@
     'set.lang':      { lesson: 'settings', click: '.lang-btn:not(.active)' },
     'set.backup':    { lesson: 'settings', fn: 'backupsDownload' },
     'set.nt':        { lesson: 'settings', open: '#ntModal' },
+    // Releases & album counting (ALBUM-ROLLUP-PLAN step 12)
+    'ru.open':       { lesson: 'releases', fn: 'switchSettingsTab', test: a => a[0] === 'releases' },
+    'ru.apart':      { lesson: 'releases', fn: 'setReleaseSeparationFromUI', test: a => a[1] === 'apart' },
+    'ru.preview':    { lesson: 'releases', fn: 'rollupAskThenApply' },
+    'ru.deluxe':     { lesson: 'releases', fn: 'setDeluxeMain' },
+    'ru.album':      { lesson: 'releases', fn: 'openAlbumModal' },
+    'ru.setup':      { lesson: 'releases', fn: 'ruApplySetup' },
     // Getting started: the old Start Here checklist, one challenge per step.
     // start.data is ticked by itself once plays are loaded (checkStart)
     'start.data':    { lesson: 'start' },
@@ -493,6 +500,12 @@
     'set.lang':      { ring: '#langGroupBtn' },
     'set.backup':    { prep: ['openSourceModal'], ring: '#setTabProfile' },
     'set.nt':        { ring: '#acctGroupBtn, .tb-signin-btn' },
+    'ru.open':       { prep: ['openSourceModal'], ring: '#setTabReleases' },
+    'ru.apart':      { prep: ['openSourceModal'], ring: '#setTabReleases' },
+    'ru.preview':    { prep: ['ruOpenSettings'], ring: '#rollupGroup' },
+    'ru.deluxe':     { nav: 'week', ring: '#albumsSection' },
+    'ru.album':      { nav: 'week', ring: '#albumsSection' },
+    'ru.setup':      { ring: '.gd-ru-setups' },
     'start.data':    { ring: '#configureSourceBtn' },
     'start.chart':   { ring: '.tb-tab[data-go="charts"], .bt-tab[data-go="charts"]' },
     'start.tour':    { ring: '#gdStartTour' },
@@ -869,7 +882,7 @@
   // Lessons with a drawing of their own. It wins over the tab's icon, so the
   // two weekly-chart side lessons (Around the chart, the windows) don't repeat
   // the Weekly strip.
-  const LESSON_GICO = { start: 'start', settings: 'settings', around: 'around', windows: 'windows' };
+  const LESSON_GICO = { start: 'start', settings: 'settings', around: 'around', windows: 'windows', releases: 'disc' };
   function lessonIco(ls, cls) {
     const g = LESSON_GICO[ls.id];
     if (g && typeof window.dcGlowIco === 'function') return window.dcGlowIco(g, cls);
@@ -956,6 +969,82 @@
   const plays = () => (typeof allPlays !== 'undefined' && allPlays) || [];
 
   /* ── Getting started: your setup, live ── */
+  /* ── Releases & album counting: the live part (ALBUM-ROLLUP-PLAN step 12)
+     The "Sunrise" example cards, the ready-made setups (each opens the app's
+     preview window through ruApplySetup) and the searchable "what I see →
+     why" list, whose buttons open the right setting. Words come from
+     lessons.releases.live in GL_TEXT (filled with the app's own labels). */
+  function rollupHTML() {
+    const L = tx('lessons.releases.live') || {};
+    const f = x => fill(x);
+    const cards = (L.cards || []).map(c => `<article class="gd-ru-card">
+        <h5>${h(f(c.t))}</h5><p>${h(f(c.p))}</p>
+        ${c.rows ? `<table class="gd-ru-tbl"><thead><tr><th></th><th>${h(f(L.col_before))}</th><th>${h(f(L.col_after))}</th></tr></thead><tbody>${
+          c.rows.map(r => `<tr><td>${h(f(r[0]))}</td><td>${h(r[1])}</td><td class="${r[1] !== r[2] ? 'chg' : ''}">${h(r[2])}</td></tr>`).join('')}</tbody></table>` : ''}
+      </article>`).join('');
+    const appT = k => (typeof window.t === 'function' ? window.t(k) : k);
+    const setups = (L.setups || []).map(id => `<div class="gd-ru-setup">
+        <div><strong>${h(appT('ru_setup_' + id))}</strong><p>${h(appT('ru_setup_' + id + '_note'))}</p></div>
+        <button type="button" class="dc-btn dc-btn-normal dc-btn-sm" data-ru-setup="${h(id)}">${h(f(L.use_btn))}</button></div>`).join('');
+    const scen = (L.scenarios || []).map(x => `<li class="gd-ru-sc" data-ru-q="${h((f(x.t) + ' ' + f(x.a) + ' ' + (x.k || '')).toLowerCase())}">
+        <strong>${h(f(x.t))}</strong><p>${h(f(x.a))}</p>
+        ${x.o ? `<button type="button" class="dc-btn dc-btn-plain dc-btn-sm" data-ru-open="${h(x.o)}">${h(f(L.open_btn))} →</button>` : ''}</li>`).join('');
+    return `<section class="gd-ru" aria-label="${h(f(L.cards_title))}">
+      <div class="gd-ru-head"><h4>${h(f(L.cards_title))}</h4><p>${h(f(L.cards_sub))}</p></div>
+      <div class="gd-ru-cards">${cards}</div>
+      <div class="gd-ru-head"><h4>${h(f(L.setups_title))}</h4><p>${h(f(L.setups_sub))}</p></div>
+      <div class="gd-ru-setups">${setups}</div>
+      <div class="gd-ru-head"><h4>${h(f(L.scen_title))}</h4><p>${h(f(L.scen_sub))}</p></div>
+      <input type="search" class="gd-ru-search" placeholder="${h(f(L.scen_ph))}" aria-label="${h(f(L.scen_title))}">
+      <ul class="gd-ru-scs">${scen}</ul>
+      <p class="gd-ru-none" hidden>${h(f(L.scen_none))}</p>
+    </section>`;
+  }
+  // The settings row a scenario is about
+  function ruRowFor(o) {
+    if (o === 'singles') return document.querySelector('#rollupGroup .rt-sep-row');
+    if (o === 'types') { const b = document.querySelector('[data-sep="single"]'); return b ? b.closest('.set-row') : null; }
+    return document.querySelector('#ruRows [data-ru-row="' + o + '"]');
+  }
+  // Wires the live part: setups, "open this setting", the search
+  function bindRollup() {
+    $$('[data-ru-setup]', host).forEach(b => b.addEventListener('click', () => {
+      if (typeof window.ruApplySetup === 'function') window.ruApplySetup(b.dataset.ruSetup);
+    }));
+    $$('[data-ru-open]', host).forEach(b => b.addEventListener('click', () => {
+      const o = b.dataset.ruOpen;
+      if (o.indexOf('setup:') === 0) { if (typeof window.ruApplySetup === 'function') window.ruApplySetup(o.slice(6)); return; }
+      if (o === 'album') {
+        const nb = document.querySelector('#periodNav button[data-period="week"]');
+        if (nb) nb.click();
+        if (typeof window.setChartTypeView === 'function') window.setChartTypeView('albums');
+        return;
+      }
+      if (typeof window.ruOpenSettings !== 'function') return;
+      window.ruOpenSettings();
+      // Flash the row it's about (the "found" glow the settings search uses)
+      setTimeout(() => {
+        const row = ruRowFor(o);
+        if (!row) return;
+        row.scrollIntoView({ block: 'center' });
+        row.classList.toggle('set-found', false); void row.offsetWidth; row.classList.toggle('set-found', true);
+        setTimeout(() => row.classList.toggle('set-found', false), 1900);
+      }, 400);
+    }));
+    const box = $('.gd-ru-search', host);
+    if (box) box.addEventListener('input', () => {
+      const words = box.value.trim().toLowerCase().split(' ').filter(Boolean);
+      let n = 0;
+      $$('.gd-ru-sc', host).forEach(li => {
+        const hit = words.every(w => li.dataset.ruQ.includes(w));
+        li.hidden = !hit;
+        if (hit) n++;
+      });
+      const none = $('.gd-ru-none', host);
+      if (none) none.hidden = n > 0;
+    });
+  }
+
   function setupHTML() {
     const G = cgAll(), n = plays().length, loc = lang();
     const src = typeof getDataSource === 'function' ? getDataSource() : '';
@@ -1316,7 +1405,7 @@
           </div>
           <div class="gd-lhead-ring">${ring(st.pct, 76)}</div>
         </header>
-        ${ls.live === 'setup' ? setupHTML() : ''}
+        ${ls.live === 'setup' ? setupHTML() : ''}${ls.live === 'rollup' ? rollupHTML() : ''}
         <div class="gd-jump" role="navigation">
           <a href="#gd-screen">${h(ui('sec_screen'))}</a><a href="#gd-howto">${h(ui('sec_howto'))}</a>
           <a href="#gd-options">${h(ui('sec_options'))}</a><a href="#gd-try">${h(ui('sec_try'))}</a><a href="#gd-quiz">${h(ui('sec_quiz'))}</a>
@@ -1353,6 +1442,7 @@
   }
 
   function bindLesson(ls) {
+    if (ls.live === 'rollup') bindRollup();
     $$('[data-act="settings"]', host).forEach(b => b.addEventListener('click', () => { if (typeof window.openSourceModal === 'function') window.openSourceModal(); }));
     $$('[data-act="tour"]', host).forEach(b => b.addEventListener('click', () => { if (typeof window.dcStartChartsGuideTour === 'function') window.dcStartChartsGuideTour(); }));
     $('[data-hub]', host).addEventListener('click', () => { view.page = 'hub'; renderHub('lessons'); try { history.replaceState(null, '', '#t=chartsguide'); } catch (e) {} });

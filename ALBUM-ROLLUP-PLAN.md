@@ -813,6 +813,17 @@ For switches 9–11: one song on a single, two EPs and two albums (the
     lines); every rule held.
 12. Charts Guide lesson "Releases & album counting" (see below), in all four
     languages, with its scenario search.
+    **Built 2026-11-30:** lesson `releases` (setup area) in guide-lessons.js
+    + es / pt-BR / pt-PT: 3 scenes from new shots (ru-group, ru-ask with a
+    sample single marked so the preview has numbers, ru-types), 3 how-tos,
+    the switches as options with their defaults, 6 challenges (ru.open,
+    ru.apart, ru.preview, ru.deluxe, ru.album, ru.setup), 4 quiz questions
+    on the "Sunrise" numbers. live: 'rollup' (guide.js rollupHTML) draws 15
+    example cards with before/after tables, the 5 ready-made setups (each
+    opens the preview through ruApplySetup) and the 24 scenarios with a
+    search and "Open this setting" (opens Settings and flashes the row).
+    Screen check: 4 languages × desktop / phone, nothing wider than the
+    screen, search filters, the open button lands on the right row.
 13. Billboard defaults for new users + saving current users' settings,
     Friday week, the update window / Notifications entry / Releases dot,
     and the setup guide step (see "Billboard defaults and the rollout").

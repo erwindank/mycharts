@@ -1183,6 +1183,43 @@ window.GL = {
       quiz: [ { id: 'q1', answer: 2 }, { id: 'q2', answer: 0 }, { id: 'q3', answer: 1 } ],
       tips: [ ['set-search', 'result', 'set.search'], ['set-theme', 'panel', 'set.theme'], ['set-profile', 'backups', 'set.backup'],
         ['set-acct', 'nt', 'set.nt'] ]
+    },
+    /* ── Lesson 18: Releases & album counting (ALBUM-ROLLUP-PLAN step 12) ──
+       Settings → Releases → Album Counting, the preview window and the
+       album page's release panel; live: 'rollup' draws the "Sunrise"
+       example cards, the ready-made setups and the scenario search
+       (guide.js rollupHTML), from lessons.releases.live in GL_TEXT. */
+    { id: 'releases', area: 'setup', nav: null, mins: 9, cover: 'ru-group', live: 'rollup',
+      scenes: [
+        { id: 'group', shot: 'ru-group', spots: ['title', 'singles', 'eps', 'deluxe', 'persong', 'pick', 'early', 'cert', 'best', 'share', 'single'] },
+        { id: 'ask', shot: 'ru-ask', spots: ['title', 'warn', 'preview', 'cancel', 'ok'] },
+        { id: 'types', shot: 'ru-types', spots: ['singles', 'eps', 'deluxe'] }
+      ],
+      howto: [
+        { id: 'turnon', challenge: 'ru.preview', slides: [
+          { shot: 'ru-types', spot: 'singles' }, { shot: 'ru-group', spot: 'singles' }, { shot: 'ru-ask', spot: 'preview' },
+          { shot: 'ru-ask', spot: 'ok' } ] },
+        { id: 'deluxe', challenge: 'ru.deluxe', slides: [
+          { shot: 'ru-types', spot: 'deluxe' }, { shot: 'ru-group', spot: 'deluxe' }, { shot: 'ru-ask', spot: 'preview' } ] },
+        { id: 'back', challenge: 'ru.setup', slides: [
+          { shot: 'ru-group', spot: 'title' }, { shot: 'ru-ask', spot: 'warn' }, { shot: 'ru-ask', spot: 'cancel' } ] }
+      ],
+      options: [
+        { id: 'switches', items: [
+          { id: 'singles', shot: 'ru-group', spot: 'singles', def: '{{t:rollup_off}}' },
+          { id: 'eps', shot: 'ru-group', spot: 'eps', def: '{{t:rollup_off}}' },
+          { id: 'deluxe', shot: 'ru-group', spot: 'deluxe', def: '{{t:ru_opt_dlx_own}}' },
+          { id: 'persong', shot: 'ru-group', spot: 'persong', def: '{{t:ru_opt_off}}' },
+          { id: 'pick', shot: 'ru-group', spot: 'pick', def: '{{t:ru_opt_most}}' },
+          { id: 'early', shot: 'ru-group', spot: 'early', def: '{{t:ru_opt_early_count}}' },
+          { id: 'cert', shot: 'ru-group', spot: 'cert', def: '{{t:ru_opt_cert_follow}}' },
+          { id: 'best', shot: 'ru-group', spot: 'best', def: '{{t:ru_opt_yes}}' },
+          { id: 'share', shot: 'ru-group', spot: 'share', def: '{{t:ru_opt_off}}' },
+          { id: 'single', shot: 'ru-group', spot: 'single', def: '{{t:rollup_off}}' } ] }
+      ],
+      challenges: ['ru.open', 'ru.apart', 'ru.preview', 'ru.deluxe', 'ru.album', 'ru.setup'],
+      quiz: [ { id: 'q1', answer: 1 }, { id: 'q2', answer: 2 }, { id: 'q3', answer: 0 }, { id: 'q4', answer: 1 } ],
+      tips: [ ['ru-group', 'singles', 'ru.preview'], ['ru-ask', 'preview', 'ru.preview'], ['ru-types', 'deluxe', 'ru.deluxe'] ]
     }
   ]
 };
@@ -5060,6 +5097,164 @@ window.GL_TEXT.en = {
         'Download a backup file now and then from {{t:set_title}} → {{t:set_tab_profile}}.',
         'Signed in, your picture shows a dot when something new is in {{t:nt_title}}.'
       ]
+    },
+    releases: {
+      title: 'Releases & album counting',
+      promise: 'Decide how plays from singles, EPs and deluxe editions count toward their album — see every change before it happens, and put it all back any time.',
+      scenes: {
+        group: { title: '{{t:ru_group_title}}', spots: {
+          title: ['{{t:ru_group_title}}', 'Every switch that decides which releases a play also counts for. Your plays themselves never change.'],
+          singles: ['{{t:rollup_label}}', '{{t:rollup_off}}, {{t:rollup_modal}} or {{t:rollup_charts}}. The charts level needs singles off the albums chart.'],
+          eps: ['{{t:ru_row_eps}}', 'The same three levels for EPs.'],
+          deluxe: ['{{t:ru_row_deluxe}}', '{{t:ru_opt_dlx_own}}, {{t:ru_opt_dlx_all}}, {{t:ru_opt_dlx_new}} or {{t:ru_opt_dlx_merge}}.'],
+          persong: ['{{t:ru_row_persong}}', 'A two-song single can feed two albums.'],
+          pick: ['{{t:ru_row_pick}}', '{{t:ru_opt_most}} or {{t:ru_opt_first}}.'],
+          early: ['{{t:ru_row_early}}', 'For All-Time, plaques and the album page. Weekly charts never count them.'],
+          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} or {{t:ru_opt_cert_never}}.'],
+          best: ['{{t:ru_row_best}}', 'Best-ofs you marked, and Various Artists compilations.'],
+          share: ['Sharing between releases', 'Singles, EPs and albums can share a song’s plays. All off unless you turn them on.'],
+          single: ['{{t:ru_row_single_all}}', 'A single counts its songs’ plays from every release.']
+        } },
+        ask: { title: 'The preview window', spots: {
+          title: ['What you’re changing', 'Shown before anything moves on your charts.'],
+          warn: ['The warning', 'What this switch does to your charts, in plain words.'],
+          preview: ['{{t:ru_pv_head}}', 'Counted from your own library: albums up and down, plaques, weeks with another #1, and the biggest changes.'],
+          cancel: ['{{t:ru_ask_cancel}}', 'Nothing changes. Esc does the same.'],
+          ok: ['{{t:ru_ask_ok}}', 'Applies it. You can always switch back.']
+        } },
+        types: { title: '{{t:set_tab_releases}}', spots: {
+          singles: ['{{t:rtype_sep_singles}}', '{{t:rtype_sep_with}}, {{t:rtype_sep_apart}} (their own chart) or {{t:rtype_sep_out}}.'],
+          eps: ['{{t:rtype_sep_eps}}', 'The same for EPs.'],
+          deluxe: ['{{t:rtype_sep_deluxes}}', 'For releases you marked {{t:rtype_deluxe}} on their album page.']
+        } }
+      },
+      howto: {
+        turnon: { title: 'Count singles on the album charts', slides: [
+          'Set {{t:rtype_sep_singles}} to {{t:rtype_sep_apart}} or {{t:rtype_sep_out}}.',
+          'Pick {{t:rollup_charts}}.',
+          'Read what would change in your own library.',
+          'Press {{t:ru_ask_ok}} — or {{t:ru_ask_cancel}} and nothing moves.'
+        ] },
+        deluxe: { title: 'Count a deluxe edition', slides: [
+          'On the deluxe’s album page, set its type to {{t:rtype_deluxe}} and pick its album ({{t:rp_deluxe_of}}).',
+          'Choose what a deluxe counts.',
+          'Check the preview, then apply.'
+        ] },
+        back: { title: 'Put it all back', slides: [
+          'Open {{t:ru_group_title}}, or pick {{t:ru_setup_before}} below in this lesson.',
+          'The window shows what goes back.',
+          'Nothing was ever written to your plays, your sheet or Last.fm, so every number returns exactly.'
+        ] }
+      },
+      options: {
+        switches: { title: '{{t:ru_group_title}}', items: {
+          singles: ['{{t:rollup_label}}', 'Off until you turn it on.'],
+          eps: ['{{t:ru_row_eps}}', 'Same levels as singles.'],
+          deluxe: ['{{t:ru_row_deluxe}}', 'Needs releases marked {{t:rtype_deluxe}}.'],
+          persong: ['{{t:ru_row_persong}}', 'Per song, or the whole single.'],
+          pick: ['{{t:ru_row_pick}}', 'Fix a wrong pick with the album’s start date.'],
+          early: ['{{t:ru_row_early}}', 'Weekly charts always wait for the album.'],
+          cert: ['{{t:ru_row_cert}}', 'Every plaque reads the same setting.'],
+          best: ['{{t:ru_row_best}}', 'Mark a best-of on its album page.'],
+          share: ['Sharing between releases', 'Singles → EPs and deluxes, EPs ↔ EPs, albums ↔ albums.'],
+          single: ['{{t:ru_row_single_all}}', 'The song charts never change.']
+        } }
+      },
+      challenges: {
+        'ru.open': ['Open {{t:set_tab_releases}}', '{{t:set_title}} → {{t:set_tab_releases}}.'],
+        'ru.apart': ['Set a type {{t:rtype_sep_apart}}', 'Singles, EPs or deluxe editions get their own chart.'],
+        'ru.preview': ['Read a preview', 'Change any album counting switch and look at what would change.'],
+        'ru.deluxe': ['Mark a deluxe edition', 'On its album page: {{t:rp_type}} → {{t:rtype_deluxe}}, then {{t:rp_deluxe_of}}.'],
+        'ru.album': ['Open an album page', 'Look for the line that says what it counts.'],
+        'ru.setup': ['Try a ready-made setup', 'Pick one below and read its preview (you can cancel).']
+      },
+      quiz: {
+        q1: ['“Sunrise”: the single has 50 plays, album X 30. Singles count at {{t:rollup_charts}}. What is album X’s total?',
+          ['30', '80', '50'],
+          'The album keeps its own 30 and also counts the single’s 50 — the single keeps its own 50 too.'],
+        q2: ['You turn on {{t:ru_row_share_singles}}. EP B had 20 plays of “Sunrise”, the single 50. How many does EP B count now?',
+          ['20', '50', '70'],
+          'EP B keeps its own 20 and also counts the single’s 50. It never counts plays that EP A got from somewhere else (the one-step rule).'],
+        q3: ['Why can’t an album chart in a week before it came out?',
+          ['Weekly, monthly and yearly charts only count a single’s plays from the album’s start date on', 'Because plaques are off', 'It can, if you turn on every switch'],
+          'Running totals (All-Time, plaques) may count the lead single’s early plays; period charts never do.'],
+        q4: ['You turn everything back off. What happens to your charts?',
+          ['Some plaques stay', 'Every number goes back exactly — nothing was written to your plays', 'Your plays are deleted'],
+          'The switches only change what a play counts for, never the play itself.']
+      },
+      tips: [
+        'Before anything moves, the preview window shows what would change in your own library.',
+        'A wrong album got the plays? Change that album’s start date on its page.',
+        'Mark deluxe editions on their album page, and pick which album they belong to.'
+      ],
+      // Drawn by guide.js rollupHTML() (live: 'rollup')
+      live: {
+        cards_title: 'The ideas, with one example',
+        cards_sub: 'One made-up song, “Sunrise”: a single with 50 plays, EP A 80, EP B 20, album X 30 and album Y 10. Every card shows its numbers before and after.',
+        col_before: 'Before', col_after: 'After',
+        cards: [
+          { t: 'Release types', p: 'Mark a release as a single, EP, deluxe edition, live album, soundtrack or best-of on its album page. Singles, EPs and deluxes can each be set to {{t:rtype_sep_with}}, {{t:rtype_sep_apart}} (their own chart) or {{t:rtype_sep_out}}.' },
+          { t: 'Page only or charts too', p: 'With “{{t:rollup_modal}}”, only the album’s own page shows the bigger total. With “{{t:rollup_charts}}”, the charts, records and plaques use it too — that needs the type off the albums chart, or the same plays would rank twice.',
+            rows: [['Album X on its page', '30', '80'], ['Album X on the chart (page only)', '30', '30'], ['Album X on the chart (charts too)', '30', '80']] },
+          { t: 'The one-step rule', p: 'Every play counts once for the release it was played from, and at most once for each other release. A release only passes on its own plays — never a total that already holds someone else’s — so no play is ever counted twice anywhere.' },
+          { t: '{{t:ru_row_eps}}', p: 'An EP’s plays also count for its album, like a single’s.',
+            rows: [['Album X', '30', '130'], ['EP A', '80', '80']] },
+          { t: '{{t:ru_row_persong}} · {{t:ru_row_pick}}', p: 'A single with two songs on two albums can feed both. When a song is on two albums, the most-played one or the first one out gets the plays. Say album Y came out first:',
+            rows: [['Album X ({{t:ru_opt_most}})', '30', '80'], ['Album Y ({{t:ru_opt_first}})', '10', '60']] },
+          { t: '{{t:ru_row_early}}', p: 'Say 20 of the single’s plays came before album X was out. Weekly charts never count those; All-Time and plaques do unless you pick {{t:ru_opt_early_from}}.',
+            rows: [['Album X, All-Time ({{t:ru_opt_early_count}})', '80', '80'], ['Album X, All-Time ({{t:ru_opt_early_from}})', '80', '60']] },
+          { t: '{{t:ru_row_best}}', p: 'A greatest hits with “Sunrise” comes out later. {{t:ru_opt_best_from}}: the studio album keeps the plays from before it, the best-of gets the ones after — one or the other, never both. Say 15 came after:',
+            rows: [['Album X', '80', '65'], ['Greatest Hits', '0', '15']] },
+          { t: '{{t:ru_row_cert}}', p: '{{t:ru_opt_cert_follow}}: plaques count what the charts count. {{t:ru_opt_cert_always}}: also plays added only on album pages. {{t:ru_opt_cert_never}}: each release on its own plays. Every plaque in the app reads this one setting.' },
+          { t: '{{t:ru_row_deluxe}}', p: 'Album X (Deluxe) has 40 plays of songs that are also on X, and 12 of a bonus song.',
+            rows: [['X / Deluxe — {{t:ru_opt_dlx_own}}', '30 / 52', '30 / 52'], ['X / Deluxe — {{t:ru_opt_dlx_all}}', '30 / 52', '70 / 52'], ['X / Deluxe — {{t:ru_opt_dlx_new}}', '30 / 52', '70 / 12'], ['X / Deluxe — {{t:ru_opt_dlx_merge}}', '30 / 52', '82 / —']] },
+          { t: '{{t:ru_row_share_singles}}', p: 'The single’s 50 also count for every EP and deluxe with the song.',
+            rows: [['EP A', '80', '130'], ['EP B', '20', '70']] },
+          { t: '{{t:ru_row_share_eps}}', p: 'EPs with the same song give each other their own plays — only their own.',
+            rows: [['EP A', '130', '150'], ['EP B', '70', '150']] },
+          { t: '{{t:ru_row_share_albums}}', p: 'With {{t:ru_opt_all_albums}}, both albums hold every play of the song, each counted once. {{t:ru_opt_duets}} only shares a song between two lead artists’ own albums.',
+            rows: [['Album X', '180', '190'], ['Album Y', '10', '190']] },
+          { t: '{{t:ru_row_single_all}}', p: 'Each song on the single also counts its plays from every other release. The B-side keeps its own. On weekly charts only from the single’s own start date.',
+            rows: [['Single “Sunrise”', '50', '190'], ['Song “Sunrise” (never changes)', '190', '190']] },
+          { t: 'The start date', p: 'An album’s start date is the date you typed on its page, else one found online, else its first play. It decides when a single starts helping on weekly charts — and which album is “first out”. A wrong one? Change it on the album page.' },
+          { t: 'Turning it off', p: 'Nothing is ever written to your plays, your sheet or Last.fm. Switch anything back and every chart, run, record and plaque returns exactly. Artist totals, plays per day, the Dank 100 and Raw Data never change at all.' }
+        ],
+        setups_title: 'Ready-made setups',
+        setups_sub: 'One click sets every switch. You always see the preview first, and can cancel.',
+        setups: ['before', 'billboard', 'deluxe', 'everything', 'pageonly'],
+        use_btn: 'Use this',
+        scen_title: 'What I see — and why',
+        scen_sub: 'Search what you noticed on your charts.',
+        scen_ph: 'e.g. twice, missing, wrong album, plaque…',
+        scen_none: 'Nothing matches. Try another word.',
+        open_btn: 'Open this setting',
+        scenarios: [
+          { t: 'My single’s plays don’t show on the album.', a: '{{t:rollup_label}} is {{t:rollup_off}}, or the song isn’t on any album in your library.', k: 'missing single album off', o: 'singles' },
+          { t: 'The album shows the single’s plays on its page but not on the chart.', a: 'It’s set to {{t:rollup_modal}}. For the charts pick {{t:rollup_charts}} — that needs singles {{t:rtype_sep_apart}} or {{t:rtype_sep_out}}.', k: 'page chart missing', o: 'singles' },
+          { t: 'The same song shows twice on the Albums chart.', a: 'A single or EP sits {{t:rtype_sep_with}} the albums. Set it {{t:rtype_sep_apart}} or {{t:rtype_sep_out}}.', k: 'twice double duplicate', o: 'types' },
+          { t: 'My EP got the single’s plays instead of the album.', a: 'It can’t any more: only real albums take a single’s plays. If you want EPs to get them too, turn on {{t:ru_row_share_singles}}.', k: 'ep wrong album single', o: 'shareSingles' },
+          { t: 'Two EPs climbed from the same single.', a: '{{t:ru_row_share_singles}} is on: the single counts for every EP with the song.', k: 'two eps twice share', o: 'shareSingles' },
+          { t: 'Two albums share the same plays — is that right?', a: 'Only with {{t:ru_row_share_albums}} on ({{t:ru_opt_duets}} or {{t:ru_opt_all_albums}}).', k: 'two albums share twice', o: 'shareAlbums' },
+          { t: 'My album charted before it came out, or its debut week is wrong.', a: 'Its start date is off. Change it on the album page ({{t:rp_charts}}).', k: 'debut early start date wrong week', o: 'album' },
+          { t: 'The wrong album got the plays (studio album vs greatest hits).', a: 'Try {{t:ru_row_pick}} → {{t:ru_opt_first}}, mark the greatest hits as a best-of, or fix the album’s start date.', k: 'wrong album greatest hits pick', o: 'pick' },
+          { t: 'A greatest hits is climbing with my single’s plays.', a: 'Set {{t:ru_row_best}} to {{t:ru_opt_best_from}} or {{t:ru_opt_no}}.', k: 'greatest hits best-of compilation', o: 'best' },
+          { t: 'My deluxe and my album both chart with the same songs.', a: 'Pick {{t:ru_opt_dlx_new}} or {{t:ru_opt_dlx_merge}} in {{t:ru_row_deluxe}}, or set deluxe editions {{t:rtype_sep_apart}}.', k: 'deluxe twice album both', o: 'deluxe' },
+          { t: 'My deluxe is tiny and never charts.', a: 'It’s on {{t:ru_opt_dlx_new}}: it only counts its bonus songs. Pick {{t:ru_opt_dlx_all}} or {{t:ru_opt_dlx_own}}.', k: 'deluxe small tiny missing', o: 'deluxe' },
+          { t: 'A plaque appeared out of nowhere after I flipped a switch.', a: 'The switch added plays to that release. It’s quiet on purpose: no notification for plaques a switch creates.', k: 'plaque certification new appeared', o: 'cert' },
+          { t: 'A plaque disappeared after I turned a switch off.', a: 'It came from plays the switch had added. Turn it back on, or set {{t:ru_row_cert}} to {{t:ru_opt_cert_always}}.', k: 'plaque gone disappeared lost', o: 'cert' },
+          { t: 'The album window total is different from the chart row.', a: 'Something counts at page level only (a type set {{t:rtype_sep_with}} albums). The window says what reaches the charts.', k: 'different total window chart', o: 'singles' },
+          { t: 'The album total is lower than single + album added up.', a: '{{t:ru_row_early}} is set to {{t:ru_opt_early_from}}: plays from before the album came out don’t count.', k: 'lower total early before', o: 'early' },
+          { t: 'Chart runs or #1s changed in old weeks.', a: 'A switch that reaches the charts moves every week it touches, from each album’s start date on. Switch it back and they return exactly.', k: 'old weeks runs number ones changed', o: 'singles' },
+          { t: 'An award nominee’s plays changed (and my picks stayed).', a: 'Nominee counts follow the switches; winners you picked are never changed.', k: 'awards nominee grammys', o: 'singles' },
+          { t: 'My Dank 100 numbers don’t follow my switches.', a: 'On purpose: the shared chart counts every member’s albums the same way, by their own plays.', k: 'dank 100 shared', o: '' },
+          { t: 'My other device shows different charts.', a: 'Sign in on both: the switches and marks sync with your account.', k: 'device sync different', o: '' },
+          { t: 'The Tracks list doesn’t add up to the album total.', a: 'It should — shared plays show on each song’s row. If not, a release may be marked wrong; check its type.', k: 'tracks total add up', o: 'album' },
+          { t: 'My single’s numbers are the same as the song’s.', a: '{{t:ru_row_single_all}} is on: the single counts every play of its songs.', k: 'single same as song', o: 'singleAll' },
+          { t: 'A third single charted before it came out.', a: 'Its start date is off: set it on the single’s page. Weekly charts count from that day.', k: 'third single early', o: 'album' },
+          { t: 'My remix counts as its own song.', a: 'Versions are separate songs for now; counting them with the original is a later update.', k: 'remix version acoustic', o: '' },
+          { t: 'I want everything back like before.', a: 'Use the ready-made setup {{t:ru_setup_before}} above.', k: 'reset back before undo off', o: 'setup:before' }
+        ]
+      }
     }
   }
 };

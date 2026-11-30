@@ -3883,6 +3883,162 @@ window.GL_TEXT.es = {
         'Descarga de vez en cuando un archivo de copia desde {{t:set_title}} → {{t:set_tab_profile}}.',
         'Con sesión iniciada, tu foto muestra un punto cuando hay algo nuevo en {{t:nt_title}}.'
       ]
+    },
+    releases: {
+      title: 'Lanzamientos y conteo de álbumes',
+      promise: 'Decide cómo cuentan para su álbum las reproducciones de sencillos, EP y ediciones deluxe: mira cada cambio antes de que pase y vuelve atrás cuando quieras.',
+      scenes: {
+        group: { title: '{{t:ru_group_title}}', spots: {
+          title: ['{{t:ru_group_title}}', 'Todos los interruptores que deciden para qué otros lanzamientos cuenta una reproducción. Tus reproducciones nunca cambian.'],
+          singles: ['{{t:rollup_label}}', '{{t:rollup_off}}, {{t:rollup_modal}} o {{t:rollup_charts}}. El nivel de rankings necesita los sencillos fuera del ranking de álbumes.'],
+          eps: ['{{t:ru_row_eps}}', 'Los mismos tres niveles para los EP.'],
+          deluxe: ['{{t:ru_row_deluxe}}', '{{t:ru_opt_dlx_own}}, {{t:ru_opt_dlx_all}}, {{t:ru_opt_dlx_new}} o {{t:ru_opt_dlx_merge}}.'],
+          persong: ['{{t:ru_row_persong}}', 'Un sencillo de dos canciones puede sumar a dos álbumes.'],
+          pick: ['{{t:ru_row_pick}}', '{{t:ru_opt_most}} o {{t:ru_opt_first}}.'],
+          early: ['{{t:ru_row_early}}', 'Para el Histórico, las placas y la página del álbum. Los rankings semanales nunca las cuentan.'],
+          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} o {{t:ru_opt_cert_never}}.'],
+          best: ['{{t:ru_row_best}}', 'Los grandes éxitos que marcaste y los recopilatorios de Varios artistas.'],
+          share: ['Compartir entre lanzamientos', 'Sencillos, EP y álbumes pueden compartir las reproducciones de una canción. Todo apagado hasta que lo actives.'],
+          single: ['{{t:ru_row_single_all}}', 'Un sencillo cuenta las reproducciones de sus canciones desde cualquier lanzamiento.']
+        } },
+        ask: { title: 'La ventana de vista previa', spots: {
+          title: ['Lo que vas a cambiar', 'Aparece antes de que nada se mueva en tus rankings.'],
+          warn: ['El aviso', 'Qué hace este interruptor en tus rankings, en palabras simples.'],
+          preview: ['{{t:ru_pv_head}}', 'Contado con tu propia biblioteca: álbumes que suben y bajan, placas, semanas con otro #1 y los mayores cambios.'],
+          cancel: ['{{t:ru_ask_cancel}}', 'No cambia nada. Esc hace lo mismo.'],
+          ok: ['{{t:ru_ask_ok}}', 'Lo aplica. Siempre puedes volver atrás.']
+        } },
+        types: { title: '{{t:set_tab_releases}}', spots: {
+          singles: ['{{t:rtype_sep_singles}}', '{{t:rtype_sep_with}}, {{t:rtype_sep_apart}} (su propio ranking) o {{t:rtype_sep_out}}.'],
+          eps: ['{{t:rtype_sep_eps}}', 'Lo mismo para los EP.'],
+          deluxe: ['{{t:rtype_sep_deluxes}}', 'Para lanzamientos que marcaste como {{t:rtype_deluxe}} en su página.']
+        } }
+      },
+      howto: {
+        turnon: { title: 'Contar los sencillos en los rankings de álbumes', slides: [
+          'Pon {{t:rtype_sep_singles}} en {{t:rtype_sep_apart}} o {{t:rtype_sep_out}}.',
+          'Elige {{t:rollup_charts}}.',
+          'Lee qué cambiaría en tu propia biblioteca.',
+          'Pulsa {{t:ru_ask_ok}}, o {{t:ru_ask_cancel}} y no se mueve nada.'
+        ] },
+        deluxe: { title: 'Contar una edición deluxe', slides: [
+          'En la página de la deluxe, pon su tipo en {{t:rtype_deluxe}} y elige su álbum ({{t:rp_deluxe_of}}).',
+          'Elige qué cuenta una deluxe.',
+          'Mira la vista previa y aplícalo.'
+        ] },
+        back: { title: 'Volver a como estaba', slides: [
+          'Abre {{t:ru_group_title}}, o elige {{t:ru_setup_before}} más abajo en esta lección.',
+          'La ventana muestra lo que vuelve.',
+          'Nunca se escribió nada en tus reproducciones, tu hoja ni Last.fm, así que cada número vuelve exacto.'
+        ] }
+      },
+      options: {
+        switches: { title: '{{t:ru_group_title}}', items: {
+          singles: ['{{t:rollup_label}}', 'Apagado hasta que lo actives.'],
+          eps: ['{{t:ru_row_eps}}', 'Los mismos niveles que los sencillos.'],
+          deluxe: ['{{t:ru_row_deluxe}}', 'Necesita lanzamientos marcados como {{t:rtype_deluxe}}.'],
+          persong: ['{{t:ru_row_persong}}', 'Por canción, o el sencillo entero.'],
+          pick: ['{{t:ru_row_pick}}', 'Arregla una mala elección con la fecha de inicio del álbum.'],
+          early: ['{{t:ru_row_early}}', 'Los rankings semanales siempre esperan al álbum.'],
+          cert: ['{{t:ru_row_cert}}', 'Todas las placas leen el mismo ajuste.'],
+          best: ['{{t:ru_row_best}}', 'Marca un grandes éxitos en su página.'],
+          share: ['Compartir entre lanzamientos', 'Sencillos → EP y deluxe, EP ↔ EP, álbumes ↔ álbumes.'],
+          single: ['{{t:ru_row_single_all}}', 'Los rankings de canciones nunca cambian.']
+        } }
+      },
+      challenges: {
+        'ru.open': ['Abre {{t:set_tab_releases}}', '{{t:set_title}} → {{t:set_tab_releases}}.'],
+        'ru.apart': ['Pon un tipo en {{t:rtype_sep_apart}}', 'Los sencillos, EP o ediciones deluxe tienen su propio ranking.'],
+        'ru.preview': ['Lee una vista previa', 'Cambia cualquier interruptor del conteo de álbumes y mira qué cambiaría.'],
+        'ru.deluxe': ['Marca una edición deluxe', 'En su página: {{t:rp_type}} → {{t:rtype_deluxe}}, luego {{t:rp_deluxe_of}}.'],
+        'ru.album': ['Abre la página de un álbum', 'Busca la línea que dice qué cuenta.'],
+        'ru.setup': ['Prueba una configuración lista', 'Elige una abajo y lee su vista previa (puedes cancelar).']
+      },
+      quiz: {
+        q1: ['«Sunrise»: el sencillo tiene 50 reproducciones y el álbum X, 30. Los sencillos cuentan en {{t:rollup_charts}}. ¿Cuál es el total del álbum X?',
+          ['30', '80', '50'],
+          'El álbum conserva sus 30 y también cuenta las 50 del sencillo; el sencillo también conserva sus 50.'],
+        q2: ['Activas {{t:ru_row_share_singles}}. El EP B tenía 20 reproducciones de «Sunrise» y el sencillo 50. ¿Cuántas cuenta ahora el EP B?',
+          ['20', '50', '70'],
+          'El EP B conserva sus 20 y también cuenta las 50 del sencillo. Nunca cuenta lo que el EP A recibió de otro (la regla de un solo paso).'],
+        q3: ['¿Por qué un álbum no puede entrar al ranking en una semana antes de salir?',
+          ['Los rankings semanales, mensuales y anuales solo cuentan las reproducciones de un sencillo desde la fecha de inicio del álbum', 'Porque las placas están apagadas', 'Puede, si activas todos los interruptores'],
+          'Los totales acumulados (Histórico, placas) pueden contar las reproducciones tempranas del sencillo; los rankings por periodo, nunca.'],
+        q4: ['Vuelves a apagarlo todo. ¿Qué pasa con tus rankings?',
+          ['Algunas placas se quedan', 'Cada número vuelve exacto: no se escribió nada en tus reproducciones', 'Se borran tus reproducciones'],
+          'Los interruptores solo cambian para qué cuenta una reproducción, nunca la reproducción.']
+      },
+      tips: [
+        'Antes de que nada se mueva, la ventana de vista previa muestra qué cambiaría en tu biblioteca.',
+        '¿Las reproducciones fueron al álbum equivocado? Cambia la fecha de inicio de ese álbum en su página.',
+        'Marca las ediciones deluxe en su página y elige a qué álbum pertenecen.'
+      ],
+      live: {
+        cards_title: 'Las ideas, con un ejemplo',
+        cards_sub: 'Una canción inventada, «Sunrise»: un sencillo con 50 reproducciones, EP A 80, EP B 20, álbum X 30 y álbum Y 10. Cada tarjeta muestra sus números antes y después.',
+        col_before: 'Antes', col_after: 'Después',
+        cards: [
+          { t: 'Tipos de lanzamiento', p: 'Marca un lanzamiento como sencillo, EP, edición deluxe, álbum en vivo, banda sonora o grandes éxitos en su página. Sencillos, EP y deluxe pueden ir {{t:rtype_sep_with}}, {{t:rtype_sep_apart}} (su propio ranking) o en {{t:rtype_sep_out}}.' },
+          { t: 'Solo la página o también los rankings', p: 'Con «{{t:rollup_modal}}», solo la página del álbum muestra el total mayor. Con «{{t:rollup_charts}}», también lo usan los rankings, récords y placas; eso necesita el tipo fuera del ranking de álbumes, o las mismas reproducciones saldrían dos veces.',
+            rows: [['Álbum X en su página', '30', '80'], ['Álbum X en el ranking (solo la página)', '30', '30'], ['Álbum X en el ranking (también rankings)', '30', '80']] },
+          { t: 'La regla de un solo paso', p: 'Cada reproducción cuenta una vez para el lanzamiento desde el que se escuchó y como mucho una vez para cada otro lanzamiento. Un lanzamiento solo pasa sus propias reproducciones, nunca un total que ya tiene las de otro, así que ninguna se cuenta dos veces.' },
+          { t: '{{t:ru_row_eps}}', p: 'Las reproducciones de un EP también cuentan para su álbum, como las de un sencillo.',
+            rows: [['Álbum X', '30', '130'], ['EP A', '80', '80']] },
+          { t: '{{t:ru_row_persong}} · {{t:ru_row_pick}}', p: 'Un sencillo con dos canciones en dos álbumes puede sumar a los dos. Si una canción está en dos álbumes, las recibe el más escuchado o el primero que salió. Digamos que el álbum Y salió antes:',
+            rows: [['Álbum X ({{t:ru_opt_most}})', '30', '80'], ['Álbum Y ({{t:ru_opt_first}})', '10', '60']] },
+          { t: '{{t:ru_row_early}}', p: 'Digamos que 20 reproducciones del sencillo fueron antes de que saliera el álbum X. Los rankings semanales nunca las cuentan; el Histórico y las placas sí, salvo que elijas {{t:ru_opt_early_from}}.',
+            rows: [['Álbum X, Histórico ({{t:ru_opt_early_count}})', '80', '80'], ['Álbum X, Histórico ({{t:ru_opt_early_from}})', '80', '60']] },
+          { t: '{{t:ru_row_best}}', p: 'Más tarde sale un grandes éxitos con «Sunrise». {{t:ru_opt_best_from}}: el álbum de estudio se queda con las de antes y el grandes éxitos con las de después; uno u otro, nunca los dos. Digamos 15 después:',
+            rows: [['Álbum X', '80', '65'], ['Grandes éxitos', '0', '15']] },
+          { t: '{{t:ru_row_cert}}', p: '{{t:ru_opt_cert_follow}}: las placas cuentan lo que cuentan los rankings. {{t:ru_opt_cert_always}}: también lo que solo se suma en la página. {{t:ru_opt_cert_never}}: cada lanzamiento con sus propias reproducciones. Todas las placas leen este ajuste.' },
+          { t: '{{t:ru_row_deluxe}}', p: 'Álbum X (Deluxe) tiene 40 reproducciones de canciones que también están en X y 12 de una canción extra.',
+            rows: [['X / Deluxe — {{t:ru_opt_dlx_own}}', '30 / 52', '30 / 52'], ['X / Deluxe — {{t:ru_opt_dlx_all}}', '30 / 52', '70 / 52'], ['X / Deluxe — {{t:ru_opt_dlx_new}}', '30 / 52', '70 / 12'], ['X / Deluxe — {{t:ru_opt_dlx_merge}}', '30 / 52', '82 / —']] },
+          { t: '{{t:ru_row_share_singles}}', p: 'Las 50 del sencillo también cuentan para cada EP y deluxe con la canción.',
+            rows: [['EP A', '80', '130'], ['EP B', '20', '70']] },
+          { t: '{{t:ru_row_share_eps}}', p: 'Los EP con la misma canción se dan sus propias reproducciones, solo las suyas.',
+            rows: [['EP A', '130', '150'], ['EP B', '70', '150']] },
+          { t: '{{t:ru_row_share_albums}}', p: 'Con {{t:ru_opt_all_albums}}, los dos álbumes tienen cada reproducción de la canción, contada una vez. {{t:ru_opt_duets}} solo la comparte entre los álbumes de dos artistas principales.',
+            rows: [['Álbum X', '180', '190'], ['Álbum Y', '10', '190']] },
+          { t: '{{t:ru_row_single_all}}', p: 'Cada canción del sencillo también cuenta sus reproducciones desde los demás lanzamientos. La cara B conserva las suyas. En los rankings semanales solo desde la fecha de inicio del sencillo.',
+            rows: [['Sencillo «Sunrise»', '50', '190'], ['Canción «Sunrise» (nunca cambia)', '190', '190']] },
+          { t: 'La fecha de inicio', p: 'La fecha de inicio de un álbum es la que escribiste en su página; si no, una encontrada en internet; si no, su primera reproducción. Decide cuándo un sencillo empieza a ayudar en los rankings semanales y qué álbum es «el primero». ¿Está mal? Cámbiala en la página del álbum.' },
+          { t: 'Apagarlo', p: 'Nunca se escribe nada en tus reproducciones, tu hoja ni Last.fm. Vuelve atrás y cada ranking, trayectoria, récord y placa regresa exacto. Los totales por artista, las reproducciones por día, The Dank 100 y los datos sin procesar no cambian nunca.' }
+        ],
+        setups_title: 'Configuraciones listas',
+        setups_sub: 'Un clic pone todos los interruptores. Siempre verás antes la vista previa y podrás cancelar.',
+        use_btn: 'Usar esta',
+        scen_title: 'Lo que veo y por qué',
+        scen_sub: 'Busca lo que notaste en tus rankings.',
+        scen_ph: 'p. ej. dos veces, falta, álbum equivocado, placa…',
+        scen_none: 'No hay coincidencias. Prueba otra palabra.',
+        open_btn: 'Abrir este ajuste',
+        scenarios: [
+          { t: 'Las reproducciones de mi sencillo no aparecen en el álbum.', a: '{{t:rollup_label}} está en {{t:rollup_off}}, o la canción no está en ningún álbum de tu biblioteca.', k: 'falta missing sencillo single álbum', o: 'singles' },
+          { t: 'El álbum muestra las reproducciones del sencillo en su página pero no en el ranking.', a: 'Está en {{t:rollup_modal}}. Para los rankings elige {{t:rollup_charts}}; necesita los sencillos en {{t:rtype_sep_apart}} o {{t:rtype_sep_out}}.', k: 'página ranking falta', o: 'singles' },
+          { t: 'La misma canción sale dos veces en el ranking de álbumes.', a: 'Un sencillo o EP va {{t:rtype_sep_with}}. Ponlo en {{t:rtype_sep_apart}} o {{t:rtype_sep_out}}.', k: 'dos veces doble twice duplicado', o: 'types' },
+          { t: 'Mi EP recibió las reproducciones del sencillo en vez del álbum.', a: 'Ya no puede: solo los álbumes de verdad las reciben. Si quieres que los EP también, activa {{t:ru_row_share_singles}}.', k: 'ep álbum equivocado sencillo', o: 'shareSingles' },
+          { t: 'Dos EP subieron con el mismo sencillo.', a: '{{t:ru_row_share_singles}} está activado: el sencillo cuenta para cada EP con la canción.', k: 'dos ep dos veces compartir', o: 'shareSingles' },
+          { t: 'Dos álbumes comparten las mismas reproducciones, ¿está bien?', a: 'Solo con {{t:ru_row_share_albums}} activado ({{t:ru_opt_duets}} o {{t:ru_opt_all_albums}}).', k: 'dos álbumes compartir dos veces', o: 'shareAlbums' },
+          { t: 'Mi álbum entró al ranking antes de salir, o su semana de debut está mal.', a: 'Su fecha de inicio está mal. Cámbiala en la página del álbum ({{t:rp_charts}}).', k: 'debut antes fecha inicio semana', o: 'album' },
+          { t: 'Las reproducciones fueron al álbum equivocado (de estudio o grandes éxitos).', a: 'Prueba {{t:ru_row_pick}} → {{t:ru_opt_first}}, marca el grandes éxitos o corrige la fecha de inicio del álbum.', k: 'álbum equivocado grandes éxitos', o: 'pick' },
+          { t: 'Un grandes éxitos sube con las reproducciones de mi sencillo.', a: 'Pon {{t:ru_row_best}} en {{t:ru_opt_best_from}} o {{t:ru_opt_no}}.', k: 'grandes éxitos recopilatorio', o: 'best' },
+          { t: 'Mi deluxe y mi álbum entran al ranking con las mismas canciones.', a: 'Elige {{t:ru_opt_dlx_new}} o {{t:ru_opt_dlx_merge}} en {{t:ru_row_deluxe}}, o pon las deluxe en {{t:rtype_sep_apart}}.', k: 'deluxe dos veces álbum', o: 'deluxe' },
+          { t: 'Mi deluxe es pequeña y nunca entra al ranking.', a: 'Está en {{t:ru_opt_dlx_new}}: solo cuenta sus canciones extra. Elige {{t:ru_opt_dlx_all}} o {{t:ru_opt_dlx_own}}.', k: 'deluxe pequeña falta', o: 'deluxe' },
+          { t: 'Apareció una placa de la nada tras cambiar un interruptor.', a: 'El interruptor sumó reproducciones a ese lanzamiento. A propósito no avisa de las placas que crea un interruptor.', k: 'placa certificación nueva', o: 'cert' },
+          { t: 'Una placa desapareció al apagar un interruptor.', a: 'Venía de reproducciones que el interruptor había sumado. Actívalo de nuevo o pon {{t:ru_row_cert}} en {{t:ru_opt_cert_always}}.', k: 'placa desapareció perdida', o: 'cert' },
+          { t: 'El total de la ventana del álbum es distinto al de la fila del ranking.', a: 'Algo cuenta solo en la página (un tipo {{t:rtype_sep_with}}). La ventana dice qué llega a los rankings.', k: 'distinto total ventana ranking', o: 'singles' },
+          { t: 'El total del álbum es menor que el sencillo y el álbum sumados.', a: '{{t:ru_row_early}} está en {{t:ru_opt_early_from}}: no cuentan las reproducciones de antes de que saliera el álbum.', k: 'menor total antes', o: 'early' },
+          { t: 'Cambiaron trayectorias o #1 de semanas antiguas.', a: 'Un interruptor que llega a los rankings mueve cada semana que toca, desde la fecha de inicio de cada álbum. Vuelve atrás y regresan exactas.', k: 'semanas antiguas trayectorias número uno', o: 'singles' },
+          { t: 'Cambiaron las reproducciones de un nominado (y mis elecciones siguen).', a: 'Los nominados siguen los interruptores; los ganadores que elegiste nunca cambian.', k: 'premios nominado grammys', o: 'singles' },
+          { t: 'Mis números de The Dank 100 no siguen mis interruptores.', a: 'A propósito: el ranking compartido cuenta los álbumes de todos igual, con sus propias reproducciones.', k: 'dank 100 compartido', o: '' },
+          { t: 'Mi otro dispositivo muestra otros rankings.', a: 'Inicia sesión en los dos: los interruptores y las marcas se sincronizan con tu cuenta.', k: 'dispositivo sincronizar distinto', o: '' },
+          { t: 'La lista de canciones no suma el total del álbum.', a: 'Debería: las reproducciones compartidas salen en la fila de cada canción. Si no, revisa el tipo del lanzamiento.', k: 'canciones total suma', o: 'album' },
+          { t: 'Los números de mi sencillo son iguales a los de la canción.', a: '{{t:ru_row_single_all}} está activado: el sencillo cuenta todas las reproducciones de sus canciones.', k: 'sencillo igual canción', o: 'singleAll' },
+          { t: 'Un tercer sencillo entró al ranking antes de salir.', a: 'Su fecha de inicio está mal: ponla en la página del sencillo. Los rankings semanales cuentan desde ese día.', k: 'tercer sencillo antes', o: 'album' },
+          { t: 'Mi remix cuenta como otra canción.', a: 'Por ahora las versiones son canciones aparte; contarlas con la original llegará más adelante.', k: 'remix versión acústica', o: '' },
+          { t: 'Quiero todo como antes.', a: 'Usa la configuración lista {{t:ru_setup_before}} de arriba.', k: 'volver antes deshacer apagar reset', o: 'setup:before' }
+        ]
+      }
     }
   }
 };

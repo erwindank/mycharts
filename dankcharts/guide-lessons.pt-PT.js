@@ -3883,6 +3883,162 @@ window.GL_TEXT['pt-PT'] = {
         'Descarrega de vez em quando um ficheiro de cópia em {{t:set_title}} → {{t:set_tab_profile}}.',
         'Com sessão iniciada, a tua foto mostra um ponto quando há algo novo em {{t:nt_title}}.'
       ]
+    },
+    releases: {
+      title: 'Lançamentos e contagem de álbuns',
+      promise: 'Decide como as reproduções de singles, EPs e edições deluxe contam para o álbum: vê cada mudança antes de acontecer e volta atrás quando quiseres.',
+      scenes: {
+        group: { title: '{{t:ru_group_title}}', spots: {
+          title: ['{{t:ru_group_title}}', 'Todas as opções que decidem para que outros lançamentos uma reprodução também conta. As tuas reproduções nunca mudam.'],
+          singles: ['{{t:rollup_label}}', '{{t:rollup_off}}, {{t:rollup_modal}} ou {{t:rollup_charts}}. O nível das tabelas precisa dos singles fora da tabela de álbuns.'],
+          eps: ['{{t:ru_row_eps}}', 'Os mesmos três níveis para EPs.'],
+          deluxe: ['{{t:ru_row_deluxe}}', '{{t:ru_opt_dlx_own}}, {{t:ru_opt_dlx_all}}, {{t:ru_opt_dlx_new}} ou {{t:ru_opt_dlx_merge}}.'],
+          persong: ['{{t:ru_row_persong}}', 'Um single de duas músicas pode somar para dois álbuns.'],
+          pick: ['{{t:ru_row_pick}}', '{{t:ru_opt_most}} ou {{t:ru_opt_first}}.'],
+          early: ['{{t:ru_row_early}}', 'Para o De Sempre, as certificações e a página do álbum. As tabelas semanais nunca as contam.'],
+          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} ou {{t:ru_opt_cert_never}}.'],
+          best: ['{{t:ru_row_best}}', 'As coletâneas de êxitos que marcaste e as compilações de Vários artistas.'],
+          share: ['Partilhar entre lançamentos', 'Singles, EPs e álbuns podem partilhar as reproduções de uma música. Tudo desligado até ligares.'],
+          single: ['{{t:ru_row_single_all}}', 'Um single conta as reproduções das suas músicas vindas de qualquer lançamento.']
+        } },
+        ask: { title: 'A janela de pré-visualização', spots: {
+          title: ['O que vais mudar', 'Aparece antes de algo mudar nas tuas tabelas.'],
+          warn: ['O aviso', 'O que esta opção faz nas tuas tabelas, em palavras simples.'],
+          preview: ['{{t:ru_pv_head}}', 'Contado com a tua própria biblioteca: álbuns que sobem e descem, certificações, semanas com outro #1 e as maiores mudanças.'],
+          cancel: ['{{t:ru_ask_cancel}}', 'Nada muda. Esc faz o mesmo.'],
+          ok: ['{{t:ru_ask_ok}}', 'Aplica. Podes sempre voltar atrás.']
+        } },
+        types: { title: '{{t:set_tab_releases}}', spots: {
+          singles: ['{{t:rtype_sep_singles}}', '{{t:rtype_sep_with}}, {{t:rtype_sep_apart}} (tabela própria) ou {{t:rtype_sep_out}}.'],
+          eps: ['{{t:rtype_sep_eps}}', 'O mesmo para EPs.'],
+          deluxe: ['{{t:rtype_sep_deluxes}}', 'Para lançamentos que marcaste como {{t:rtype_deluxe}} na sua página.']
+        } }
+      },
+      howto: {
+        turnon: { title: 'Contar os singles nas tabelas de álbuns', slides: [
+          'Coloca {{t:rtype_sep_singles}} em {{t:rtype_sep_apart}} ou {{t:rtype_sep_out}}.',
+          'Escolhe {{t:rollup_charts}}.',
+          'Lê o que mudaria na tua biblioteca.',
+          'Carrega em {{t:ru_ask_ok}} — ou em {{t:ru_ask_cancel}} e nada muda.'
+        ] },
+        deluxe: { title: 'Contar uma edição deluxe', slides: [
+          'Na página da deluxe, muda o tipo para {{t:rtype_deluxe}} e escolhe o álbum ({{t:rp_deluxe_of}}).',
+          'Escolhe o que uma deluxe conta.',
+          'Vê a pré-visualização e aplica.'
+        ] },
+        back: { title: 'Voltar ao que era', slides: [
+          'Abre {{t:ru_group_title}}, ou escolhe {{t:ru_setup_before}} mais abaixo nesta lição.',
+          'A janela mostra o que volta.',
+          'Nada foi escrito nas tuas reproduções, na tua folha ou no Last.fm, por isso cada número volta exato.'
+        ] }
+      },
+      options: {
+        switches: { title: '{{t:ru_group_title}}', items: {
+          singles: ['{{t:rollup_label}}', 'Desligado até ligares.'],
+          eps: ['{{t:ru_row_eps}}', 'Os mesmos níveis dos singles.'],
+          deluxe: ['{{t:ru_row_deluxe}}', 'Precisa de lançamentos marcados como {{t:rtype_deluxe}}.'],
+          persong: ['{{t:ru_row_persong}}', 'Por música, ou o single inteiro.'],
+          pick: ['{{t:ru_row_pick}}', 'Corrige uma escolha errada com a data de início do álbum.'],
+          early: ['{{t:ru_row_early}}', 'As tabelas semanais esperam sempre pelo álbum.'],
+          cert: ['{{t:ru_row_cert}}', 'Todas as certificações leem a mesma definição.'],
+          best: ['{{t:ru_row_best}}', 'Marca uma coletânea de êxitos na sua página.'],
+          share: ['Partilhar entre lançamentos', 'Singles → EPs e deluxe, EPs ↔ EPs, álbuns ↔ álbuns.'],
+          single: ['{{t:ru_row_single_all}}', 'As tabelas de músicas nunca mudam.']
+        } }
+      },
+      challenges: {
+        'ru.open': ['Abre {{t:set_tab_releases}}', '{{t:set_title}} → {{t:set_tab_releases}}.'],
+        'ru.apart': ['Coloca um tipo em {{t:rtype_sep_apart}}', 'Singles, EPs ou edições deluxe ganham tabela própria.'],
+        'ru.preview': ['Lê uma pré-visualização', 'Muda qualquer opção da contagem de álbuns e vê o que mudaria.'],
+        'ru.deluxe': ['Marca uma edição deluxe', 'Na sua página: {{t:rp_type}} → {{t:rtype_deluxe}}, depois {{t:rp_deluxe_of}}.'],
+        'ru.album': ['Abre a página de um álbum', 'Procura a linha que diz o que ele conta.'],
+        'ru.setup': ['Experimenta uma configuração pronta', 'Escolhe uma abaixo e lê a pré-visualização (podes cancelar).']
+      },
+      quiz: {
+        q1: ['«Sunrise»: o single tem 50 reproduções e o álbum X, 30. Os singles contam em {{t:rollup_charts}}. Qual é o total do álbum X?',
+          ['30', '80', '50'],
+          'O álbum mantém as suas 30 e também conta as 50 do single — o single também mantém as suas 50.'],
+        q2: ['Ligas {{t:ru_row_share_singles}}. O EP B tinha 20 reproduções de «Sunrise» e o single 50. Quantas conta agora o EP B?',
+          ['20', '50', '70'],
+          'O EP B mantém as 20 e também conta as 50 do single. Nunca conta o que o EP A recebeu de outro (a regra de um só passo).'],
+        q3: ['Porque é que um álbum não pode entrar na tabela numa semana antes de sair?',
+          ['As tabelas semanais, mensais e anuais só contam as reproduções de um single a partir da data de início do álbum', 'Porque as certificações estão desligadas', 'Pode, se ligares todas as opções'],
+          'Os totais acumulados (De Sempre, certificações) podem contar as reproduções antecipadas do single; as tabelas por período, nunca.'],
+        q4: ['Desligas tudo outra vez. O que acontece às tuas tabelas?',
+          ['Algumas certificações ficam', 'Cada número volta exato — nada foi escrito nas tuas reproduções', 'As tuas reproduções são apagadas'],
+          'As opções só mudam aquilo para que uma reprodução conta, nunca a reprodução em si.']
+      },
+      tips: [
+        'Antes de algo mudar, a janela de pré-visualização mostra o que mudaria na tua biblioteca.',
+        'As reproduções foram para o álbum errado? Muda a data de início desse álbum na página dele.',
+        'Marca as edições deluxe na sua página e escolhe a que álbum pertencem.'
+      ],
+      live: {
+        cards_title: 'As ideias, com um exemplo',
+        cards_sub: 'Uma música inventada, «Sunrise»: um single com 50 reproduções, EP A 80, EP B 20, álbum X 30 e álbum Y 10. Cada cartão mostra os números antes e depois.',
+        col_before: 'Antes', col_after: 'Depois',
+        cards: [
+          { t: 'Tipos de lançamento', p: 'Marca um lançamento como single, EP, edição deluxe, álbum ao vivo, banda sonora ou coletânea de êxitos na sua página. Singles, EPs e deluxe podem ficar {{t:rtype_sep_with}}, {{t:rtype_sep_apart}} (tabela própria) ou em {{t:rtype_sep_out}}.' },
+          { t: 'Só a página ou também as tabelas', p: 'Com «{{t:rollup_modal}}», só a página do álbum mostra o total maior. Com «{{t:rollup_charts}}», as tabelas, recordes e certificações também o usam; isso precisa do tipo fora da tabela de álbuns, senão as mesmas reproduções apareceriam duas vezes.',
+            rows: [['Álbum X na sua página', '30', '80'], ['Álbum X na tabela (só a página)', '30', '30'], ['Álbum X na tabela (também tabelas)', '30', '80']] },
+          { t: 'A regra de um só passo', p: 'Cada reprodução conta uma vez para o lançamento de onde foi ouvida e no máximo uma vez para cada outro lançamento. Um lançamento só passa as suas próprias reproduções, nunca um total que já tem as de outro, por isso nenhuma conta duas vezes.' },
+          { t: '{{t:ru_row_eps}}', p: 'As reproduções de um EP também contam para o álbum, como as de um single.',
+            rows: [['Álbum X', '30', '130'], ['EP A', '80', '80']] },
+          { t: '{{t:ru_row_persong}} · {{t:ru_row_pick}}', p: 'Um single com duas músicas em dois álbuns pode somar para os dois. Quando uma música está em dois álbuns, recebe o mais ouvido ou o primeiro a sair. Imagina que o álbum Y saiu antes:',
+            rows: [['Álbum X ({{t:ru_opt_most}})', '30', '80'], ['Álbum Y ({{t:ru_opt_first}})', '10', '60']] },
+          { t: '{{t:ru_row_early}}', p: 'Imagina que 20 reproduções do single foram antes de o álbum X sair. As tabelas semanais nunca as contam; o De Sempre e as certificações contam, a não ser que escolhas {{t:ru_opt_early_from}}.',
+            rows: [['Álbum X, De Sempre ({{t:ru_opt_early_count}})', '80', '80'], ['Álbum X, De Sempre ({{t:ru_opt_early_from}})', '80', '60']] },
+          { t: '{{t:ru_row_best}}', p: 'Mais tarde sai uma coletânea de êxitos com «Sunrise». {{t:ru_opt_best_from}}: o álbum de estúdio fica com as reproduções de antes e a coletânea com as de depois — um ou outro, nunca os dois. Imagina 15 depois:',
+            rows: [['Álbum X', '80', '65'], ['Coletânea', '0', '15']] },
+          { t: '{{t:ru_row_cert}}', p: '{{t:ru_opt_cert_follow}}: as certificações contam o que as tabelas contam. {{t:ru_opt_cert_always}}: também o que só é somado na página. {{t:ru_opt_cert_never}}: cada lançamento com as suas reproduções. Todas as certificações leem esta definição.' },
+          { t: '{{t:ru_row_deluxe}}', p: 'Álbum X (Deluxe) tem 40 reproduções de músicas que também estão em X e 12 de uma faixa bónus.',
+            rows: [['X / Deluxe — {{t:ru_opt_dlx_own}}', '30 / 52', '30 / 52'], ['X / Deluxe — {{t:ru_opt_dlx_all}}', '30 / 52', '70 / 52'], ['X / Deluxe — {{t:ru_opt_dlx_new}}', '30 / 52', '70 / 12'], ['X / Deluxe — {{t:ru_opt_dlx_merge}}', '30 / 52', '82 / —']] },
+          { t: '{{t:ru_row_share_singles}}', p: 'As 50 do single também contam para cada EP e deluxe com a música.',
+            rows: [['EP A', '80', '130'], ['EP B', '20', '70']] },
+          { t: '{{t:ru_row_share_eps}}', p: 'EPs com a mesma música dão uns aos outros as suas reproduções — só as suas.',
+            rows: [['EP A', '130', '150'], ['EP B', '70', '150']] },
+          { t: '{{t:ru_row_share_albums}}', p: 'Com {{t:ru_opt_all_albums}}, os dois álbuns têm todas as reproduções da música, cada uma contada uma vez. {{t:ru_opt_duets}} só partilha uma música entre os álbuns de dois artistas principais.',
+            rows: [['Álbum X', '180', '190'], ['Álbum Y', '10', '190']] },
+          { t: '{{t:ru_row_single_all}}', p: 'Cada música do single também conta as suas reproduções vindas dos outros lançamentos. O lado B fica com as suas. Nas tabelas semanais só a partir da data de início do single.',
+            rows: [['Single «Sunrise»', '50', '190'], ['Música «Sunrise» (nunca muda)', '190', '190']] },
+          { t: 'A data de início', p: 'A data de início de um álbum é a que escreveste na página dele; senão, uma encontrada na internet; senão, a primeira reprodução. Decide quando um single começa a ajudar nas tabelas semanais e que álbum é «o primeiro». Está errada? Muda-a na página do álbum.' },
+          { t: 'Desligar', p: 'Nada é escrito nas tuas reproduções, na tua folha ou no Last.fm. Volta atrás e cada tabela, percurso, recorde e certificação volta exato. Os totais por artista, as reproduções por dia, o The Dank 100 e os dados em bruto nunca mudam.' }
+        ],
+        setups_title: 'Configurações prontas',
+        setups_sub: 'Um clique ajusta todas as opções. Vês sempre a pré-visualização antes e podes cancelar.',
+        use_btn: 'Usar esta',
+        scen_title: 'O que vejo — e porquê',
+        scen_sub: 'Pesquisa o que notaste nas tuas tabelas.',
+        scen_ph: 'ex.: duas vezes, falta, álbum errado, certificação…',
+        scen_none: 'Nada encontrado. Experimenta outra palavra.',
+        open_btn: 'Abrir esta definição',
+        scenarios: [
+          { t: 'As reproduções do meu single não aparecem no álbum.', a: '{{t:rollup_label}} está em {{t:rollup_off}}, ou a música não está em nenhum álbum da tua biblioteca.', k: 'falta missing single álbum', o: 'singles' },
+          { t: 'O álbum mostra as reproduções do single na página mas não na tabela.', a: 'Está em {{t:rollup_modal}}. Para as tabelas escolhe {{t:rollup_charts}}; precisa dos singles em {{t:rtype_sep_apart}} ou {{t:rtype_sep_out}}.', k: 'página tabela falta', o: 'singles' },
+          { t: 'A mesma música aparece duas vezes na tabela de álbuns.', a: 'Um single ou EP está {{t:rtype_sep_with}}. Coloca-o em {{t:rtype_sep_apart}} ou {{t:rtype_sep_out}}.', k: 'duas vezes duplicado twice', o: 'types' },
+          { t: 'O meu EP recebeu as reproduções do single em vez do álbum.', a: 'Já não pode: só álbuns a sério as recebem. Se quiseres que os EPs também as recebam, liga {{t:ru_row_share_singles}}.', k: 'ep álbum errado single', o: 'shareSingles' },
+          { t: 'Dois EPs subiram com o mesmo single.', a: '{{t:ru_row_share_singles}} está ligado: o single conta para cada EP com a música.', k: 'dois eps duas vezes partilhar', o: 'shareSingles' },
+          { t: 'Dois álbuns partilham as mesmas reproduções — está certo?', a: 'Só com {{t:ru_row_share_albums}} ligado ({{t:ru_opt_duets}} ou {{t:ru_opt_all_albums}}).', k: 'dois álbuns partilhar duas vezes', o: 'shareAlbums' },
+          { t: 'O meu álbum entrou na tabela antes de sair, ou a semana de estreia está errada.', a: 'A data de início está errada. Muda-a na página do álbum ({{t:rp_charts}}).', k: 'estreia antes data início semana', o: 'album' },
+          { t: 'As reproduções foram para o álbum errado (estúdio ou coletânea).', a: 'Experimenta {{t:ru_row_pick}} → {{t:ru_opt_first}}, marca a coletânea ou corrige a data de início do álbum.', k: 'álbum errado coletânea êxitos', o: 'pick' },
+          { t: 'Uma coletânea de êxitos está a subir com as reproduções do meu single.', a: 'Coloca {{t:ru_row_best}} em {{t:ru_opt_best_from}} ou {{t:ru_opt_no}}.', k: 'coletânea êxitos compilação', o: 'best' },
+          { t: 'A minha deluxe e o meu álbum entram na tabela com as mesmas músicas.', a: 'Escolhe {{t:ru_opt_dlx_new}} ou {{t:ru_opt_dlx_merge}} em {{t:ru_row_deluxe}}, ou coloca as deluxe em {{t:rtype_sep_apart}}.', k: 'deluxe duas vezes álbum', o: 'deluxe' },
+          { t: 'A minha deluxe é pequena e nunca entra na tabela.', a: 'Está em {{t:ru_opt_dlx_new}}: só conta as faixas bónus. Escolhe {{t:ru_opt_dlx_all}} ou {{t:ru_opt_dlx_own}}.', k: 'deluxe pequena falta', o: 'deluxe' },
+          { t: 'Uma certificação apareceu do nada depois de mudar uma opção.', a: 'A opção somou reproduções a esse lançamento. De propósito, não há notificação para certificações que uma opção cria.', k: 'certificação nova apareceu', o: 'cert' },
+          { t: 'Uma certificação desapareceu quando desliguei uma opção.', a: 'Vinha de reproduções que a opção tinha somado. Liga-a outra vez ou coloca {{t:ru_row_cert}} em {{t:ru_opt_cert_always}}.', k: 'certificação desapareceu perdida', o: 'cert' },
+          { t: 'O total da janela do álbum é diferente da linha da tabela.', a: 'Algo conta só na página (um tipo {{t:rtype_sep_with}}). A janela diz o que chega às tabelas.', k: 'diferente total janela tabela', o: 'singles' },
+          { t: 'O total do álbum é menor do que o single e o álbum somados.', a: '{{t:ru_row_early}} está em {{t:ru_opt_early_from}}: as reproduções de antes de o álbum sair não contam.', k: 'menor total antes', o: 'early' },
+          { t: 'Percursos ou #1 mudaram em semanas antigas.', a: 'Uma opção que chega às tabelas mexe em cada semana em que toca, a partir da data de início de cada álbum. Volta atrás e voltam exatos.', k: 'semanas antigas percursos número um', o: 'singles' },
+          { t: 'As reproduções de um nomeado mudaram (e as minhas escolhas ficaram).', a: 'Os nomeados seguem as opções; os vencedores que escolheste nunca mudam.', k: 'prémios nomeado grammys', o: 'singles' },
+          { t: 'Os meus números no The Dank 100 não seguem as minhas opções.', a: 'De propósito: a tabela partilhada conta os álbuns de todos da mesma forma, pelas suas reproduções.', k: 'dank 100 partilhada', o: '' },
+          { t: 'O meu outro dispositivo mostra outras tabelas.', a: 'Inicia sessão nos dois: as opções e as marcações sincronizam com a tua conta.', k: 'dispositivo sincronizar diferente', o: '' },
+          { t: 'A lista de faixas não soma o total do álbum.', a: 'Devia: as reproduções partilhadas aparecem na linha de cada música. Se não, confirma o tipo do lançamento.', k: 'faixas total soma', o: 'album' },
+          { t: 'Os números do meu single são iguais aos da música.', a: '{{t:ru_row_single_all}} está ligado: o single conta todas as reproduções das suas músicas.', k: 'single igual música', o: 'singleAll' },
+          { t: 'Um terceiro single entrou na tabela antes de sair.', a: 'A data de início está errada: coloca-a na página do single. As tabelas semanais contam a partir desse dia.', k: 'terceiro single antes', o: 'album' },
+          { t: 'O meu remix conta como outra música.', a: 'Por agora as versões são músicas separadas; contá-las com a original vem numa próxima atualização.', k: 'remix versão acústica', o: '' },
+          { t: 'Quero tudo como antes.', a: 'Usa a configuração pronta {{t:ru_setup_before}} acima.', k: 'voltar antes desfazer desligar reset', o: 'setup:before' }
+        ]
+      }
     }
   }
 };

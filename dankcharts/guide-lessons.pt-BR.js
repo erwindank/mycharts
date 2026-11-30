@@ -3883,6 +3883,162 @@ window.GL_TEXT['pt-BR'] = {
         'Baixe de vez em quando um arquivo de backup em {{t:set_title}} → {{t:set_tab_profile}}.',
         'Com login, sua foto mostra um ponto quando tem algo novo em {{t:nt_title}}.'
       ]
+    },
+    releases: {
+      title: 'Lançamentos e contagem de álbuns',
+      promise: 'Decida como os plays de singles, EPs e edições deluxe contam para o álbum: veja cada mudança antes de acontecer e volte atrás quando quiser.',
+      scenes: {
+        group: { title: '{{t:ru_group_title}}', spots: {
+          title: ['{{t:ru_group_title}}', 'Todas as opções que decidem para quais outros lançamentos um play também conta. Seus plays nunca mudam.'],
+          singles: ['{{t:rollup_label}}', '{{t:rollup_off}}, {{t:rollup_modal}} ou {{t:rollup_charts}}. O nível das paradas precisa dos singles fora da parada de álbuns.'],
+          eps: ['{{t:ru_row_eps}}', 'Os mesmos três níveis para EPs.'],
+          deluxe: ['{{t:ru_row_deluxe}}', '{{t:ru_opt_dlx_own}}, {{t:ru_opt_dlx_all}}, {{t:ru_opt_dlx_new}} ou {{t:ru_opt_dlx_merge}}.'],
+          persong: ['{{t:ru_row_persong}}', 'Um single de duas músicas pode somar para dois álbuns.'],
+          pick: ['{{t:ru_row_pick}}', '{{t:ru_opt_most}} ou {{t:ru_opt_first}}.'],
+          early: ['{{t:ru_row_early}}', 'Para o Histórico, os certificados e a página do álbum. As paradas semanais nunca contam.'],
+          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} ou {{t:ru_opt_cert_never}}.'],
+          best: ['{{t:ru_row_best}}', 'As coletâneas de sucessos que você marcou e as coletâneas de Vários artistas.'],
+          share: ['Dividir entre lançamentos', 'Singles, EPs e álbuns podem dividir os plays de uma música. Tudo desligado até você ligar.'],
+          single: ['{{t:ru_row_single_all}}', 'Um single conta os plays das músicas dele vindos de qualquer lançamento.']
+        } },
+        ask: { title: 'A janela de prévia', spots: {
+          title: ['O que você vai mudar', 'Aparece antes de algo mudar nas suas paradas.'],
+          warn: ['O aviso', 'O que essa opção faz nas suas paradas, em palavras simples.'],
+          preview: ['{{t:ru_pv_head}}', 'Contado com a sua própria biblioteca: álbuns que sobem e descem, certificados, semanas com outro #1 e as maiores mudanças.'],
+          cancel: ['{{t:ru_ask_cancel}}', 'Nada muda. Esc faz o mesmo.'],
+          ok: ['{{t:ru_ask_ok}}', 'Aplica. Você sempre pode voltar.']
+        } },
+        types: { title: '{{t:set_tab_releases}}', spots: {
+          singles: ['{{t:rtype_sep_singles}}', '{{t:rtype_sep_with}}, {{t:rtype_sep_apart}} (parada própria) ou {{t:rtype_sep_out}}.'],
+          eps: ['{{t:rtype_sep_eps}}', 'O mesmo para EPs.'],
+          deluxe: ['{{t:rtype_sep_deluxes}}', 'Para lançamentos que você marcou como {{t:rtype_deluxe}} na página deles.']
+        } }
+      },
+      howto: {
+        turnon: { title: 'Contar os singles nas paradas de álbuns', slides: [
+          'Coloque {{t:rtype_sep_singles}} em {{t:rtype_sep_apart}} ou {{t:rtype_sep_out}}.',
+          'Escolha {{t:rollup_charts}}.',
+          'Leia o que mudaria na sua biblioteca.',
+          'Toque em {{t:ru_ask_ok}} — ou {{t:ru_ask_cancel}} e nada muda.'
+        ] },
+        deluxe: { title: 'Contar uma edição deluxe', slides: [
+          'Na página da deluxe, mude o tipo para {{t:rtype_deluxe}} e escolha o álbum ({{t:rp_deluxe_of}}).',
+          'Escolha o que uma deluxe conta.',
+          'Veja a prévia e aplique.'
+        ] },
+        back: { title: 'Voltar como era', slides: [
+          'Abra {{t:ru_group_title}}, ou escolha {{t:ru_setup_before}} mais abaixo nesta lição.',
+          'A janela mostra o que volta.',
+          'Nada foi escrito nos seus plays, na sua planilha ou no Last.fm, então cada número volta exato.'
+        ] }
+      },
+      options: {
+        switches: { title: '{{t:ru_group_title}}', items: {
+          singles: ['{{t:rollup_label}}', 'Desligado até você ligar.'],
+          eps: ['{{t:ru_row_eps}}', 'Os mesmos níveis dos singles.'],
+          deluxe: ['{{t:ru_row_deluxe}}', 'Precisa de lançamentos marcados como {{t:rtype_deluxe}}.'],
+          persong: ['{{t:ru_row_persong}}', 'Por música, ou o single inteiro.'],
+          pick: ['{{t:ru_row_pick}}', 'Corrija uma escolha errada com a data de início do álbum.'],
+          early: ['{{t:ru_row_early}}', 'As paradas semanais sempre esperam o álbum.'],
+          cert: ['{{t:ru_row_cert}}', 'Todos os certificados leem o mesmo ajuste.'],
+          best: ['{{t:ru_row_best}}', 'Marque uma coletânea de sucessos na página dela.'],
+          share: ['Dividir entre lançamentos', 'Singles → EPs e deluxe, EPs ↔ EPs, álbuns ↔ álbuns.'],
+          single: ['{{t:ru_row_single_all}}', 'As paradas de músicas nunca mudam.']
+        } }
+      },
+      challenges: {
+        'ru.open': ['Abra {{t:set_tab_releases}}', '{{t:set_title}} → {{t:set_tab_releases}}.'],
+        'ru.apart': ['Coloque um tipo em {{t:rtype_sep_apart}}', 'Singles, EPs ou edições deluxe ganham parada própria.'],
+        'ru.preview': ['Leia uma prévia', 'Mude qualquer opção da contagem de álbuns e veja o que mudaria.'],
+        'ru.deluxe': ['Marque uma edição deluxe', 'Na página dela: {{t:rp_type}} → {{t:rtype_deluxe}}, depois {{t:rp_deluxe_of}}.'],
+        'ru.album': ['Abra a página de um álbum', 'Procure a linha que diz o que ele conta.'],
+        'ru.setup': ['Experimente uma configuração pronta', 'Escolha uma abaixo e leia a prévia (você pode cancelar).']
+      },
+      quiz: {
+        q1: ['«Sunrise»: o single tem 50 plays e o álbum X, 30. Os singles contam em {{t:rollup_charts}}. Qual é o total do álbum X?',
+          ['30', '80', '50'],
+          'O álbum mantém os próprios 30 e também conta os 50 do single — o single também mantém os 50.'],
+        q2: ['Você liga {{t:ru_row_share_singles}}. O EP B tinha 20 plays de «Sunrise» e o single 50. Quantos o EP B conta agora?',
+          ['20', '50', '70'],
+          'O EP B mantém os 20 e também conta os 50 do single. Nunca conta o que o EP A recebeu de outro (a regra de um passo só).'],
+        q3: ['Por que um álbum não pode entrar na parada numa semana antes de sair?',
+          ['As paradas semanais, mensais e anuais só contam os plays de um single a partir da data de início do álbum', 'Porque os certificados estão desligados', 'Pode, se você ligar todas as opções'],
+          'Os totais acumulados (Histórico, certificados) podem contar os plays antecipados do single; as paradas por período, nunca.'],
+        q4: ['Você desliga tudo de novo. O que acontece com as suas paradas?',
+          ['Alguns certificados ficam', 'Cada número volta exato — nada foi escrito nos seus plays', 'Seus plays são apagados'],
+          'As opções só mudam para o que um play conta, nunca o play em si.']
+      },
+      tips: [
+        'Antes de algo mudar, a janela de prévia mostra o que mudaria na sua biblioteca.',
+        'Os plays foram para o álbum errado? Mude a data de início desse álbum na página dele.',
+        'Marque as edições deluxe na página delas e escolha a qual álbum pertencem.'
+      ],
+      live: {
+        cards_title: 'As ideias, com um exemplo',
+        cards_sub: 'Uma música inventada, «Sunrise»: um single com 50 plays, EP A 80, EP B 20, álbum X 30 e álbum Y 10. Cada cartão mostra os números antes e depois.',
+        col_before: 'Antes', col_after: 'Depois',
+        cards: [
+          { t: 'Tipos de lançamento', p: 'Marque um lançamento como single, EP, edição deluxe, álbum ao vivo, trilha sonora ou coletânea de sucessos na página dele. Singles, EPs e deluxe podem ficar {{t:rtype_sep_with}}, {{t:rtype_sep_apart}} (parada própria) ou em {{t:rtype_sep_out}}.' },
+          { t: 'Só a página ou também as paradas', p: 'Com «{{t:rollup_modal}}», só a página do álbum mostra o total maior. Com «{{t:rollup_charts}}», as paradas, recordes e certificados também usam; isso precisa do tipo fora da parada de álbuns, senão os mesmos plays apareceriam duas vezes.',
+            rows: [['Álbum X na página', '30', '80'], ['Álbum X na parada (só a página)', '30', '30'], ['Álbum X na parada (também paradas)', '30', '80']] },
+          { t: 'A regra de um passo só', p: 'Cada play conta uma vez para o lançamento de onde foi ouvido e no máximo uma vez para cada outro lançamento. Um lançamento só passa os próprios plays, nunca um total que já tem os de outro, então nenhum play conta duas vezes.' },
+          { t: '{{t:ru_row_eps}}', p: 'Os plays de um EP também contam para o álbum, como os de um single.',
+            rows: [['Álbum X', '30', '130'], ['EP A', '80', '80']] },
+          { t: '{{t:ru_row_persong}} · {{t:ru_row_pick}}', p: 'Um single com duas músicas em dois álbuns pode somar para os dois. Quando uma música está em dois álbuns, recebe o mais ouvido ou o primeiro que saiu. Digamos que o álbum Y saiu antes:',
+            rows: [['Álbum X ({{t:ru_opt_most}})', '30', '80'], ['Álbum Y ({{t:ru_opt_first}})', '10', '60']] },
+          { t: '{{t:ru_row_early}}', p: 'Digamos que 20 plays do single vieram antes de o álbum X sair. As paradas semanais nunca contam; o Histórico e os certificados contam, a não ser que você escolha {{t:ru_opt_early_from}}.',
+            rows: [['Álbum X, Histórico ({{t:ru_opt_early_count}})', '80', '80'], ['Álbum X, Histórico ({{t:ru_opt_early_from}})', '80', '60']] },
+          { t: '{{t:ru_row_best}}', p: 'Depois sai uma coletânea de sucessos com «Sunrise». {{t:ru_opt_best_from}}: o álbum de estúdio fica com os plays de antes e a coletânea com os de depois — um ou outro, nunca os dois. Digamos 15 depois:',
+            rows: [['Álbum X', '80', '65'], ['Coletânea', '0', '15']] },
+          { t: '{{t:ru_row_cert}}', p: '{{t:ru_opt_cert_follow}}: os certificados contam o que as paradas contam. {{t:ru_opt_cert_always}}: também o que só é somado na página. {{t:ru_opt_cert_never}}: cada lançamento com os próprios plays. Todos os certificados leem esse ajuste.' },
+          { t: '{{t:ru_row_deluxe}}', p: 'Álbum X (Deluxe) tem 40 plays de músicas que também estão em X e 12 de uma faixa bônus.',
+            rows: [['X / Deluxe — {{t:ru_opt_dlx_own}}', '30 / 52', '30 / 52'], ['X / Deluxe — {{t:ru_opt_dlx_all}}', '30 / 52', '70 / 52'], ['X / Deluxe — {{t:ru_opt_dlx_new}}', '30 / 52', '70 / 12'], ['X / Deluxe — {{t:ru_opt_dlx_merge}}', '30 / 52', '82 / —']] },
+          { t: '{{t:ru_row_share_singles}}', p: 'Os 50 do single também contam para cada EP e deluxe com a música.',
+            rows: [['EP A', '80', '130'], ['EP B', '20', '70']] },
+          { t: '{{t:ru_row_share_eps}}', p: 'EPs com a mesma música dão uns aos outros os próprios plays — só os seus.',
+            rows: [['EP A', '130', '150'], ['EP B', '70', '150']] },
+          { t: '{{t:ru_row_share_albums}}', p: 'Com {{t:ru_opt_all_albums}}, os dois álbuns têm todos os plays da música, cada um contado uma vez. {{t:ru_opt_duets}} só divide uma música entre os álbuns de dois artistas principais.',
+            rows: [['Álbum X', '180', '190'], ['Álbum Y', '10', '190']] },
+          { t: '{{t:ru_row_single_all}}', p: 'Cada música do single também conta os plays dela vindos dos outros lançamentos. O lado B fica com os seus. Nas paradas semanais só a partir da data de início do single.',
+            rows: [['Single «Sunrise»', '50', '190'], ['Música «Sunrise» (nunca muda)', '190', '190']] },
+          { t: 'A data de início', p: 'A data de início de um álbum é a que você digitou na página dele; senão, uma encontrada na internet; senão, o primeiro play. Ela decide quando um single começa a ajudar nas paradas semanais e qual álbum é «o primeiro». Está errada? Mude na página do álbum.' },
+          { t: 'Desligar', p: 'Nada é escrito nos seus plays, na sua planilha ou no Last.fm. Volte atrás e cada parada, trajetória, recorde e certificado volta exato. Totais por artista, plays por dia, o The Dank 100 e os dados brutos nunca mudam.' }
+        ],
+        setups_title: 'Configurações prontas',
+        setups_sub: 'Um clique ajusta todas as opções. Você sempre vê a prévia antes e pode cancelar.',
+        use_btn: 'Usar esta',
+        scen_title: 'O que eu vejo — e por quê',
+        scen_sub: 'Pesquise o que você notou nas suas paradas.',
+        scen_ph: 'ex.: duas vezes, sumiu, álbum errado, certificado…',
+        scen_none: 'Nada encontrado. Tente outra palavra.',
+        open_btn: 'Abrir este ajuste',
+        scenarios: [
+          { t: 'Os plays do meu single não aparecem no álbum.', a: '{{t:rollup_label}} está em {{t:rollup_off}}, ou a música não está em nenhum álbum da sua biblioteca.', k: 'sumiu falta missing single álbum', o: 'singles' },
+          { t: 'O álbum mostra os plays do single na página mas não na parada.', a: 'Está em {{t:rollup_modal}}. Para as paradas escolha {{t:rollup_charts}}; precisa dos singles em {{t:rtype_sep_apart}} ou {{t:rtype_sep_out}}.', k: 'página parada falta', o: 'singles' },
+          { t: 'A mesma música aparece duas vezes na parada de álbuns.', a: 'Um single ou EP está {{t:rtype_sep_with}}. Coloque em {{t:rtype_sep_apart}} ou {{t:rtype_sep_out}}.', k: 'duas vezes duplicado twice', o: 'types' },
+          { t: 'Meu EP recebeu os plays do single em vez do álbum.', a: 'Não pode mais: só álbuns de verdade recebem. Se quiser que os EPs também recebam, ligue {{t:ru_row_share_singles}}.', k: 'ep álbum errado single', o: 'shareSingles' },
+          { t: 'Dois EPs subiram com o mesmo single.', a: '{{t:ru_row_share_singles}} está ligado: o single conta para cada EP com a música.', k: 'dois eps duas vezes dividir', o: 'shareSingles' },
+          { t: 'Dois álbuns dividem os mesmos plays — está certo?', a: 'Só com {{t:ru_row_share_albums}} ligado ({{t:ru_opt_duets}} ou {{t:ru_opt_all_albums}}).', k: 'dois álbuns dividir duas vezes', o: 'shareAlbums' },
+          { t: 'Meu álbum entrou na parada antes de sair, ou a semana de estreia está errada.', a: 'A data de início está errada. Mude na página do álbum ({{t:rp_charts}}).', k: 'estreia antes data início semana', o: 'album' },
+          { t: 'Os plays foram para o álbum errado (estúdio ou coletânea).', a: 'Tente {{t:ru_row_pick}} → {{t:ru_opt_first}}, marque a coletânea ou corrija a data de início do álbum.', k: 'álbum errado coletânea sucessos', o: 'pick' },
+          { t: 'Uma coletânea de sucessos está subindo com os plays do meu single.', a: 'Coloque {{t:ru_row_best}} em {{t:ru_opt_best_from}} ou {{t:ru_opt_no}}.', k: 'coletânea sucessos', o: 'best' },
+          { t: 'Minha deluxe e meu álbum entram na parada com as mesmas músicas.', a: 'Escolha {{t:ru_opt_dlx_new}} ou {{t:ru_opt_dlx_merge}} em {{t:ru_row_deluxe}}, ou coloque as deluxe em {{t:rtype_sep_apart}}.', k: 'deluxe duas vezes álbum', o: 'deluxe' },
+          { t: 'Minha deluxe é pequena e nunca entra na parada.', a: 'Está em {{t:ru_opt_dlx_new}}: só conta as faixas bônus. Escolha {{t:ru_opt_dlx_all}} ou {{t:ru_opt_dlx_own}}.', k: 'deluxe pequena sumiu', o: 'deluxe' },
+          { t: 'Um certificado apareceu do nada depois de mudar uma opção.', a: 'A opção somou plays a esse lançamento. De propósito não há notificação para certificados que uma opção cria.', k: 'certificado novo apareceu', o: 'cert' },
+          { t: 'Um certificado sumiu quando desliguei uma opção.', a: 'Vinha de plays que a opção tinha somado. Ligue de novo ou coloque {{t:ru_row_cert}} em {{t:ru_opt_cert_always}}.', k: 'certificado sumiu perdido', o: 'cert' },
+          { t: 'O total da janela do álbum é diferente da linha da parada.', a: 'Algo conta só na página (um tipo {{t:rtype_sep_with}}). A janela diz o que chega às paradas.', k: 'diferente total janela parada', o: 'singles' },
+          { t: 'O total do álbum é menor que o single e o álbum somados.', a: '{{t:ru_row_early}} está em {{t:ru_opt_early_from}}: os plays de antes de o álbum sair não contam.', k: 'menor total antes', o: 'early' },
+          { t: 'Trajetórias ou #1 mudaram em semanas antigas.', a: 'Uma opção que chega às paradas mexe em cada semana que toca, a partir da data de início de cada álbum. Volte atrás e elas voltam exatas.', k: 'semanas antigas trajetórias número um', o: 'singles' },
+          { t: 'Os plays de um indicado mudaram (e minhas escolhas ficaram).', a: 'Os indicados seguem as opções; os vencedores que você escolheu nunca mudam.', k: 'prêmios indicado grammys', o: 'singles' },
+          { t: 'Meus números no The Dank 100 não seguem as minhas opções.', a: 'De propósito: a parada compartilhada conta os álbuns de todos do mesmo jeito, pelos próprios plays.', k: 'dank 100 compartilhada', o: '' },
+          { t: 'Meu outro aparelho mostra outras paradas.', a: 'Entre nos dois: as opções e as marcações sincronizam com a sua conta.', k: 'aparelho sincronizar diferente', o: '' },
+          { t: 'A lista de faixas não soma o total do álbum.', a: 'Deveria: os plays em comum aparecem na linha de cada música. Se não, confira o tipo do lançamento.', k: 'faixas total soma', o: 'album' },
+          { t: 'Os números do meu single são iguais aos da música.', a: '{{t:ru_row_single_all}} está ligado: o single conta todos os plays das músicas dele.', k: 'single igual música', o: 'singleAll' },
+          { t: 'Um terceiro single entrou na parada antes de sair.', a: 'A data de início está errada: coloque na página do single. As paradas semanais contam a partir desse dia.', k: 'terceiro single antes', o: 'album' },
+          { t: 'Meu remix conta como outra música.', a: 'Por enquanto as versões são músicas separadas; contá-las com a original vem numa próxima atualização.', k: 'remix versão acústica', o: '' },
+          { t: 'Quero tudo como antes.', a: 'Use a configuração pronta {{t:ru_setup_before}} acima.', k: 'voltar antes desfazer desligar reset', o: 'setup:before' }
+        ]
+      }
     }
   }
 };

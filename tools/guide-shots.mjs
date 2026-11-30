@@ -1849,6 +1849,57 @@ const SHOTS = [
     spots: { tab: '#setTabReleases', detect: { js: "document.getElementById('rtAutodetectOn').closest('.set-switch-row, label')" },
       album: '#certAlbumGold', song: '#certSongGold', single: '#certColSingle', ep: '#certColEp',
       reset: '#setPanelReleases .cert-reset-btn', rollup: '#rollupHint' } },
+  /* Releases & album counting (ALBUM-ROLLUP-PLAN step 12). Singles set
+     Apart first, so the charts level can be chosen and the preview window
+     has something to count. */
+  { id: 'ru-group', lesson: 'releases',
+    setup: async pg => { await setView(pg, 'releases');
+      await pg.evaluate(() => { document.getElementById('ruAskLayer')?.remove(); setReleaseSeparation('single', 'apart'); syncReleaseSeparationUI();
+        document.getElementById('rollupGroup').scrollIntoView({ block: 'start' }); });
+      await wait(pg, 500); },
+    clip: { from: '#rollupGroup', to: '#rollupGroup', pad: 10, narrow: true },
+    spots: { title: '#rollupGroup .cert-config-title', singles: '#rollupGroup .rt-sep-row',
+      eps: '#ruRows [data-ru-row="eps"]', deluxe: '#ruRows [data-ru-row="deluxe"]', persong: '#ruRows [data-ru-row="perSong"]',
+      pick: '#ruRows [data-ru-row="pick"]', early: '#ruRows [data-ru-row="early"]', cert: '#ruRows [data-ru-row="cert"]',
+      best: '#ruRows [data-ru-row="best"]', share: '#ruRows [data-ru-row="shareSingles"]', single: '#ruRows [data-ru-row="singleAll"]' } },
+  { id: 'ru-ask', lesson: 'releases',
+    setup: async pg => { await setView(pg, 'releases');
+      await pg.evaluate(() => {
+        document.getElementById('ruAskLayer')?.remove();
+        /* The sample library marks no singles: mark the most-played small
+           release whose songs are also on a bigger album by the same artist,
+           so the preview has real numbers to show */
+        const songs = new Map(), plays = new Map();
+        for (const p of allPlays) {
+          if (!p.album || p.album === '—') continue;
+          const ak = albumKeyOf(p), sk = songKey(p);
+          if (!songs.has(ak)) songs.set(ak, new Set());
+          songs.get(ak).add(sk);
+          plays.set(ak, (plays.get(ak) || 0) + 1);
+        }
+        const keys = [...songs.keys()].sort((a, b) => plays.get(b) - plays.get(a));
+        for (const ak of keys) {
+          const s = songs.get(ak);
+          if (s.size > 2) continue;
+          const cr = ak.slice(ak.lastIndexOf('|||') + 3);
+          const big = keys.find(k => k !== ak && k.endsWith('|||' + cr) && songs.get(k).size >= 5 && [...s].some(x => songs.get(k).has(x)));
+          if (big) { setReleaseType(ak.slice(0, ak.lastIndexOf('|||')), cr, 'single'); break; }
+        }
+        setReleaseSeparation('single', 'apart'); setSingleRollup('off'); syncReleaseSeparationUI();
+      });
+      await pg.click('#rollupGroup [data-rollup="charts"]');
+      await pg.waitForFunction(() => { const b = document.querySelector('#ruAskPreview'); return b && !/…/.test(b.innerText.split(String.fromCharCode(10)).pop()); }, null, { timeout: 20000 });
+      await wait(pg, 600); },
+    clip: { from: '#ruAskLayer .ru-ask-box', to: '#ruAskLayer .ru-ask-box', pad: 12, narrow: true },
+    spots: { title: '#ruAskTitle', warn: '#ruAskText', preview: '#ruAskPreview', cancel: '#ruAskLayer .awards-picker-confirm-cancel', ok: '#ruAskLayer .ru-ask-ok' } },
+  { id: 'ru-types', lesson: 'releases',
+    setup: async pg => { await setView(pg, 'releases');
+      await pg.evaluate(() => { document.getElementById('ruAskLayer')?.remove(); const r = document.querySelector('[data-sep="single"]').closest('.set-row'); r.scrollIntoView({ block: 'start' }); });
+      await wait(pg, 400); },
+    clip: { from: { js: "document.querySelector('[data-sep=\"single\"]').closest('.set-row')" }, to: { js: "document.querySelector('[data-sep=\"deluxe\"]').closest('.set-row')" }, pad: 10, narrow: true },
+    spots: { singles: { js: "document.querySelector('[data-sep=\"single\"]').closest('.set-row')" },
+      eps: { js: "document.querySelector('[data-sep=\"ep\"]').closest('.set-row')" },
+      deluxe: { js: "document.querySelector('[data-sep=\"deluxe\"]').closest('.set-row')" } } },
   { id: 'set-profile', lesson: 'settings',
     setup: async pg => { await setView(pg, 'profile'); },
     clip: { from: '#sourceModal .dc-modal', to: '#sourceModal .dc-modal', pad: 10, narrow: true },
