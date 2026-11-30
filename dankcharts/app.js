@@ -9404,6 +9404,12 @@ const RU_ROWS = [
   { key: 'pick', label: 'ru_row_pick', note: 'ru_row_pick_note',
     opts: [['most', 'ru_opt_most'], ['first', 'ru_opt_first']], warn: { first: 'ru_warn_pick' },
     off: v => (ruCfg.shareAlbums === 'all' && v !== ruCfg.pick) ? 'ru_pick_all_albums' : null },
+  /* Albums share with each other (switch 11) sits right under "Which album
+     gets the plays": both answer "a song is on two albums, who counts it?"
+     (user, 2026-11-30). The other sharing switches stay together below. */
+  { key: 'shareAlbums', label: 'ru_row_share_albums', note: 'ru_row_share_albums_note',
+    opts: [['off', 'ru_opt_off'], ['duets', 'ru_opt_duets'], ['all', 'ru_opt_all_albums']],
+    warn: { duets: 'ru_warn_share_duets', all: 'ru_warn_share_albums' } },
   /* Step 7: plays from before the album came out. Period charts never
      count them (an album can't chart before it existed); this decides
      All-Time, plaques and the album's own page. */
@@ -9424,9 +9430,6 @@ const RU_ROWS = [
     opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_share_singles' } },
   { key: 'shareEps', label: 'ru_row_share_eps', note: 'ru_row_share_eps_note',
     opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_share_eps' } },
-  { key: 'shareAlbums', label: 'ru_row_share_albums', note: 'ru_row_share_albums_note',
-    opts: [['off', 'ru_opt_off'], ['duets', 'ru_opt_duets'], ['all', 'ru_opt_all_albums']],
-    warn: { duets: 'ru_warn_share_duets', all: 'ru_warn_share_albums' } },
   { key: 'singleAll', label: 'ru_row_single_all', note: 'ru_row_single_all_note',
     opts: [['off', 'rollup_off'], ['modal', 'ru_opt_single_page'], ['charts', 'ru_opt_single_charts']],
     cur: () => rollupSingleAllLevel(),
