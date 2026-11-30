@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 527;
+const DC_CL_I18N_V = 528;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -505,6 +505,12 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-29', t: 'fix', a: 'charts', h: '9ae94cc',
+    title: "A single's plays now go to its album, never to an EP",
+    detail: "With a single's plays added to its album, they went to whichever release had played the song most — sometimes an EP or a deluxe edition instead of the album. Now they only go to a real album. A single of a deluxe-only bonus song still counts for the deluxe. This can move some album and EP numbers, plaques and #1s if you use Album page + charts." },
+  { d: '2026-11-29', t: 'feature', a: 'settings', h: 'fe1d5fa',
+    title: "See what changes before album counting moves your charts",
+    detail: "Settings → Releases has a new Album Counting section, and the switch that adds a single's plays to its album lives there now. When a change would move your charts, a window first shows what would happen — how many albums go up or down, plaques gained or lost, weeks with a different #1, and the biggest changes — and you choose Change it or Cancel." },
   { d: '2026-11-28', t: 'feature', a: 'ui',
     title: "Pick any of your charts right from a Board post",
     detail: "Choose Show your chart in a new Board post and an Add your chart box appears: pick Songs, Artists or Albums, the day, week, month, year or All-Time, and which one, and see its top 5 straight away. Make the picture opens that chart's share window and brings the picture back to your post with what you typed kept, or add just the top 10 list." },

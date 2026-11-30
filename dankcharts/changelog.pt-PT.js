@@ -13,6 +13,12 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "A single's plays now go to its album, never to an EP":
+    ["As reproduções de um single vão agora para o álbum, nunca para um EP",
+     "Ao somar as reproduções de um single ao álbum, iam para o lançamento onde a música mais tocou, às vezes um EP ou uma edição deluxe em vez do álbum. Agora só vão para um álbum a sério. Um single de uma faixa bónus que só está na deluxe continua a contar para a deluxe. Se usas Página + tabelas, alguns números de álbuns e EPs, certificações e #1 podem mudar."],
+  "See what changes before album counting moves your charts":
+    ["Vê o que muda antes de a contagem de álbuns mexer nas tuas tabelas",
+     "Definições → Lançamentos tem uma nova secção Contagem de álbuns, e a opção que soma as reproduções de um single ao álbum está agora lá. Quando uma mudança mexeria nas tuas tabelas, uma janela mostra primeiro o que aconteceria — quantos álbuns sobem ou descem, certificações ganhas ou perdidas, semanas com outro #1 e as maiores mudanças — e escolhes Mudar ou Cancelar."],
   "Pick any of your charts right from a Board post":
     ["Escolhe qualquer um dos teus tops diretamente numa publicação do Fórum",
      "Escolhe Mostra o teu top numa publicação nova do Fórum e aparece o quadro Adiciona o teu top: escolhe Músicas, Artistas ou Álbuns, o dia, semana, mês, ano ou Histórico, e qual, e vê o top 5 na hora. Criar a imagem abre a janela de partilha desse top e traz a imagem para a tua publicação mantendo o que escreveste; ou adiciona só a lista do top 10."],

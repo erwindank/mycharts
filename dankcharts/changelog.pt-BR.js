@@ -13,6 +13,12 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "A single's plays now go to its album, never to an EP":
+    ["Os plays de um single agora vão para o álbum, nunca para um EP",
+     "Ao somar os plays de um single ao álbum, eles iam para o lançamento onde a música mais tocou, às vezes um EP ou uma edição deluxe em vez do álbum. Agora só vão para um álbum de verdade. Um single de uma faixa bônus que só está na deluxe continua contando para a deluxe. Se você usa Página + paradas, alguns números de álbuns e EPs, certificados e #1 podem mudar."],
+  "See what changes before album counting moves your charts":
+    ["Veja o que muda antes de a contagem de álbuns mexer nas suas paradas",
+     "Configurações → Lançamentos tem uma nova seção Contagem de álbuns, e a opção que soma os plays de um single ao álbum agora fica lá. Quando uma mudança mexeria nas suas paradas, uma janela mostra antes o que aconteceria — quantos álbuns sobem ou descem, certificados ganhos ou perdidos, semanas com outro #1 e as maiores mudanças — e você escolhe Mudar ou Cancelar."],
   "Pick any of your charts right from a Board post":
     ["Escolha qualquer uma das suas paradas direto numa publicação do Fórum",
      "Escolha Mostre sua parada numa publicação nova do Fórum e aparece o quadro Adicione sua parada: escolha Músicas, Artistas ou Álbuns, o dia, semana, mês, ano ou Histórico, e qual, e veja o top 5 na hora. Criar a imagem abre a janela de compartilhar dessa parada e traz a imagem para sua publicação mantendo o que você escreveu; ou adicione só a lista do top 10."],

@@ -13,6 +13,12 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "A single's plays now go to its album, never to an EP":
+    ["Las reproducciones de un sencillo ahora van a su álbum, nunca a un EP",
+     "Al sumar las reproducciones de un sencillo a su álbum, iban al lanzamiento donde más se había escuchado la canción, a veces un EP o una edición deluxe en vez del álbum. Ahora solo van a un álbum de verdad. Un sencillo de una canción extra que solo está en la deluxe sigue contando para la deluxe. Si usas Página + rankings, pueden cambiar algunas cifras de álbumes y EPs, placas y #1."],
+  "See what changes before album counting moves your charts":
+    ["Ve qué cambia antes de que el conteo de álbumes mueva tus rankings",
+     "Ajustes → Lanzamientos tiene una nueva sección Conteo de álbumes, y el interruptor que suma las reproducciones de un sencillo a su álbum está ahora ahí. Cuando un cambio movería tus rankings, primero una ventana muestra qué pasaría —cuántos álbumes suben o bajan, placas ganadas o perdidas, semanas con otro #1 y los mayores cambios— y eliges Cambiarlo o Cancelar."],
   "Pick any of your charts right from a Board post":
     ["Elige cualquiera de tus rankings desde una publicación del Foro",
      "Elige Muestra tu ranking en una publicación nueva del Foro y aparece el cuadro Añade tu ranking: elige Canciones, Artistas o Álbumes, el día, semana, mes, año o Histórico, y cuál, y mira su top 5 al momento. Crear la imagen abre la ventana para compartir de ese ranking y trae la imagen a tu publicación sin perder lo que escribiste; o añade solo la lista del top 10."],
