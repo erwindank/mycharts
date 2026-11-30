@@ -13,6 +13,12 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Set up your releases step by step":
+    ["Configure seus lançamentos passo a passo",
+     "Configurações → Lançamentos tem um novo botão Começar que guia você por onde singles, EPs e deluxes entram nas paradas e como contam para o álbum, uma pergunta simples de cada vez. Uma das suas músicas se move numa pequena estante de discos enquanto você responde, e antes de qualquer mudança você vê o que acontece com toda a sua biblioteca. Dá para começar com uma configuração pronta, como o estilo Billboard, ou manter o que você tem. “Qual álbum recebe os plays” e “Os álbuns dividem entre si” agora ficam juntos."],
+  "Charts Guide: the Releases lesson is now hands-on":
+    ["Guia das paradas: a lição de Lançamentos agora é prática",
+     "A lição Lançamentos e contagem de álbuns agora é um estúdio para brincar: uma música inventada em seis lançamentos, botões de verdade em abas, linhas pontilhadas mostrando para onde vão os plays, uma soma para cada número, suas paradas como ficariam, seis pequenas missões, onde você vai ver cada mudança no app, uma linha do tempo, configurações prontas para testar e uma lista “Algo parece errado?” que repete cada problema e abre o ajuste certo."],
   "Duets share between albums whatever the credit order":
     ["Duetos são divididos entre álbuns em qualquer ordem de créditos",
      "Quando álbuns dividem uma música (Configurações → Lançamentos → Contagem de álbuns), um dueto creditado “A & B” em um álbum e “B feat. A” no outro agora é a mesma música, então os dois álbuns contam ela. A nota abaixo do botão também diz claramente que Todos os álbuns inclui os duetos."],

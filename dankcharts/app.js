@@ -9764,6 +9764,315 @@ function ruOpenSettings() {
   }, 120);
 }
 
+/* ─── SET UP YOUR RELEASES, STEP BY STEP (2026-11-30) ──────────────────────
+   A guided window over Release Types + Album Counting, opened from the card
+   at the top of Settings → Releases (approved "Album Counting Setup" draft).
+   A start screen (ready-made setups, or answer each question), eight plain
+   questions, then a summary that counts what changes in the whole library
+   with the real engine (rollupPreview over _ruSetupSwap) before Apply.
+   Beside the questions: one of the user's OWN songs on its releases, drawn
+   by ru-studio.js (a picture of the rules for that song; the summary is the
+   real count). Every switch below the card stays for anyone who wants it. */
+const RU_WIZ_KEYS = ['sepS', 'sepE', 'sepD', 'singles', 'eps', 'pick', 'shareAlbums', 'perSong', 'deluxe', 'early', 'best', 'shareSingles', 'shareEps', 'singleAll', 'cert'];
+
+// The settings in use right now, in the wizard's shape
+function _ruWizNow() {
+  return { ...RU_CFG_DEFAULTS, ...ruCfg, sepS: releaseSeparation.single || 'with', sepE: releaseSeparation.ep || 'with',
+    sepD: releaseSeparation.deluxe || 'with', singles: singleRollup };
+}
+// A ready-made setup (RU_SETUPS) in the wizard's shape
+function _ruWizFromSetup(id) {
+  const set = RU_SETUPS[id];
+  return { ...RU_CFG_DEFAULTS, ...set.cfg, sepS: set.sep.single || 'with', sepE: set.sep.ep || 'with', sepD: set.sep.deluxe || 'with', singles: set.roll };
+}
+// …and back: the { roll, sep, cfg } every apply / preview path takes
+function _ruWizToSet(st) {
+  const cfg = {};
+  for (const k of Object.keys(RU_CFG_DEFAULTS)) cfg[k] = st[k];
+  return { roll: st.singles, sep: { single: st.sepS, ep: st.sepE, deluxe: st.sepD }, cfg };
+}
+
+/* One of the user's own songs for the shelf: the most played song that is on
+   a single AND an album (an EP or a deluxe as well scores higher). Each
+   release counts the song's plays by where they were really played (before
+   any deluxe move or "single, then album" split). Null = no such song (the
+   shelf then shows the made-up "Sunrise"). */
+function _ruWizSong() {
+  if (!allPlays || !allPlays.length) return null;
+  const songs = new Map();   // songKey -> { title, artist, n, rel: Map(ak -> { n, first }) }
+  for (const p of allPlays) {
+    const raw = rawAlbumOf(p);
+    if (!raw || raw === '—') continue;
+    const ak = raw + '|||' + _rsArtistOf(p, raw);
+    const sk = songKey(p);
+    let s = songs.get(sk);
+    if (!s) songs.set(sk, s = { title: p.title, artist: p.artist, n: 0, rel: new Map() });
+    s.n++;
+    const e = s.rel.get(ak), tz = tzMsOf(p);
+    if (!e) s.rel.set(ak, { n: 1, first: tz }); else { e.n++; if (tz < e.first) e.first = tz; }
+  }
+  let best = null, bestScore = 0;
+  for (const s of songs.values()) {
+    if (s.rel.size < 2) continue;
+    const kinds = new Set([...s.rel.keys()].map(_ruKindOf));
+    if (!kinds.has('single') || !(kinds.has('album') || kinds.has('best'))) continue;
+    const score = s.n * (1 + (kinds.has('ep') ? 0.5 : 0) + (kinds.has('deluxe') ? 0.5 : 0) + Math.min(s.rel.size, 5) * 0.1);
+    if (score > bestScore) { best = s; bestScore = score; }
+  }
+  if (!best) return null;
+  const C = window.dcRuStudio.COLORS;
+  const kindOf = ak => { const k = _ruKindOf(ak); return k === 'dlx' ? 'album' : k === 'comp' ? 'best' : (k === 'live' || k === 'ost') ? 'other' : k; };
+  // At most six releases, the most played first, a single and an album always in
+  let list = [...best.rel.entries()].sort((a, b) => b[1].n - a[1].n);
+  const keep = list.slice(0, 6);
+  for (const want of ['single', 'album']) {
+    if (!keep.some(([ak]) => kindOf(ak) === want)) { const x = list.find(([ak]) => kindOf(ak) === want); if (x) keep[keep.length - 1] = x; }
+  }
+  const tm = _rtMap();
+  const order = { single: 0, ep: 1, album: 2, best: 3, deluxe: 4, other: 5 };
+  const rels = keep.map(([ak, e], i) => {
+    const cut = ak.lastIndexOf('|||'), name = ak.slice(0, cut), credit = ak.slice(cut + 3);
+    const kind = kindOf(ak);
+    const r = { k: ak, kind, name, by: credit, credit: credit.toLowerCase(), own: e.n, start: _ruStableStart(ak, e.first), c: C[i % C.length],
+      tag: name.replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() };
+    // A marked deluxe and the album it belongs to (only if that album is on the shelf)
+    if (kind === 'deluxe') {
+      const m = tm[releaseTypeKey(name, credit)];
+      const main = m && m.m ? keep.find(([k2]) => k2.slice(0, k2.lastIndexOf('|||')).toLowerCase() === String(m.m).toLowerCase()) : null;
+      if (main) r.main = main[0];
+    }
+    return r;
+  }).sort((a, b) => order[a.kind] - order[b.kind] || b.own - a.own);
+  return { song: best.title, artist: best.artist, rels };
+}
+
+// The made-up "Sunrise" for a library without such a song
+function _ruWizSunrise() {
+  const C = window.dcRuStudio.COLORS, d = m => Date.UTC(2025, m, 1), by = 'Nova';
+  return { song: 'Sunrise', artist: by, example: true, rels: [
+    { k: 'S', kind: 'single', name: 'Sunrise', by, credit: 'nova', own: 50, start: d(0), c: C[0], tag: '' },
+    { k: 'EA', kind: 'ep', name: 'EP A', by, credit: 'nova', own: 80, start: d(1), c: C[1], tag: 'EP' },
+    { k: 'Y', kind: 'album', name: 'Album Y', by, credit: 'nova', own: 10, start: d(3), c: C[3], tag: 'Y' },
+    { k: 'X', kind: 'album', name: 'Album X', by, credit: 'nova', own: 30, start: d(5), c: C[4], tag: 'X' },
+    { k: 'D', kind: 'deluxe', name: 'Album X Deluxe', by, credit: 'nova', own: 40, main: 'X', start: d(9), c: C[5], tag: 'X+' }
+  ] };
+}
+
+// The questions. `focus` = the kinds of release this question is about.
+const RU_WIZ_STEPS = [
+  { id: 'start' },
+  { id: 'types', focus: ['single', 'ep', 'deluxe'] },
+  { id: 'singles', focus: ['single', 'album', 'best'],
+    opts: [['off', '🙅'], ['modal', '📄'], ['charts', '📈']] },
+  { id: 'eps', focus: ['ep', 'album', 'best'],
+    opts: [['off', '🙅'], ['modal', '📄'], ['charts', '📈']] },
+  { id: 'pick', focus: ['single', 'album', 'best'],
+    opts: [['most', '🔥'], ['first', '🥇'], ['both', '🤝']],
+    get: s => (s.shareAlbums === 'all' ? 'both' : s.pick),
+    set: (s, v) => (v === 'both' ? { shareAlbums: 'all' } : { pick: v, shareAlbums: s.shareAlbums === 'all' ? 'off' : s.shareAlbums }) },
+  { id: 'deluxe', focus: ['deluxe', 'album'],
+    opts: [['own', '📦'], ['all', '➕'], ['new', '✂️'], ['merge', '🔗']] },
+  { id: 'early', focus: ['single', 'album', 'best'],
+    opts: [['count', '⏪'], ['from', '📅']] },
+  { id: 'extras', focus: ['single', 'ep', 'deluxe'] },
+  { id: 'cert', focus: ['album', 'single', 'ep'],
+    opts: [['follow', '📊'], ['always', '🏆'], ['never', '🔒']] },
+  { id: 'done' }
+];
+const RU_WIZ_PRESETS = [['billboard', '📈'], ['now', '🧷'], ['before', '🧼'], ['deluxe', '💎'], ['ask', '🙋']];
+
+let _ruWiz = null;   // { st, now, step, max, note, model, shelf, layer }
+
+function ruWizOpen() {
+  if (!window.dcRuStudio) return;
+  document.getElementById('ruWizLayer')?.remove();
+  const now = _ruWizNow();
+  const own = _ruWizSong();
+  const model = own || _ruWizSunrise();
+  const layer = document.createElement('div');
+  layer.className = 'bd-confirm-layer';
+  layer.id = 'ruWizLayer';
+  layer.innerHTML = `<div class="awards-picker-confirm">
+    <div class="dc-modal dc-frame ru-wiz" role="dialog" aria-modal="true" aria-labelledby="ruWizTitle">
+      <div class="ru-wiz-top"><h2 id="ruWizTitle">${esc(t('ru_wiz_title'))}</h2><div class="ru-wiz-dots" id="ruWizDots"></div>
+        <button type="button" class="dc-btn dc-btn-plain dc-btn-icon dc-modal-close" data-wiz="close" aria-label="${esc(t('set_close'))}">✕</button></div>
+      <div class="ru-wiz-body">
+        <div class="ru-wiz-q" id="ruWizQ" aria-live="polite"></div>
+        <aside class="ru-wiz-side">
+          <div class="ru-wiz-side-h"><b>🎵 ${esc(t(own ? 'ru_wiz_your_song' : 'ru_wiz_example_song', { song: model.song, artist: model.artist }))}</b><span>${esc(t('ru_wiz_plays_note'))}</span></div>
+          <div id="ruWizShelf"></div>
+          <div id="ruWizSums"></div>
+          <div id="ruWizCharts"></div>
+          <p class="ru-wiz-fine">${esc(t(own ? 'ru_wiz_song_why' : 'ru_wiz_song_none'))}</p>
+        </aside>
+      </div>
+      <div class="ru-wiz-foot"><button type="button" class="dc-btn dc-btn-plain" data-wiz="back">${esc(t('ru_wiz_back'))}</button>
+        <button type="button" class="dc-btn dc-btn-main" data-wiz="next"></button></div>
+    </div></div>`;
+  document.body.appendChild(layer);
+  _ruWiz = { st: { ...now }, now, step: 0, max: 0, note: '', model, layer, base: null, shelf: window.dcRuStudio.shelf(layer.querySelector('#ruWizShelf')) };
+  _ruWiz.base = window.dcRuStudio.compute(model, { ...RU_CFG_DEFAULTS, ...now, singles: 'off', eps: 'off', deluxe: 'own', shareAlbums: 'off', shareSingles: false, shareEps: false, singleAll: 'off' });
+  // Covers for the user's own releases, as they arrive
+  if (own && typeof getAlbumImage === 'function') model.rels.forEach(r => {
+    getAlbumImage(r.name, r.by).then(url => { if (url && _ruWiz && _ruWiz.layer === layer) _ruWiz.shelf.setImg(r.k, url); }).catch(() => {});
+  });
+  const close = () => { document.removeEventListener('keydown', onKey, true); layer.remove(); _ruWiz = null; };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  layer.addEventListener('click', e => {
+    const b = e.target.closest('[data-wiz]');
+    if (!b) { if (e.target.classList.contains('awards-picker-confirm')) close(); return; }
+    const a = b.dataset.wiz;
+    if (a === 'close') close();
+    else if (a === 'back') _ruWizGo(_ruWiz.step - 1);
+    else if (a === 'next') { if (_ruWiz.step === RU_WIZ_STEPS.length - 1) { _ruWizApply(); close(); } else _ruWizGo(_ruWiz.step + 1); }
+  });
+  _ruWizGo(0);
+  layer.querySelector('[data-wiz="close"]').focus({ preventScroll: true });
+}
+
+function _ruWizGo(n, jump) {
+  const W = _ruWiz;
+  W.step = Math.max(0, Math.min(RU_WIZ_STEPS.length - 1, n));
+  W.max = jump ? RU_WIZ_STEPS.length - 1 : Math.max(W.max, W.step);
+  W.note = '';
+  const L = W.layer;
+  L.querySelector('#ruWizDots').innerHTML = RU_WIZ_STEPS.map((s, i) => `<button type="button" aria-label="${esc(t('ru_wiz_step_n', { n: i + 1 }))}" class="${i === W.step ? 'now' : i <= W.max ? 'done' : ''}" ${i > W.max ? 'disabled' : ''} data-wiz-dot="${i}"></button>`).join('');
+  L.querySelectorAll('[data-wiz-dot]').forEach(b => b.addEventListener('click', () => _ruWizGo(+b.dataset.wizDot)));
+  L.querySelector('[data-wiz="back"]').hidden = W.step === 0;
+  const nx = L.querySelector('[data-wiz="next"]');
+  nx.hidden = W.step === 0;
+  nx.textContent = t(W.step === RU_WIZ_STEPS.length - 1 ? 'ru_wiz_apply' : W.step === RU_WIZ_STEPS.length - 2 ? 'ru_wiz_see' : 'ru_wiz_next');
+  _ruWizDraw();
+}
+
+// Plain answers, with "Billboard-style" and "You have this now" tags
+function _ruWizDraw() {
+  const W = _ruWiz, st = W.st, S = RU_WIZ_STEPS[W.step], box = W.layer.querySelector('#ruWizQ');
+  const bb = _ruWizFromSetup('billboard');
+  const tagBB = `<span class="ru-wiz-tag">${esc(t('ru_wiz_bb'))}</span>`;
+  const tagNow = `<span class="ru-wiz-tag now">${esc(t('ru_wiz_now'))}</span>`;
+  const head = W.step === 0 ? t('ru_wiz_start_kicker') : W.step === RU_WIZ_STEPS.length - 1 ? t('ru_wiz_done_kicker') : t('ru_wiz_q_of', { n: W.step, total: RU_WIZ_STEPS.length - 2 });
+  let html = `<span class="ru-wiz-kicker">${esc(head)}</span><h3>${esc(t('ru_wiz_' + S.id + '_q'))}</h3><p class="ru-wiz-why">${esc(t('ru_wiz_' + S.id + '_why'))}</p>`;
+  const seg = (k, opts, cur, bbv, nowv) => `<span class="dc-seg ru-wiz-seg">${opts.map(o => `<button type="button" class="rt-sep-btn${String(cur) === String(o[0]) ? ' active' : ''}" data-wiz-k="${k}" data-wiz-v="${String(o[0])}">${esc(t(o[1]))}${String(o[0]) === String(bbv) ? ' ★' : ''}</button>`).join('')}</span>`;
+  if (S.id === 'start') {
+    html += `<div class="ru-wiz-opts">${RU_WIZ_PRESETS.map(([id, e]) => `<button type="button" class="ru-wiz-opt" data-wiz-preset="${id}"><span class="e" aria-hidden="true">${e}</span><b>${esc(t('ru_wiz_p_' + id))}</b><span class="m">${esc(t('ru_wiz_p_' + id + '_d'))}</span></button>`).join('')}</div>`;
+  } else if (S.id === 'done') {
+    html += `<div class="ru-wiz-sum">${RU_WIZ_STEPS.slice(1, -1).map((s, i) => `<div class="ru-wiz-sum-row"><span><b>${esc(t('ru_wiz_' + s.id + '_q'))}</b>${esc(_ruWizSumText(s))}</span><button type="button" class="dc-btn dc-btn-plain dc-btn-sm" data-wiz-go="${i + 1}">${esc(t('ru_wiz_change'))}</button></div>`).join('')}</div>
+      <div class="ru-wiz-impact" id="ruWizImpact"><span class="ru-wiz-kicker">${esc(t('ru_wiz_impact'))}</span><p>${esc(t('ru_pv_counting'))}</p></div>
+      <p class="ru-wiz-fine">🔒 ${esc(t('ru_wiz_safe'))}</p>`;
+  } else if (S.id === 'types') {
+    const rows = [['sepS', 'rtype_sep_singles'], ['sepE', 'rtype_sep_eps'], ['sepD', 'rtype_sep_deluxes']];
+    const places = [['with', 'rtype_sep_with'], ['apart', 'rtype_sep_apart'], ['out', 'rtype_sep_out']];
+    const marked = typeof _rtMap === 'function' ? Object.keys(_rtMap()).length : 0;
+    html += `<p class="ru-wiz-detect">🔎 ${esc(t('ru_wiz_detect', { n: marked.toLocaleString() }))} <button type="button" class="dc-btn dc-btn-plain dc-btn-sm" onclick="openReleaseTypesModal()">${esc(t('rtype_settings_btn'))}</button></p>
+      <div class="ru-wiz-rows">${rows.map(([k, lk]) => `<div class="ru-wiz-row"><span>${esc(t(lk))}</span>${seg(k, places, st[k], bb[k])}</div>`).join('')}</div>
+      <p class="ru-wiz-fine">${esc(t('ru_wiz_types_legend'))}</p>`;
+  } else if (S.id === 'extras') {
+    const rows = [['shareSingles', 'ru_row_share_singles', [[false, 'ru_opt_off'], [true, 'ru_opt_on']], 'singles'],
+      ['shareEps', 'ru_row_share_eps', [[false, 'ru_opt_off'], [true, 'ru_opt_on']], 'eps'],
+      ['singleAll', 'ru_row_single_all', [['off', 'rollup_off'], ['modal', 'ru_opt_single_page'], ['charts', 'ru_opt_single_charts']], null]];
+    html += `<div class="ru-wiz-rows">${rows.map(([k, lk, opts, need]) => {
+      const blocked = need && st[need] === 'off';
+      return `<div class="ru-wiz-row${blocked ? ' is-off' : ''}"><span>${esc(t(lk))}${blocked ? `<small>${esc(t('ru_wiz_needs_' + need))}</small>` : ''}</span>${blocked ? '' : seg(k, opts, st[k], bb[k])}</div>`;
+    }).join('')}</div>`;
+  } else {
+    const cur = S.get ? S.get(st) : st[S.id];
+    const bbv = S.get ? S.get(bb) : bb[S.id], nowv = S.get ? S.get(W.now) : W.now[S.id];
+    html += `<div class="ru-wiz-opts">${S.opts.map(([v, e]) => `<button type="button" class="ru-wiz-opt${String(cur) === String(v) ? ' on' : ''}" aria-pressed="${String(cur) === String(v)}" data-wiz-opt="${v}">
+      <span class="e" aria-hidden="true">${e}</span><b>${esc(t('ru_wiz_' + S.id + '_' + v))} ${String(v) === String(bbv) ? tagBB : ''} ${String(v) === String(nowv) && String(v) !== String(cur) ? tagNow : ''}</b>
+      <span class="m">${esc(t('ru_wiz_' + S.id + '_' + v + '_d'))}</span></button>`).join('')}</div>`;
+    // The small extra on some questions
+    if (S.id === 'pick') {
+      if (st.shareAlbums !== 'all') html += `<div class="ru-wiz-row"><span>🎤 ${esc(t('ru_wiz_duets'))}</span>${seg('duets', [['off', 'ru_opt_off'], ['on', 'ru_opt_on']], st.shareAlbums === 'duets' ? 'on' : 'off', 'on')}</div>`;
+      html += `<div class="ru-wiz-row"><span>🧭 ${esc(t('ru_row_persong'))}<small>${esc(t('ru_wiz_persong_d'))}</small></span>${seg('perSong', [[false, 'ru_opt_off'], [true, 'ru_opt_on']], st.perSong, bb.perSong)}</div>`;
+    }
+    if (S.id === 'early') html += `<div class="ru-wiz-row"><span>📀 ${esc(t('ru_row_best'))}</span>${seg('best', [['on', 'ru_opt_yes'], ['from', 'ru_opt_best_from'], ['off', 'ru_opt_no']], st.best, bb.best)}</div>`;
+    if (S.id === 'deluxe') html += `<p class="ru-wiz-fine">${esc(t('ru_wiz_deluxe_marks'))}</p>`;
+  }
+  if (W.note) html += `<p class="ru-wiz-note">${esc(W.note)}</p>`;
+  box.innerHTML = html;
+  box.querySelectorAll('[data-wiz-preset]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.wizPreset;
+    if (id === 'ask') { W.st = { ...W.now }; _ruWizGo(1); return; }
+    W.st = id === 'now' ? { ...W.now } : _ruWizFromSetup(id);
+    _ruWizGo(RU_WIZ_STEPS.length - 1, true);
+  }));
+  box.querySelectorAll('[data-wiz-opt]').forEach(b => b.addEventListener('click', () => {
+    let v = b.dataset.wizOpt;
+    _ruWizSet(S.set ? S.set(W.st, v) : { [S.id]: v });
+  }));
+  box.querySelectorAll('[data-wiz-k]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.wizK;
+    let v = b.dataset.wizV;
+    if (v === 'true') v = true; else if (v === 'false') v = false;
+    _ruWizSet(k === 'duets' ? { shareAlbums: v === 'on' ? 'duets' : 'off' } : { [k]: v });
+  }));
+  box.querySelectorAll('[data-wiz-go]').forEach(b => b.addEventListener('click', () => _ruWizGo(+b.dataset.wizGo)));
+  _ruWizShelf();
+  if (S.id === 'done') setTimeout(_ruWizImpact, 60);
+}
+
+function _ruWizSet(patch) {
+  const W = _ruWiz;
+  Object.assign(W.st, patch);
+  W.note = window.dcRuStudio.link(W.st, patch);
+  if (W.st.singles === 'off') W.st.shareSingles = false;
+  if (W.st.eps === 'off') W.st.shareEps = false;
+  _ruWizDraw();   // the note shows under the answers until the next change
+}
+
+function _ruWizShelf() {
+  const W = _ruWiz, S = RU_WIZ_STEPS[W.step], R = window.dcRuStudio;
+  const res = R.compute(W.model, W.st);
+  const focus = S.focus ? W.model.rels.filter(r => S.focus.includes(r.kind)).map(r => r.k) : null;
+  W.shelf.update(W.model, res, W.base, { focus });
+  W.layer.querySelector('#ruWizSums').innerHTML = R.sumsHTML(W.model, res);
+  W.layer.querySelector('#ruWizCharts').innerHTML = R.chartsHTML(W.model, res, W.st);
+}
+
+function _ruWizSumText(s) {
+  const st = _ruWiz.st;
+  if (s.id === 'types') return [['sepS', 'ru_wiz_k_singles'], ['sepE', 'ru_wiz_k_eps'], ['sepD', 'ru_wiz_k_deluxes']]
+    .map(([k, lk]) => `${t(lk)}: ${t({ with: 'rtype_sep_with', apart: 'rtype_sep_apart', out: 'rtype_sep_out' }[st[k]])}`).join(' · ');
+  if (s.id === 'extras') {
+    const on = [];
+    if (st.shareSingles) on.push(t('ru_row_share_singles'));
+    if (st.shareEps) on.push(t('ru_row_share_eps'));
+    if (st.singleAll !== 'off') on.push(t('ru_row_single_all') + ' (' + t(st.singleAll === 'charts' ? 'ru_opt_single_charts' : 'ru_opt_single_page') + ')');
+    return on.length ? on.join(' · ') : t('ru_wiz_none');
+  }
+  const cur = s.get ? s.get(st) : st[s.id];
+  let txt = t('ru_wiz_' + s.id + '_' + cur);
+  if (s.id === 'pick' && st.shareAlbums === 'duets') txt += ' · ' + t('ru_wiz_duets');
+  if (s.id === 'early') txt += ' · ' + t('ru_row_best') + ': ' + t({ on: 'ru_opt_yes', from: 'ru_opt_best_from', off: 'ru_opt_no' }[st.best]);
+  return txt;
+}
+
+// The real count over the whole library (the same preview every switch uses)
+function _ruWizImpact() {
+  const W = _ruWiz;
+  const box = W && W.layer.querySelector('#ruWizImpact');
+  if (!box) return;
+  let r = null;
+  try { r = rollupPreview(() => _ruSetupSwap(_ruWizToSet(W.st))); } catch (e) { console.warn('[rollup] wizard preview', e); }
+  const lines = r ? _ruPreviewLines(r) : [];
+  box.innerHTML = `<span class="ru-wiz-kicker">${esc(t('ru_wiz_impact'))}</span>`
+    + (lines.length ? `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : `<p>${esc(t(r ? 'ru_pv_none' : 'ru_pv_failed'))}</p>`);
+}
+
+// Apply: every switch at once, the same way a ready-made setup is applied
+function _ruWizApply() {
+  const set = _ruWizToSet(_ruWiz.st);
+  for (const k of SEPARABLE_TYPES) setReleaseSeparation(k, set.sep[k] || 'with');
+  setSingleRollup(set.roll);
+  _ruCfgApply({ ...RU_CFG_DEFAULTS, ...set.cfg }, true);
+  syncReleaseSeparationUI();
+  if (typeof syncAlbumsFilterBar === 'function') syncAlbumsFilterBar();
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof dcPlToast === 'function') dcPlToast(t('ru_wiz_applied'));
+}
+
 function ruRowClick(btn) {
   const r = RU_ROWS.find(x => x.key === btn.dataset.ruK);
   if (!r) return;

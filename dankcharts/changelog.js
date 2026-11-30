@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 532;
+const DC_CL_I18N_V = 533;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,12 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-30', t: 'feature', a: 'settings',
+    title: "Set up your releases step by step",
+    detail: "Settings → Releases has a new Start button that walks you through where singles, EPs and deluxes chart and how they count toward their album, one plain question at a time. One of your own songs moves on a little record shelf as you answer, and before anything changes you see what it does to your whole library. You can start from a ready-made setup like Billboard-style, or keep what you have. “Which album gets the plays” and “Albums share with each other” now sit together too." },
+  { d: '2026-11-30', t: 'feature', a: 'guide',
+    title: "Charts Guide: the Releases lesson is now hands-on",
+    detail: "The Releases & album counting lesson is now a studio you play with: one made-up song on six releases, real switches in tabs, dotted lines showing where plays go, a sum for every number, your charts as they would look, six small missions, where you’ll see each change across the app, a timeline, ready-made setups to try, and a “Something looks off?” list that replays each problem and opens the right setting." },
   { d: '2026-11-30', t: 'fix', a: 'charts',
     title: "Duets share between albums whatever the credit order",
     detail: "When albums share a song (Settings → Releases → Album Counting), a duet credited “A & B” on one album and “B feat. A” on the other is now the same song, so both albums count it. The note under the switch also says plainly that All albums includes duets." },

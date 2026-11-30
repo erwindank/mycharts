@@ -32,7 +32,7 @@
   'use strict';
 
   // Bump when the lesson files or the pictures change (it's their ?v=)
-  const GUIDE_V = '42';
+  const GUIDE_V = '43';
   const STORE = 'dc_guide_progress';
   const LANG_FILES = ['es', 'pt-BR', 'pt-PT'];
 
@@ -505,7 +505,7 @@
     'ru.preview':    { prep: ['ruOpenSettings'], ring: '#rollupGroup' },
     'ru.deluxe':     { nav: 'week', ring: '#albumsSection' },
     'ru.album':      { nav: 'week', ring: '#albumsSection' },
-    'ru.setup':      { ring: '.gd-ru-setups' },
+    'ru.setup':      { ring: '.gd-rs-setups' },
     'start.data':    { ring: '#configureSourceBtn' },
     'start.chart':   { ring: '.tb-tab[data-go="charts"], .bt-tab[data-go="charts"]' },
     'start.tour':    { ring: '#gdStartTour' },
@@ -969,80 +969,333 @@
   const plays = () => (typeof allPlays !== 'undefined' && allPlays) || [];
 
   /* ── Getting started: your setup, live ── */
-  /* ── Releases & album counting: the live part (ALBUM-ROLLUP-PLAN step 12)
-     The "Sunrise" example cards, the ready-made setups (each opens the app's
-     preview window through ruApplySetup) and the searchable "what I see →
-     why" list, whose buttons open the right setting. Words come from
-     lessons.releases.live in GL_TEXT (filled with the app's own labels). */
+  /* ── Releases & album counting: the hands-on part (redone 2026-11-30 from
+     the approved "Sunrise Studio" draft). One made-up song, "Sunrise" by
+     Nova, on six releases. The switches are the real ones from Settings →
+     Releases (Release Types + Album Counting) in tabs; ru-studio.js counts
+     and draws the shelf, the sums and "Your charts". Then: missions, where
+     you'll see it, the timeline, ready-made setups (try here or use on my
+     library) and "Something looks off?" (each problem can replay in the
+     studio and open the right setting). Words: lessons.releases.live in
+     GL_TEXT; switch and option names are the app's own (t()). ── */
+  const RU_OFF = { sepS: 'with', sepE: 'with', sepD: 'with', singles: 'off', eps: 'off', pick: 'most', shareAlbums: 'off',
+    deluxe: 'own', early: 'count', best: 'on', shareSingles: false, shareEps: false, singleAll: 'off', cert: 'follow' };
+  const RU_PLAQUES = { gold: 100, plat: 200 };
+  // The studio's switches: tab, the app's label key, its options (value, app label key)
+  const RU_SW = [
+    { k: 'sepS', tab: 'where', e: '💿', label: 'rtype_sep_singles', opts: [['with', 'rtype_sep_with'], ['apart', 'rtype_sep_apart'], ['out', 'rtype_sep_out']] },
+    { k: 'sepE', tab: 'where', e: '📀', label: 'rtype_sep_eps', opts: [['with', 'rtype_sep_with'], ['apart', 'rtype_sep_apart'], ['out', 'rtype_sep_out']] },
+    { k: 'sepD', tab: 'where', e: '💎', label: 'rtype_sep_deluxes', opts: [['with', 'rtype_sep_with'], ['apart', 'rtype_sep_apart'], ['out', 'rtype_sep_out']] },
+    { k: 'singles', tab: 'singles', e: '💿', label: 'rollup_label', opts: [['off', 'rollup_off'], ['modal', 'rollup_modal'], ['charts', 'rollup_charts']] },
+    { k: 'eps', tab: 'singles', e: '📀', label: 'ru_row_eps', opts: [['off', 'rollup_off'], ['modal', 'rollup_modal'], ['charts', 'rollup_charts']] },
+    // One question, two real settings: "Which album gets the plays" + "Albums share with each other: All albums"
+    { k: 'pick2', tab: 'albums', e: '🥇', label: 'ru_row_pick', opts: [['most', 'ru_opt_most'], ['first', 'ru_opt_first'], ['both', null]],
+      get: s => (s.shareAlbums === 'all' ? 'both' : s.pick),
+      set: (s, v) => (v === 'both' ? { shareAlbums: 'all' } : { pick: v, shareAlbums: s.shareAlbums === 'all' ? 'off' : s.shareAlbums }) },
+    { k: 'duets', tab: 'albums', e: '🎤', label: 'ru_opt_duets', sub: true, hide: s => s.shareAlbums === 'all', opts: [['off', 'ru_opt_off'], ['on', 'ru_opt_on']],
+      get: s => (s.shareAlbums === 'duets' ? 'on' : 'off'), set: (s, v) => ({ shareAlbums: v === 'on' ? 'duets' : 'off' }) },
+    { k: 'deluxe', tab: 'albums', e: '💎', label: 'ru_row_deluxe', opts: [['own', 'ru_opt_dlx_own'], ['all', 'ru_opt_dlx_all'], ['new', 'ru_opt_dlx_new'], ['merge', 'ru_opt_dlx_merge']] },
+    { k: 'shareSingles', tab: 'sharing', e: '🔁', label: 'ru_row_share_singles', need: 'singles', opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']] },
+    { k: 'shareEps', tab: 'sharing', e: '🔀', label: 'ru_row_share_eps', need: 'eps', opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']] },
+    { k: 'singleAll', tab: 'sharing', e: '🎯', label: 'ru_row_single_all', opts: [['off', 'rollup_off'], ['modal', 'ru_opt_single_page'], ['charts', 'ru_opt_single_charts']] },
+    { k: 'cert', tab: 'plaques', e: '🏆', label: 'ru_row_cert', opts: [['follow', 'ru_opt_cert_follow'], ['always', 'ru_opt_cert_always'], ['never', 'ru_opt_cert_never']] }
+  ];
+  const RU_TABS = ['where', 'singles', 'albums', 'sharing', 'plaques'];
+  // "Something looks off?" replays: the switches that show the problem (or its fix)
+  const RU_REPLAY = {
+    off: {}, page: { singles: 'modal' }, twice: { singles: 'modal', eps: 'modal' },
+    epshare: { singles: 'charts', sepS: 'apart', shareSingles: true }, duets: { singles: 'charts', sepS: 'apart', shareAlbums: 'duets', _duet: true },
+    first: { singles: 'charts', sepS: 'apart', pick: 'first' }, dlxmerge: { deluxe: 'merge' }, dlxnew: { deluxe: 'new' },
+    plaque: { singles: 'modal', cert: 'always' }, single: { singleAll: 'charts', sepS: 'apart' }
+  };
+  const ruAppT = k => (typeof window.t === 'function' ? window.t(k) : k);
+  const ruSaved = () => { try { return JSON.parse(localStorage.getItem('gd_ru_missions') || '[]'); } catch (e) { return []; } };
+  const ruView = { st: { ...RU_OFF }, duet: false, tab: 'where', follow: 'X', note: '', noteRow: '', fix: -1, done: new Set(ruSaved()) };
+
+  // The six releases of "Sunrise" (the made-up example)
+  function ruModel(L) {
+    const C = window.dcRuStudio ? window.dcRuStudio.COLORS : [];
+    const nova = fill(L.by, { name: 'Nova' }), kai = fill(L.by, { name: 'Kai' });
+    const d = (m) => Date.UTC(2025, m, 1);
+    return { song: L.song, rels: [
+      { k: 'S', kind: 'single', name: L.song, by: nova, credit: 'nova', own: 50, start: d(0), c: C[0], tag: '' },
+      { k: 'EA', kind: 'ep', name: L.ep_a, by: nova, credit: 'nova', own: 80, start: d(1), c: C[1], tag: 'EP A' },
+      { k: 'EB', kind: 'ep', name: L.ep_b, by: nova, credit: 'nova', own: 20, start: d(2), c: C[2], tag: 'EP B' },
+      { k: 'Y', kind: 'album', name: L.album_y, by: ruView.duet ? kai : nova, credit: ruView.duet ? 'kai' : 'nova', own: 10, start: d(3), c: C[3], tag: 'Y' },
+      { k: 'X', kind: 'album', name: L.album_x, by: nova, credit: 'nova', own: 30, start: d(5), c: C[4], tag: 'X' },
+      { k: 'D', kind: 'deluxe', name: L.deluxe, by: nova, credit: 'nova', own: 52, bonus: 12, main: 'X', start: d(9), c: C[5], tag: 'X+' }
+    ] };
+  }
+
   function rollupHTML() {
     const L = tx('lessons.releases.live') || {};
     const f = x => fill(x);
-    const cards = (L.cards || []).map(c => `<article class="gd-ru-card">
-        <h5>${h(f(c.t))}</h5><p>${h(f(c.p))}</p>
-        ${c.rows ? `<table class="gd-ru-tbl"><thead><tr><th></th><th>${h(f(L.col_before))}</th><th>${h(f(L.col_after))}</th></tr></thead><tbody>${
-          c.rows.map(r => `<tr><td>${h(f(r[0]))}</td><td>${h(r[1])}</td><td class="${r[1] !== r[2] ? 'chg' : ''}">${h(r[2])}</td></tr>`).join('')}</tbody></table>` : ''}
-      </article>`).join('');
-    const appT = k => (typeof window.t === 'function' ? window.t(k) : k);
-    const setups = (L.setups || []).map(id => `<div class="gd-ru-setup">
-        <div><strong>${h(appT('ru_setup_' + id))}</strong><p>${h(appT('ru_setup_' + id + '_note'))}</p></div>
-        <button type="button" class="dc-btn dc-btn-normal dc-btn-sm" data-ru-setup="${h(id)}">${h(f(L.use_btn))}</button></div>`).join('');
-    const scen = (L.scenarios || []).map(x => `<li class="gd-ru-sc" data-ru-q="${h((f(x.t) + ' ' + f(x.a) + ' ' + (x.k || '')).toLowerCase())}">
-        <strong>${h(f(x.t))}</strong><p>${h(f(x.a))}</p>
-        ${x.o ? `<button type="button" class="dc-btn dc-btn-plain dc-btn-sm" data-ru-open="${h(x.o)}">${h(f(L.open_btn))} →</button>` : ''}</li>`).join('');
-    return `<section class="gd-ru" aria-label="${h(f(L.cards_title))}">
-      <div class="gd-ru-head"><h4>${h(f(L.cards_title))}</h4><p>${h(f(L.cards_sub))}</p></div>
-      <div class="gd-ru-cards">${cards}</div>
+    const tabs = RU_TABS.map(id => `<button type="button" role="tab" class="gd-rs-tab" data-rs-tab="${id}">${h(f((L.tabs || {})[id]))}</button>`).join('');
+    const setups = ['before', 'billboard', 'deluxe', 'everything', 'pageonly', 'mine'].map(id => {
+      const e = { before: '🧼', billboard: '📈', deluxe: '💎', everything: '🌊', pageonly: '📄', mine: '🧷' }[id];
+      const name = id === 'mine' ? f(L.mine) : ruAppT('ru_setup_' + id);
+      const note = id === 'mine' ? f(L.mine_note) : ruAppT('ru_setup_' + id + '_note');
+      return `<div class="gd-rs-setup" data-rs-setup="${id}"><span class="gd-rs-e" aria-hidden="true">${e}</span><strong>${h(name)}</strong><p>${h(note)}</p>
+        <div class="gd-rs-setup-act"><button type="button" class="dc-btn dc-btn-normal dc-btn-sm" data-rs-try="${id}">${h(f(L.try_btn))}</button>
+        ${id === 'mine' ? '' : `<button type="button" class="dc-btn dc-btn-plain dc-btn-sm" data-ru-setup="${id}">${h(f(L.use_btn))} →</button>`}</div></div>`;
+    }).join('');
+    const meet = [[L.song, 'Single', 50], [L.ep_a, 'EP', 80], [L.ep_b, 'EP', 20], [L.album_x, null, 30], [L.album_y, f(L.out_first), 10]];
+    return `<section class="gd-ru gd-rs" aria-label="${h(f(L.studio_title))}">
+      <div class="gd-rs-meet"><p>${h(f(L.meet))}</p><div class="gd-rs-chips">${meet.map(m => `<span><b>${h(f(m[0]))}</b> ${m[2]}${m[1] && m[1] !== 'Single' && m[1] !== 'EP' ? ' · ' + h(m[1]) : ''}</span>`).join('')}<span><b>${h(f(L.deluxe))}</b> ${h(f(L.deluxe_split))}</span></div></div>
+
+      <div class="gd-ru-head gd-rs-head"><h4>${h(f(L.studio_title))}</h4><span class="gd-rs-score" id="gdRsScore"></span></div>
+      <p class="gd-rs-sub">${h(f(L.studio_sub))}</p>
+      <div class="gd-rs-studio">
+        <div class="gd-rs-panel gd-rs-left">
+          <div class="gd-rs-tabs" role="tablist">${tabs}</div>
+          <div class="gd-rs-sws" id="gdRsSws"></div>
+          <label class="gd-rs-duet"><input type="checkbox" id="gdRsDuet"> <span>🎤 ${h(f(L.duet_box))}</span></label>
+          <button type="button" class="dc-btn dc-btn-plain dc-btn-sm gd-rs-reset" id="gdRsReset">↺ ${h(f(L.reset))}</button>
+        </div>
+        <div class="gd-rs-panel gd-rs-right">
+          <div class="gd-rs-top"><span class="gd-rs-label">${h(f(L.shelf_title))}</span>
+            <span class="gd-rs-legend"><span class="c"><i></i>${h(f(L.legend_charts))}</span><span class="p"><i></i>${h(f(L.legend_page))}</span></span></div>
+          <div id="gdRsShelf"></div>
+          <div class="gd-rs-block"><span class="gd-rs-label">${h(f(L.charts_title))}</span><div id="gdRsCharts"></div></div>
+          <div class="gd-rs-block"><div class="gd-rs-top"><span class="gd-rs-label">${h(f(L.sums_title))}</span><span class="gd-rs-label">${h(f(L.plaques_note))}</span></div><div id="gdRsSums" aria-live="polite"></div></div>
+          <p class="gd-rs-safe">🔒 ${h(f(L.safe))}</p>
+        </div>
+      </div>
+      <div class="gd-rs-missions" id="gdRsMissions"></div>
+
+      <div class="gd-ru-head"><h4>${h(f(L.where_title))}</h4><p>${h(f(L.where_sub))}</p></div>
+      <div class="gd-rs-follow" role="group" id="gdRsFollow"></div>
+      <div class="gd-rs-places" id="gdRsPlaces"></div>
+
+      <div class="gd-ru-head"><h4>${h(f(L.time_title))}</h4><p>${h(f(L.time_sub))}</p></div>
+      <div class="gd-rs-panel gd-rs-time" id="gdRsTime"></div>
+
       <div class="gd-ru-head"><h4>${h(f(L.setups_title))}</h4><p>${h(f(L.setups_sub))}</p></div>
-      <div class="gd-ru-setups">${setups}</div>
+      <div class="gd-rs-setups">${setups}</div>
+
       <div class="gd-ru-head"><h4>${h(f(L.scen_title))}</h4><p>${h(f(L.scen_sub))}</p></div>
-      <input type="search" class="gd-ru-search" placeholder="${h(f(L.scen_ph))}" aria-label="${h(f(L.scen_title))}">
-      <ul class="gd-ru-scs">${scen}</ul>
-      <p class="gd-ru-none" hidden>${h(f(L.scen_none))}</p>
+      <div class="gd-rs-chips gd-rs-fixes" id="gdRsFixes"></div>
+      <input type="search" class="gd-ru-search" id="gdRsSearch" placeholder="${h(f(L.scen_ph))}" aria-label="${h(f(L.scen_title))}">
+      <div class="gd-rs-panel gd-rs-answer" id="gdRsAnswer" hidden></div>
     </section>`;
   }
-  // The settings row a scenario is about
+
+  // The settings row a problem is about (Settings → Releases)
   function ruRowFor(o) {
     if (o === 'singles') return document.querySelector('#rollupGroup .rt-sep-row');
     if (o === 'types') { const b = document.querySelector('[data-sep="single"]'); return b ? b.closest('.set-row') : null; }
     return document.querySelector('#ruRows [data-ru-row="' + o + '"]');
   }
-  // Wires the live part: setups, "open this setting", the search
+  function ruOpenRow(o) {
+    if (!o) return;
+    if (o.indexOf('setup:') === 0) { if (typeof window.ruApplySetup === 'function') window.ruApplySetup(o.slice(6)); return; }
+    if (o === 'album') {
+      const nb = document.querySelector('#periodNav button[data-period="week"]');
+      if (nb) nb.click();
+      if (typeof window.setChartTypeView === 'function') window.setChartTypeView('albums');
+      return;
+    }
+    if (typeof window.ruOpenSettings !== 'function') return;
+    window.ruOpenSettings();
+    // Flash the row it's about (the "found" glow the settings search uses)
+    setTimeout(() => {
+      const row = ruRowFor(o);
+      if (!row) return;
+      row.scrollIntoView({ block: 'center' });
+      row.classList.toggle('set-found', false); void row.offsetWidth; row.classList.toggle('set-found', true);
+      setTimeout(() => row.classList.toggle('set-found', false), 1900);
+    }, 400);
+  }
+
   function bindRollup() {
-    $$('[data-ru-setup]', host).forEach(b => b.addEventListener('click', () => {
-      if (typeof window.ruApplySetup === 'function') window.ruApplySetup(b.dataset.ruSetup);
-    }));
-    $$('[data-ru-open]', host).forEach(b => b.addEventListener('click', () => {
-      const o = b.dataset.ruOpen;
-      if (o.indexOf('setup:') === 0) { if (typeof window.ruApplySetup === 'function') window.ruApplySetup(o.slice(6)); return; }
-      if (o === 'album') {
-        const nb = document.querySelector('#periodNav button[data-period="week"]');
-        if (nb) nb.click();
-        if (typeof window.setChartTypeView === 'function') window.setChartTypeView('albums');
-        return;
-      }
-      if (typeof window.ruOpenSettings !== 'function') return;
-      window.ruOpenSettings();
-      // Flash the row it's about (the "found" glow the settings search uses)
-      setTimeout(() => {
-        const row = ruRowFor(o);
-        if (!row) return;
-        row.scrollIntoView({ block: 'center' });
-        row.classList.toggle('set-found', false); void row.offsetWidth; row.classList.toggle('set-found', true);
-        setTimeout(() => row.classList.toggle('set-found', false), 1900);
-      }, 400);
-    }));
-    const box = $('.gd-ru-search', host);
-    if (box) box.addEventListener('input', () => {
-      const words = box.value.trim().toLowerCase().split(' ').filter(Boolean);
-      let n = 0;
-      $$('.gd-ru-sc', host).forEach(li => {
-        const hit = words.every(w => li.dataset.ruQ.includes(w));
-        li.hidden = !hit;
-        if (hit) n++;
+    const S = window.dcRuStudio;
+    if (!S) return;
+    const L = tx('lessons.releases.live') || {};
+    const LE = (((window.GL_TEXT || {}).en || {}).lessons || {}).releases || {};
+    const scenEn = ((LE.live || {}).scenarios) || [];
+    const f = x => fill(x);
+    const shelf = S.shelf($('#gdRsShelf', host));
+    let model = ruModel(L);
+    const base = () => S.compute(model, RU_OFF);
+    const tabOf = k => (RU_SW.find(x => x.k === k) || {}).tab;
+    const ROW_OF = { pick: 'pick2', shareAlbums: 'pick2' };
+    const valOf = (sw, st) => (sw.get ? sw.get(st) : st[sw.k]);
+
+    function drawSwitches() {
+      const st = ruView.st;
+      $$('[data-rs-tab]', host).forEach(b => {
+        const on = RU_SW.some(x => x.tab === b.dataset.rsTab && !x.hide && String(valOf(x, st)) !== String(valOf(x, RU_OFF)));
+        b.setAttribute('aria-selected', b.dataset.rsTab === ruView.tab);
+        b.classList.toggle('has-dot', on);
       });
-      const none = $('.gd-ru-none', host);
-      if (none) none.hidden = n > 0;
-    });
+      $('#gdRsSws', host).innerHTML = (ruView.tab === 'sharing' ? `<p class="gd-rs-hint">${h(f(L.sharing_hint))}</p>` : '')
+        + RU_SW.filter(x => x.tab === ruView.tab && !(x.hide && x.hide(st))).map(x => {
+          const plain = (L.sw || {})[x.k] || ['', ''];
+          const cur = valOf(x, st);
+          const blocked = x.need && st[x.need] === 'off';
+          return `<div class="gd-rs-sw${x.sub ? ' sub' : ''}" id="gdRsSw-${x.k}">
+            <div class="gd-rs-sw-t"><span aria-hidden="true">${x.e}</span>${h(f(plain[0]))}</div>
+            <p class="gd-rs-sw-d">${h(f(plain[1]))} <span class="gd-rs-in">${h(f(L.in_settings))} ${h(ruAppT(x.label))}</span></p>
+            <div class="dc-seg gd-rs-seg" role="group" aria-label="${h(f(plain[0]))}">${x.opts.map(o => `<button type="button" data-rs-k="${x.k}" data-rs-v="${String(o[0])}" aria-pressed="${String(cur) === String(o[0])}" ${blocked && o[0] !== false ? 'disabled' : ''}>${h(o[1] ? ruAppT(o[1]) : f(L.both))}</button>`).join('')}</div>
+            ${blocked ? `<p class="gd-rs-off">${h(fill(L.needs, { name: f(((L.sw || {})[x.need] || [''])[0]) }))}</p>` : ''}
+            ${x.k === 'duets' && st.shareAlbums === 'duets' && !ruView.duet ? `<p class="gd-rs-off">${h(f(L.solo))}</p>` : ''}
+            ${ruView.noteRow === x.k && ruView.note ? `<p class="gd-rs-note">${h(ruView.note)}</p>` : ''}</div>`;
+        }).join('');
+      $$('[data-rs-k]', host).forEach(b => b.addEventListener('click', () => {
+        const sw = RU_SW.find(x => x.k === b.dataset.rsK);
+        let v = b.dataset.rsV;
+        if (v === 'true') v = true; else if (v === 'false') v = false;
+        set(sw.set ? sw.set(ruView.st, v) : { [sw.k]: v }, sw.k);
+      }));
+    }
+
+    function set(patch, row, quiet) {
+      const st = ruView.st;
+      Object.assign(st, patch);
+      ruView.note = S.link(st, patch); ruView.noteRow = ruView.note ? row : '';
+      if (st.singles === 'off') st.shareSingles = false;
+      if (st.eps === 'off') st.shareEps = false;
+      drawSwitches(); draw();
+      if (!quiet && row) flash(row);
+    }
+    function flash(k) {
+      const row = ROW_OF[k] || k, tb = tabOf(row);
+      if (tb && tb !== ruView.tab) { ruView.tab = tb; drawSwitches(); }
+      const el = $('#gdRsSw-' + row, host);
+      if (!el || reduced()) return;
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    }
+
+    function draw() {
+      model = ruModel(L);
+      const res = S.compute(model, ruView.st), b = base();
+      shelf.update(model, res, b, { plaques: RU_PLAQUES });
+      $('#gdRsCharts', host).innerHTML = S.chartsHTML(model, res, ruView.st);
+      $('#gdRsSums', host).innerHTML = S.sumsHTML(model, res);
+      drawMissions(res); drawPlaces(res, b); drawTime();
+      $$('[data-rs-setup]', host).forEach(el => el.classList.toggle('on', ruSame(el.dataset.rsSetup)));
+    }
+
+    /* Missions: six small goals, ticked off for good (gd_ru_missions) */
+    const MI = [
+      r => ruView.st.singles === 'charts' && r.out.X.chart > 30,
+      r => ruView.st.singles !== 'off' && ruView.st.pick === 'first' && ruView.st.shareAlbums !== 'all' && r.out.Y.page > 10,
+      () => ruView.st.deluxe === 'merge',
+      () => ruView.duet && ruView.st.shareAlbums !== 'off' && ruView.st.singles !== 'off',
+      r => Object.values(r.out).some(o => !o.gone && o.certN >= RU_PLAQUES.plat),
+      r => ruView.st.singles === 'modal' && r.out.X.page > r.out.X.chart
+    ];
+    function drawMissions(res) {
+      MI.forEach((ok, i) => { if (ok(res)) ruView.done.add(i); });
+      try { localStorage.setItem('gd_ru_missions', JSON.stringify([...ruView.done])); } catch (e) {}
+      const M = L.missions || [];
+      $('#gdRsMissions', host).innerHTML = M.map((m, i) => `<div class="gd-rs-mi${ruView.done.has(i) ? ' done' : ''}"><span class="gd-rs-ck" aria-hidden="true">✓</span><span><b>${h(f(m[0]))}</b>${h(f(m[1]))}</span></div>`).join('');
+      $('#gdRsScore', host).textContent = fill(L.score, { n: ruView.done.size, total: M.length }) + (ruView.done.size === M.length ? ' 🎉' : '');
+    }
+
+    /* Where you'll see it: one release, every part of the app */
+    function drawPlaces(res, b) {
+      const P = L.places || {};
+      const fl = $('#gdRsFollow', host);
+      fl.innerHTML = `<div class="dc-seg gd-rs-seg">${['X', 'Y', 'S', 'EA', 'D'].map(k => `<button type="button" data-rs-follow="${k}" aria-pressed="${ruView.follow === k}">${h(model.rels.find(r => r.k === k).name)}</button>`).join('')}</div>`;
+      $$('[data-rs-follow]', fl).forEach(x => x.addEventListener('click', () => { ruView.follow = x.dataset.rsFollow; draw(); }));
+      const k = ruView.follow, o = res.out[k], o0 = b.out[k], rel = model.rels.find(r => r.k === k);
+      const plays = (n, was) => `${n.toLocaleString()}<small>${h(ruAppT('rs_plays'))}</small>${n !== was ? `<span class="d${n < was ? ' down' : ''}">${n > was ? '+' : '−'}${Math.abs(n - was).toLocaleString()}</span>` : ''}`;
+      const gone = o.gone ? `—<small>${h(fill(P.joined, { name: model.rels.find(r => r.k === o.gone).name }))}</small>` : null;
+      const plq = n => (n >= RU_PLAQUES.plat ? '◆ ' + ruAppT('rs_platinum') : n >= RU_PLAQUES.gold ? '★ ' + ruAppT('rs_gold') : f(P.no_plaque));
+      const tiles = [
+        ['📅', P.charts, gone || plays(o.chart, o0.chart), o.chart !== o0.chart],
+        ['♾️', P.alltime, gone || plays(o.chart, o0.chart), o.chart !== o0.chart],
+        ['🏅', P.records, gone || plays(o.chart, o0.chart), o.chart !== o0.chart],
+        ['💿', [(P.plaques || [])[0], (P.plaques || [])[{ follow: 1, always: 2, never: 3 }[ruView.st.cert]]], gone || `${h(plq(o.certN))}<small>${o.certN.toLocaleString()} ${h(ruAppT('rs_plays'))}</small>`, plq(o.certN) !== plq(o0.certN)],
+        ['🏆', P.awards, gone || plays(o.chart, o0.chart), o.chart !== o0.chart],
+        ['📊', P.stats, gone || plays(o.chart, o0.chart), o.chart !== o0.chart],
+        ['📄', [fill((P.page || [])[0], { name: rel.name }), (P.page || [])[1]], plays(o.page, o0.page), o.page !== o0.page]
+      ];
+      $('#gdRsPlaces', host).innerHTML = tiles.map(x => `<div class="gd-rs-place${x[3] ? ' moved' : ''}"><span class="gd-rs-e" aria-hidden="true">${x[0]}</span><b>${h(f((x[1] || [])[0]))}</b><span class="gd-rs-val">${x[2]}</span><p>${h(f((x[1] || [])[1]))}</p></div>`).join('')
+        + `<div class="gd-rs-place gd-rs-never"><b>🔒 ${h(f(P.never_title))}</b><ul>${(P.never || []).map(n => `<li><strong>${h(f(n[0]))}</strong>${h(f(n[1]))}</li>`).join('')}</ul></div>`;
+    }
+
+    /* The timeline: one year of "Sunrise", and two switches */
+    function drawTime() {
+      const T = L.time || {}, st = ruView.st;
+      const seg = (k, opts) => `<div class="dc-seg gd-rs-seg">${opts.map(o => `<button type="button" data-rs-time="${k}" data-rs-v="${o[0]}" aria-pressed="${st[k] === o[0]}">${h(ruAppT(o[1]))}</button>`).join('')}</div>`;
+      const parts = [
+        [3, st.early === 'count' ? 'x' : 'none', st.early === 'count' ? T.t_early_count : T.t_early_from],
+        [6, 'x', L.album_x],
+        [3, st.best === 'from' ? 'gh' : 'x', st.best === 'from' ? T.t_gh : st.best === 'on' ? T.t_gh_on : L.album_x]
+      ];
+      const says = [[T.weekly_t, T.weekly_p], [T.alltime_t, st.early === 'count' ? T.alltime_count : T.alltime_from],
+        [T.gh_t, st.best === 'from' ? T.gh_from : st.best === 'on' ? T.gh_on : T.gh_off], [T.start_t, T.start_p]];
+      $('#gdRsTime', host).innerHTML = `<div class="gd-rs-tctl">
+          <div><div class="gd-rs-tlab">⏪ ${h(ruAppT('ru_row_early'))}</div>${seg('early', [['count', 'ru_opt_early_count'], ['from', 'ru_opt_early_from']])}</div>
+          <div><div class="gd-rs-tlab">📀 ${h(ruAppT('ru_row_best'))}</div>${seg('best', [['on', 'ru_opt_yes'], ['from', 'ru_opt_best_from'], ['off', 'ru_opt_no']])}</div></div>
+        <div class="gd-rs-track">${parts.map(p => `<div class="t-${p[1]}" style="flex:${p[0]}">${h(f(p[2]))}</div>`).join('')}</div>
+        <div class="gd-rs-months">${(T.months || []).map(m => `<span>${h(m)}</span>`).join('')}</div>
+        <div class="gd-rs-marks"><span style="left:4.2%">${h(f(T.m_single))}</span><span style="left:29.2%">${h(f(T.m_album))}</span><span style="left:79.2%">${h(f(T.m_gh))}</span></div>
+        <div class="gd-rs-says">${says.map(s => `<div><b>${h(f(s[0]))}</b>${h(f(s[1]))}</div>`).join('')}</div>`;
+      $$('[data-rs-time]', host).forEach(b => b.addEventListener('click', () => { ruView.st[b.dataset.rsTime] = b.dataset.rsV; drawTime(); }));
+    }
+
+    /* Ready-made setups: try one here, or use it on your library */
+    const setupState = id => {
+      if (id === 'mine') {
+        const sep = typeof releaseSeparation !== 'undefined' ? releaseSeparation : {};
+        const cfg = typeof ruCfg !== 'undefined' ? ruCfg : {};
+        return { ...RU_OFF, ...cfg, sepS: sep.single || 'with', sepE: sep.ep || 'with', sepD: sep.deluxe || 'with', singles: typeof singleRollup !== 'undefined' ? singleRollup : 'off' };
+      }
+      const set = typeof RU_SETUPS !== 'undefined' ? RU_SETUPS[id] : null;
+      if (!set) return { ...RU_OFF };
+      return { ...RU_OFF, ...set.cfg, sepS: set.sep.single || 'with', sepE: set.sep.ep || 'with', sepD: set.sep.deluxe || 'with', singles: set.roll };
+    };
+    const ruSame = id => { const a = setupState(id); return Object.keys(RU_OFF).every(k => String(a[k]) === String(ruView.st[k])); };
+    const toStudio = () => { const el = $('.gd-rs-studio', host); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 140, behavior: reduced() ? 'auto' : 'smooth' }); };
+    $$('[data-rs-try]', host).forEach(b => b.addEventListener('click', () => { ruView.st = setupState(b.dataset.rsTry); ruView.note = ''; drawSwitches(); draw(); toStudio(); }));
+    $$('[data-ru-setup]', host).forEach(b => b.addEventListener('click', () => { if (typeof window.ruApplySetup === 'function') window.ruApplySetup(b.dataset.ruSetup); }));
+
+    /* Something looks off? Tap a problem: the reason, a replay, the setting */
+    const scen = L.scenarios || [];
+    function drawFixes(q) {
+      const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+      const box = $('#gdRsFixes', host);
+      const items = scen.map((x, i) => {
+        const hay = (f(x.t) + ' ' + f(x.a) + ' ' + (x.k || '') + ' ' + ((scenEn[i] || {}).k || '')).toLowerCase();
+        if (words.length && !words.every(w => hay.includes(w))) return '';
+        return `<button type="button" class="gd-rs-fix" data-rs-fix="${i}" aria-pressed="${ruView.fix === i}"><span aria-hidden="true">${(scenEn[i] || {}).e || '•'}</span> ${h(f(x.t))}</button>`;
+      }).join('');
+      box.innerHTML = items || `<p class="gd-ru-none">${h(f(L.scen_none))}</p>`;
+      $$('[data-rs-fix]', box).forEach(b => b.addEventListener('click', () => openFix(+b.dataset.rsFix)));
+    }
+    function openFix(i) {
+      ruView.fix = i; drawFixes($('#gdRsSearch', host).value);
+      const x = scen[i], en = scenEn[i] || {}, box = $('#gdRsAnswer', host);
+      const rp = en.r && RU_REPLAY[en.r];
+      box.hidden = false;
+      box.innerHTML = `<h5><span aria-hidden="true">${en.e || ''}</span> ${h(f(x.t))}</h5><p>${h(f(x.a))}</p><div class="gd-rs-acts">
+        ${rp ? `<button type="button" class="dc-btn dc-btn-main dc-btn-sm" data-rs-replay>▶ ${h(f(L.replay_btn))}</button>` : ''}
+        ${x.o ? `<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" data-ru-open="${h(x.o)}">${h(f(L.open_btn))} →</button>` : ''}</div>`;
+      const r = $('[data-rs-replay]', box);
+      if (r) r.addEventListener('click', () => {
+        ruView.duet = !!rp._duet; const dc = $('#gdRsDuet', host); if (dc) dc.checked = ruView.duet;
+        const patch = { ...rp }; delete patch._duet;
+        ruView.st = { ...RU_OFF, ...patch }; ruView.note = '';
+        const first = Object.keys(patch)[0];
+        drawSwitches(); draw(); toStudio();
+        if (first) setTimeout(() => flash(first), 450);
+      });
+      const op = $('[data-ru-open]', box);
+      if (op) op.addEventListener('click', () => ruOpenRow(op.dataset.ruOpen));
+    }
+    const sb = $('#gdRsSearch', host);
+    if (sb) sb.addEventListener('input', () => drawFixes(sb.value));
+
+    $$('[data-rs-tab]', host).forEach(b => b.addEventListener('click', () => { ruView.tab = b.dataset.rsTab; drawSwitches(); }));
+    const dc = $('#gdRsDuet', host);
+    if (dc) { dc.checked = ruView.duet; dc.addEventListener('change', () => { ruView.duet = dc.checked; drawSwitches(); draw(); }); }
+    $('#gdRsReset', host).addEventListener('click', () => { ruView.st = { ...RU_OFF }; ruView.note = ''; drawSwitches(); draw(); });
+    drawSwitches(); drawFixes(''); draw();
+    // Draw the lines again once the fonts have sized the cards
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => shelf.draw());
   }
 
   function setupHTML() {
