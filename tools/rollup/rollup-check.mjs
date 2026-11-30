@@ -96,6 +96,20 @@ const COMBOS = {
   'sw6-all-with':     { roll: 'off',    sep: { single: 'with',  ep: 'with', deluxe: 'with' },  marks: DELUXE, cfg: { deluxe: 'all' } },
   'sw6-new':          { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'with' },  marks: DELUXE, cfg: { deluxe: 'new' } },
   'sw6-merge':        { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'with' },  marks: DELUXE, cfg: { deluxe: 'merge' } },
+  // Sharing between releases (9–11) and songs counting for their single (12)
+  'sw9-share-singles': { roll: 'charts', sep: { single: 'apart', ep: 'apart', deluxe: 'apart' }, marks: DELUXE, cfg: { eps: 'charts', shareSingles: true } },
+  'sw10-share-eps':    { roll: 'charts', sep: { single: 'apart', ep: 'apart' }, cfg: { eps: 'charts', shareEps: true } },
+  'sw11-all':          { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { shareAlbums: 'all' } },
+  'sw11-duets':        { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { shareAlbums: 'duets' } },
+  'sw12-charts':       { roll: 'off',    sep: { single: 'apart', ep: 'with' }, cfg: { singleAll: 'charts' } },
+  'sw12-page':         { roll: 'off',    sep: { single: 'with',  ep: 'with' }, cfg: { singleAll: 'modal' } },
+  // The extremes: every switch on, with every type apart / every type with the albums
+  'all-on-apart':      { roll: 'charts', sep: { single: 'apart', ep: 'apart', deluxe: 'apart' }, marks: { ...DELUXE, ...BESTOF },
+                         cfg: { eps: 'charts', perSong: true, pick: 'first', early: 'from', deluxe: 'all', best: 'from', cert: 'always',
+                                shareSingles: true, shareEps: true, shareAlbums: 'all', singleAll: 'charts' } },
+  'all-on-with':       { roll: 'charts', sep: { single: 'with', ep: 'with', deluxe: 'with' }, marks: { ...DELUXE, ...BESTOF },
+                         cfg: { eps: 'charts', perSong: true, pick: 'first', early: 'from', deluxe: 'new', best: 'from', cert: 'always',
+                                shareSingles: true, shareEps: true, shareAlbums: 'duets', singleAll: 'charts' } },
 };
 
 const args = process.argv.slice(2);
@@ -402,7 +416,7 @@ fs.mkdirSync(BASE_DIR, { recursive: true });
 let bad = 0;
 const invariants = {};
 for (const [name, combo] of Object.entries(COMBOS)) {
-  if (only && name !== only) continue;
+  if (only && !only.split(',').includes(name)) continue;   // --only a,b,c
   const t0 = Date.now();
   const { data, errors } = await runCombo(browser, name, combo, rows);
   const errProbes = Object.entries(data).filter(([, v]) => typeof v === 'string' && v.startsWith('ERROR:'));

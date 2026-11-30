@@ -789,6 +789,15 @@ For switches 9–11: one song on a single, two EPs and two albums (the
    Horizon gains every deluxe play and the deluxe loses its plaques.
 10. Switches 9, 10 and 11 (sharing between releases) and 12 (songs count
     for their single, with the single's own start date).
+    **Built 2026-11-30:** four rows (Singles count for every EP and deluxe
+    with the song / EPs share with each other / Albums share with each
+    other: Off · Only duets · All albums / Songs count for their single from
+    any release: Off · Single page only · Single page + charts). "Which
+    album" is greyed out while albums share with All albums. Duets = one
+    winner per album credit. Live albums and soundtracks stay out of 11.
+    Checks: the links per switch match the plan (one step, own plays only);
+    every rule held in 8 new combinations incl. "everything on" with types
+    Apart and with types With albums.
 11. No-burst notifications, album window "where these plays come from" line,
     translations (ES / PT), What's New card, changelog.
 12. Charts Guide lesson "Releases & album counting" (see below), in all four

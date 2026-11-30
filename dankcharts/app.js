@@ -9331,8 +9331,11 @@ const RU_ROWS = [
     warnIf: { all: () => releaseSeparation.deluxe === 'with' ? 'ru_warn_dlx_all_with' : null } },
   { key: 'perSong', label: 'ru_row_persong', note: 'ru_row_persong_note',
     opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_pick' } },
+  // With "Albums share with each other: All albums" every album gets them,
+  // so there is nothing to pick (greyed out, plan "How they fit")
   { key: 'pick', label: 'ru_row_pick', note: 'ru_row_pick_note',
-    opts: [['most', 'ru_opt_most'], ['first', 'ru_opt_first']], warn: { first: 'ru_warn_pick' } },
+    opts: [['most', 'ru_opt_most'], ['first', 'ru_opt_first']], warn: { first: 'ru_warn_pick' },
+    off: v => (ruCfg.shareAlbums === 'all' && v !== ruCfg.pick) ? 'ru_pick_all_albums' : null },
   /* Step 7: plays from before the album came out. Period charts never
      count them (an album can't chart before it existed); this decides
      All-Time, plaques and the album's own page. */
@@ -9346,6 +9349,21 @@ const RU_ROWS = [
   { key: 'cert', label: 'ru_row_cert', note: 'ru_row_cert_note',
     opts: [['follow', 'ru_opt_cert_follow'], ['always', 'ru_opt_cert_always'], ['never', 'ru_opt_cert_never']],
     warn: { always: 'ru_warn_cert_always', never: 'ru_warn_cert_never' } },
+  /* Step 10: sharing between releases (switches 9–11) and songs counting for
+     their single (12). All Off by default; each play still counts at most
+     once per release and only ever one step (the one-step rule). */
+  { key: 'shareSingles', label: 'ru_row_share_singles', note: 'ru_row_share_singles_note',
+    opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_share_singles' } },
+  { key: 'shareEps', label: 'ru_row_share_eps', note: 'ru_row_share_eps_note',
+    opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_share_eps' } },
+  { key: 'shareAlbums', label: 'ru_row_share_albums', note: 'ru_row_share_albums_note',
+    opts: [['off', 'ru_opt_off'], ['duets', 'ru_opt_duets'], ['all', 'ru_opt_all_albums']],
+    warn: { duets: 'ru_warn_share_duets', all: 'ru_warn_share_albums' } },
+  { key: 'singleAll', label: 'ru_row_single_all', note: 'ru_row_single_all_note',
+    opts: [['off', 'rollup_off'], ['modal', 'ru_opt_single_page'], ['charts', 'ru_opt_single_charts']],
+    cur: () => rollupSingleAllLevel(),
+    off: v => (v === 'charts' && releaseSeparation.single === 'with') ? 'rollup_needs_apart' : null,
+    warn: { modal: 'ru_warn_single_all_modal', charts: 'ru_warn_single_all' } },
   // Step 5: best-ofs (marked by hand) and compilations (Various Artists)
   { key: 'best', label: 'ru_row_best', note: 'ru_row_best_note',
     opts: [['on', 'ru_opt_yes'], ['from', 'ru_opt_best_from'], ['off', 'ru_opt_no']],
