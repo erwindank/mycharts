@@ -54108,3 +54108,40 @@ button.sx-peer { cursor: pointer; }
   background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
 }
+
+/* Album counting warning window (app.js rollupAskThenApply, ALBUM-ROLLUP-PLAN
+   step 2): the awards picker's warning window with an accent disc instead of
+   the red bin, plus the preview of what the switch would change. */
+.ru-ask-box { width: min(420px, 100%); }
+.ru-ask-icon { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.ru-ask-preview {
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--text1) 4%, transparent);
+  text-align: left;
+}
+.ru-ask-pv-head, .ru-ask-ex-head {
+  font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text3); margin-bottom: 6px;
+}
+.ru-ask-ex-head { margin-top: var(--sp-3); }
+.ru-ask-pv-body { font-size: var(--fs-sm); line-height: 1.5; color: var(--text2); }
+.ru-ask-pv-list, .ru-ask-ex { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.ru-ask-pv-list li { color: var(--text1); }
+.ru-ask-pv-list li::before { content: "•"; color: var(--accent); margin-right: 8px; }
+.ru-ask-ex li { display: flex; justify-content: space-between; gap: var(--sp-3); min-width: 0; }
+.ru-ask-ex-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ru-ask-ex-d { font-variant-numeric: tabular-nums; font-weight: 600; flex: none; }
+.ru-ask-ex-d.is-up { color: var(--accent); }
+.ru-ask-ex-d.is-down { color: var(--text3); }
+/* On a phone the window is a bottom sheet that scrolls (popups.js): keep
+   Cancel / Change it pinned to its bottom so they never sit below the fold */
+@media (max-width: 640px) {
+  .ru-ask-box .awards-picker-confirm-actions {
+    position: sticky; bottom: -18px;
+    margin: 16px -22px -18px; padding: 12px 22px 18px;
+    background: var(--bg2); border-top: 1px solid var(--border);
+  }
+}

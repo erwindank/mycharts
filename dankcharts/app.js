@@ -8557,9 +8557,208 @@ function setSingleRollupFromUI(level) {
   // The charts level is unreachable while singles sit with the albums — the
   // button is disabled, but a stored value could still name it.
   if (level === 'charts' && releaseSeparation.single === 'with') return;
-  setSingleRollup(level);
-  syncReleaseSeparationUI();
-  if (typeof renderAll === 'function') renderAll();
+  if (level === singleRollup) return;
+  /* Into or out of the charts level moves charts, records and plaques, so it
+     asks first in the warning window with the preview (plan step 2). Off ↔
+     Album page only touches only the album's own page and applies at once. */
+  const movesCharts = (level === 'charts') !== (singleRollupLevel() === 'charts');
+  const apply = () => {
+    setSingleRollup(level);
+    syncReleaseSeparationUI();
+    if (typeof renderAll === 'function') renderAll();
+  };
+  if (!movesCharts) { apply(); return; }
+  rollupAskThenApply({
+    title: t(level === 'charts' ? 'ru_ask_singles_on_title' : 'ru_ask_singles_off_title'),
+    warn:  t(level === 'charts' ? 'ru_warn_singles_on' : 'ru_warn_singles_off'),
+    // Swaps the setting in for the preview only; the helper restores it.
+    tryIt: () => { const was = singleRollup; singleRollup = level; return () => { singleRollup = was; }; },
+    apply
+  });
+}
+
+/* ─── ALBUM COUNTING: PREVIEW + WARNING WINDOW (plan step 2) ───────────────
+   "Preview before turning on" (ALBUM-ROLLUP-PLAN.md, Safety rules): before a
+   switch that can move the charts is applied, the user sees what it would
+   change — albums that go up or down on the All-Time chart, plaques gained
+   or lost, and weeks whose #1 album changes — and can say no.
+
+   It works by counting the library twice through the one shared helper
+   (rollupTargets), once as it is and once with the new setting swapped in
+   for a moment, then putting the setting back. Nothing is saved, synced or
+   drawn in between, so a preview can never leave a half-applied switch.
+   Every later switch reuses this: it only has to pass its own tryIt(). */
+
+/* One count of the library, in the shape the preview compares:
+     total  albumKey -> All-Time plays (RU_TOTAL, every play)
+     cert   albumKey -> plaque step (RU_CERT; see _ruCertStep)
+     no1    weekKey  -> albumKey at #1 on that week's albums chart (RU_PERIOD)
+   Albums chart = what the Albums chart shows: with a type set Apart or Left
+   out, only real albums; with nothing separated, every release. */
+function _ruSnapshot() {
+  const total = new Map(), certN = new Map(), weeks = new Map();
+  const rT = rollupOn(RU_TOTAL), rC = rollupOn(RU_CERT), rP = rollupOn(RU_PERIOD);
+  const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  for (const p of allPlays) {
+    if (!p.album || p.album === '—') continue;
+    const own = albumKeyOf(p);
+    bump(total, own); bump(certN, own);
+    if (rT) for (const k of rollupTargets(p, RU_TOTAL)) bump(total, k);
+    if (rC) for (const k of rollupTargets(p, RU_CERT)) bump(certN, k);
+    // Week tallies keep the first play too, the chart's own tie-break
+    const wk = p._wk;
+    if (wk == null) continue;
+    let w = weeks.get(wk);
+    if (!w) weeks.set(wk, w = new Map());
+    const ms = msOf(p);
+    const addW = k => { const e = w.get(k); if (!e) w.set(k, { n: 1, first: ms }); else { e.n++; if (ms < e.first) e.first = ms; } };
+    addW(own);
+    if (rP) for (const k of rollupTargets(p, RU_PERIOD)) addW(k);
+  }
+  const want = (separatedTypes().length || hiddenTypes().length) ? 'album' : null;
+  const no1 = new Map();
+  for (const [wk, w] of weeks) {
+    let best = null, bk = null;
+    for (const [k, e] of w) {
+      if (want && albumBucketOfKey(k) !== want) continue;
+      if (!best || e.n > best.n || (e.n === best.n && e.first < best.first)) { best = e; bk = k; }
+    }
+    if (bk) no1.set(wk, bk);
+  }
+  const cert = new Map();
+  for (const [k, n] of certN) {
+    const s = _ruCertStep(k, n);
+    if (s) cert.set(k, s);
+  }
+  return { total, cert, no1 };
+}
+
+/* A plaque as one number that only grows: 0 none, 1 gold, 10+n n× platinum,
+   100+n n× diamond — so "went up a plaque" is a plain comparison. Uses the
+   release's own ladder (single / EP / album), like every plaque in the app. */
+function _ruCertStep(albumKey, n) {
+  const i = albumKey.lastIndexOf('|||');
+  const cfg = certCfgFor(albumKey.slice(0, i), albumKey.slice(i + 3));
+  if (!cfg) return 0;
+  if (n >= cfg.diamond) return 100 + Math.floor(n / cfg.diamond);
+  if (n >= cfg.plat) return 10 + Math.floor(n / cfg.plat);
+  return n >= cfg.gold ? 1 : 0;
+}
+
+/* Before vs after → what the preview window lists. `top` = the albums that
+   gain (or lose) the most All-Time plays, for the "for example" line. */
+function _ruCompare(a, b) {
+  let up = 0, down = 0, certUp = 0, certDown = 0, no1 = 0;
+  const moves = [];
+  const keys = new Set([...a.total.keys(), ...b.total.keys()]);
+  for (const k of keys) {
+    const d = (b.total.get(k) || 0) - (a.total.get(k) || 0);
+    if (d > 0) up++; else if (d < 0) down++;
+    if (d) moves.push({ k, d });
+    const c = (b.cert.get(k) || 0) - (a.cert.get(k) || 0);
+    if (c > 0) certUp++; else if (c < 0) certDown++;
+  }
+  const weeks = new Set([...a.no1.keys(), ...b.no1.keys()]);
+  for (const w of weeks) if (a.no1.get(w) !== b.no1.get(w)) no1++;
+  moves.sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  return { up, down, certUp, certDown, no1, top: moves.slice(0, 3) };
+}
+
+/* Counts the library with the change swapped in, then puts it back.
+   tryIt() makes the change in memory only and returns the function that
+   undoes it. The rollup cache keys on the setting, so it rebuilds on its own
+   for the "after" count and again once restored. */
+function rollupPreview(tryIt) {
+  const before = _ruSnapshot();
+  const undo = tryIt();
+  let after;
+  try {
+    _rollupCache = null;
+    after = _ruSnapshot();
+  } finally {
+    undo();
+    _rollupCache = null;
+  }
+  return _ruCompare(before, after);
+}
+
+// The preview as short lines for the window; nothing changes → one line saying so
+function _ruPreviewLines(r) {
+  const n = v => v.toLocaleString();
+  const lines = [];
+  if (r.up)       lines.push(t(r.up === 1 ? 'ru_pv_up' : 'ru_pv_up_other', { n: n(r.up) }));
+  if (r.down)     lines.push(t(r.down === 1 ? 'ru_pv_down' : 'ru_pv_down_other', { n: n(r.down) }));
+  if (r.certUp)   lines.push(t(r.certUp === 1 ? 'ru_pv_cert_up' : 'ru_pv_cert_up_other', { n: n(r.certUp) }));
+  if (r.certDown) lines.push(t(r.certDown === 1 ? 'ru_pv_cert_down' : 'ru_pv_cert_down_other', { n: n(r.certDown) }));
+  if (r.no1)      lines.push(t(r.no1 === 1 ? 'ru_pv_no1' : 'ru_pv_no1_other', { n: n(r.no1) }));
+  return lines;
+}
+
+/* The in-site warning window (never the browser's confirm()): title, the
+   switch's plain warning, then the preview once it is counted. Same look and
+   keys as the other warning windows (the awards picker's classes): Cancel
+   focused first, Escape / backdrop cancel, Tab kept inside.
+   opts: { title, warn, tryIt, apply } */
+function rollupAskThenApply(opts) {
+  document.getElementById('ruAskLayer')?.remove();
+  const layer = document.createElement('div');
+  layer.className = 'bd-confirm-layer';
+  layer.id = 'ruAskLayer';
+  layer.innerHTML = `<div class="awards-picker-confirm">
+    <div class="dc-modal awards-picker-confirm-box ru-ask-box" role="alertdialog" aria-modal="true" aria-labelledby="ruAskTitle" aria-describedby="ruAskText">
+      <div class="awards-picker-confirm-icon ru-ask-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+      <div class="awards-picker-confirm-title" id="ruAskTitle">${esc(opts.title)}</div>
+      <div class="awards-picker-confirm-text" id="ruAskText">${esc(opts.warn)}</div>
+      <div class="ru-ask-preview" id="ruAskPreview" aria-live="polite">
+        <div class="ru-ask-pv-head">${esc(t('ru_pv_head'))}</div>
+        <div class="ru-ask-pv-body">${esc(t('ru_pv_counting'))}</div>
+      </div>
+      <div class="awards-picker-confirm-actions">
+        <button type="button" class="dc-btn dc-btn-normal awards-picker-confirm-cancel">${esc(t('ru_ask_cancel'))}</button>
+        <button type="button" class="dc-btn dc-btn-main ru-ask-ok">${esc(t('ru_ask_ok'))}</button>
+      </div>
+    </div></div>`;
+  const prevFocus = document.activeElement;
+  const close = () => {
+    document.removeEventListener('keydown', onKey, true);
+    layer.remove();
+    if (prevFocus && prevFocus.focus) try { prevFocus.focus({ preventScroll: true }); } catch (e) {}
+  };
+  const onKey = e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'Tab') {
+      const btns = layer.querySelectorAll('button');
+      const first = btns[0], last = btns[btns.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    // The settings panel's own keys stay quiet while this is open
+    e.stopPropagation();
+  };
+  layer.querySelector('.awards-picker-confirm').addEventListener('click', function (e) { if (e.target === this) close(); });
+  layer.querySelector('.awards-picker-confirm-cancel').addEventListener('click', close);
+  layer.querySelector('.ru-ask-ok').addEventListener('click', () => { close(); opts.apply(); });
+  document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(layer);
+  layer.querySelector('.awards-picker-confirm-cancel').focus();
+
+  /* Counted after the window has painted: a big library takes a moment, and
+     the window with "Counting…" is better than a frozen click. */
+  setTimeout(() => {
+    const body = layer.querySelector('.ru-ask-pv-body');
+    if (!body || !layer.isConnected) return;
+    let r;
+    try { r = rollupPreview(opts.tryIt); }
+    catch (e) { console.warn('[rollup] preview failed', e); body.textContent = t('ru_pv_failed'); return; }
+    const lines = _ruPreviewLines(r);
+    if (!lines.length) { body.textContent = t('ru_pv_none'); return; }
+    const ex = r.top.map(m => {
+      const i = m.k.lastIndexOf('|||');
+      return `<li><span class="ru-ask-ex-name">${esc(m.k.slice(0, i))}</span> <span class="ru-ask-ex-d ${m.d > 0 ? 'is-up' : 'is-down'}">${m.d > 0 ? '+' : '−'}${Math.abs(m.d).toLocaleString()}</span></li>`;
+    }).join('');
+    body.innerHTML = `<ul class="ru-ask-pv-list">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`
+      + (ex ? `<div class="ru-ask-ex-head">${esc(t('ru_pv_examples'))}</div><ul class="ru-ask-ex">${ex}</ul>` : '');
+  }, 60);
 }
 
 function updateSourceModalFields() {

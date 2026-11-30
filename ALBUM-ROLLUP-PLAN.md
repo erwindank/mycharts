@@ -694,6 +694,24 @@ For switches 9–11: one song on a single, two EPs and two albums (the
    - Gaps 7, 8, 9 and 10 closed in their own commit after the helper.
 2. Settings: new "Album roll-up" group with the switches, all set to today's
    behaviour, plus the preview.
+   **Built 2026-11-29:**
+   - Settings → Releases has its own **Album Counting** group (#rollupGroup,
+     after Release Types); the singles switch moved into it. Each later step
+     adds its own switch row here — rows only appear once the switch works,
+     so no dead controls.
+   - Preview: `rollupPreview(tryIt)` counts the library twice through the
+     helper (as it is / with the change swapped in for a moment, then put
+     back) → albums up / down on All-Time, releases with a higher / lower
+     plaque, weeks whose #1 album changes, and the 3 biggest moves.
+     `_ruSnapshot` / `_ruCompare` / `_ruCertStep` in app.js.
+   - Warning window: `rollupAskThenApply({ title, warn, tryIt, apply })` —
+     the in-site window (Cancel focused, Escape / backdrop cancel), switch's
+     warning + preview, "Change it". Buttons pinned on phones. The singles
+     switch asks only when it moves charts (into / out of Charts too); Off ↔
+     Album page only applies at once.
+   - Click test (scratch, not committed): preview numbers equal the real
+     change after "Change it"; Cancel / Escape change nothing; Off gives the
+     first counts back exactly.
 3. "Only real albums take plays" fix (singles never feed an EP / deluxe,
    bonus-song singles still go to the deluxe), built as the one-step
    per-play list so switches 9–11 slot into it later.
