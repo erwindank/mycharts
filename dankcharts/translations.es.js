@@ -2629,7 +2629,7 @@ TRANSLATIONS['es'] = Object.assign({
     ru_row_share_eps_note: "No: cada EP se queda con sus reproducciones. Sí: los EP que tienen la misma canción se dan sus propias reproducciones de ella (solo las suyas, nunca lo que recibieron de otro). Sigue el ajuste de EP de arriba.",
     ru_warn_share_eps: "Los EP con la misma canción comparten sus reproducciones, así que los dos pueden entrar al ranking y certificarse con las mismas reproducciones.",
     ru_row_share_albums: "Los álbumes comparten entre sí",
-    ru_row_share_albums_note: "No: un solo álbum recibe las reproducciones de un sencillo (ver Qué álbum). Solo dúos: una canción de dos artistas principales cuenta para el álbum de cada uno, como permite la RIAA. Todos los álbumes: los álbumes con la misma canción se dan sus propias reproducciones de ella, y un sencillo cuenta para todos. Los álbumes en vivo y las bandas sonoras quedan fuera.",
+    ru_row_share_albums_note: "No: un solo álbum recibe las reproducciones de un sencillo (ver Qué álbum). Solo dúos: una canción de dos artistas principales cuenta para el álbum de cada uno, como permite la RIAA. Todos los álbumes: también los dúos, más los álbumes del mismo artista que comparten una canción: se dan sus propias reproducciones de ella, y un sencillo cuenta para todos. El orden de los artistas acreditados no importa (A & B es la misma canción que B feat. A). Los álbumes en vivo y las bandas sonoras quedan fuera.",
     ru_opt_duets: "Solo dúos",
     ru_opt_all_albums: "Todos los álbumes",
     ru_warn_share_duets: "Un dúo cuenta para los álbumes de los dos artistas, así que ambos pueden entrar al ranking y certificarse con las mismas reproducciones.",

@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 530;
+const DC_CL_I18N_V = 531;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,12 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-30', t: 'fix', a: 'charts',
+    title: "Duets share between albums whatever the credit order",
+    detail: "When albums share a song (Settings → Releases → Album Counting), a duet credited “A & B” on one album and “B feat. A” on the other is now the same song, so both albums count it. The note under the switch also says plainly that All albums includes duets." },
+  { d: '2026-11-30', t: 'fix', a: 'awards', h: 'f4233b4',
+    title: "Deluxe titles count for Best Deluxe again",
+    detail: "Best Deluxe Album and Best Deluxe Album Cover spot deluxe editions by their title again, even after you mark some releases as Deluxe. A Deluxe mark still counts, and a release you marked as another type stays out." },
   { d: '2026-11-30', t: 'change', a: 'charts',
     title: "New listeners start counting the Billboard way",
     detail: "A first visit now starts with weeks from Friday to Thursday, singles helping their album on the charts from its release day, each song counting for its first album, deluxe editions folding into their album and plaques counting every play. If you were here before, everything you set stays; the new switches you never touched started at the Billboard settings, and a one-time window shows what that changed, with a button to put them back." },

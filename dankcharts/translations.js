@@ -2679,7 +2679,7 @@ const TRANSLATIONS = {
     ru_row_share_eps_note: "Off: each EP keeps its own plays. On: EPs that have the same song give each other their own plays of it (only their own — never what they got from somewhere else). Follows the EP setting above.",
     ru_warn_share_eps: "EPs with the same song share its plays, so both can chart and certify from the same plays.",
     ru_row_share_albums: "Albums share with each other",
-    ru_row_share_albums_note: "Off: one album gets a single's plays (see Which album). Only duets: a song by two lead artists counts for each artist's own album, as the RIAA allows. All albums: albums with the same song give each other their own plays of it, and a single counts for all of them. Live albums and soundtracks stay out.",
+    ru_row_share_albums_note: "Off: one album gets a single's plays (see Which album). Only duets: a song by two lead artists counts for each artist's own album, as the RIAA allows. All albums: duets too, plus the same artist's albums that share a song: they give each other their own plays of it, and a single counts for all of them. The order of the credited artists doesn't matter (A & B is the same song as B feat. A). Live albums and soundtracks stay out.",
     ru_opt_duets: "Only duets",
     ru_opt_all_albums: "All albums",
     ru_warn_share_duets: "A duet counts for both artists' albums, so both can chart and certify from the same plays.",

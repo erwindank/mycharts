@@ -13,6 +13,12 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Duets share between albums whatever the credit order":
+    ["Os duetos são partilhados entre álbuns em qualquer ordem de créditos",
+     "Quando álbuns partilham uma música (Definições → Lançamentos → Contagem de álbuns), um dueto creditado “A & B” num álbum e “B feat. A” no outro passa a ser a mesma música, por isso os dois álbuns contam-na. A nota por baixo do interruptor também diz claramente que Todos os álbuns inclui os duetos."],
+  "Deluxe titles count for Best Deluxe again":
+    ["Os títulos deluxe voltam a contar para Melhor Álbum Deluxe",
+     "Melhor Álbum Deluxe e Melhor Capa de Álbum Deluxe voltam a identificar edições deluxe pelo título, mesmo depois de marcares alguns lançamentos como Deluxe. Uma marca Deluxe continua a contar, e um lançamento que marcaste como outro tipo fica de fora."],
   "New listeners start counting the Billboard way":
     ["Os novos ouvintes começam a contar como a Billboard",
      "A primeira visita começa agora com semanas de sexta a quinta, singles a ajudar o álbum nas tabelas a partir do lançamento, cada música a contar para o primeiro álbum, edições deluxe juntas ao álbum e certificações que contam todas as reproduções. Se já cá estavas, tudo o que definiste fica; as opções novas em que nunca mexeste começaram nas definições da Billboard, e uma janela única mostra o que mudou, com um botão para as pôr como antes."],

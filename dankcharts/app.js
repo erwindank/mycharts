@@ -2453,6 +2453,35 @@ function rollupMap() {
   return _rollupCache;
 }
 
+/* The song key the roll-up engine matches on (2026-11-30). Same title, same
+   SET of credited artists — order and the joining word don't matter, so
+   "A & B", "B & A", "A feat. B", "A, B" and "Song (feat. B)" by A are one
+   song. Only used for album counting (which releases share plays); the song
+   charts still key songs by songKey(). Two different credit strings can only
+   meet when they name exactly the same artists, so a cover by someone else
+   never matches. Memoised: the same title + artist repeats across plays. */
+const _RU_TITLE_FEAT_RE = /\s*[(\[]\s*(?:feat\.?|ft\.?|featuring|with)\s+([^)\]]+)[)\]]/gi;
+const _RU_CREDIT_SPLIT_RE = /\s*(?:,|&|\+|\/|\bfeat\.?(?=\s|$)|\bft\.?(?=\s|$)|\bfeaturing\b|\bwith\b|\bx\b|\band\b|\bvs\.?(?=\s|$))\s*/i;
+const _ruSongKeyMemo = new Map();
+function ruSongKey(p) {
+  const base = songKey(p);
+  let k = _ruSongKeyMemo.get(base);
+  if (k !== undefined) return k;
+  const names = [];
+  // "(feat. B)" in the title is a credit, not part of the name
+  const title = String(p.title || '').replace(_RU_TITLE_FEAT_RE, (_, who) => { names.push(who); return ''; })
+    .toLowerCase().trim();
+  names.push(String(p.artist || ''));
+  const set = new Set();
+  for (const n of names) for (const part of n.toLowerCase().split(_RU_CREDIT_SPLIT_RE)) {
+    const a = part.trim();
+    if (a) set.add(a);
+  }
+  k = title + '|||' + [...set].sort().join(' & ');
+  _ruSongKeyMemo.set(base, k);
+  return k;
+}
+
 function _ruBuild() {
   const lvSingle = singleRollupLevel(), lvEp = rollupEpLevel(), lvDlx = rollupDeluxeLevel();
   const lvAll = rollupSingleAllLevel(), share11 = ruCfg.shareAlbums;
@@ -2469,7 +2498,7 @@ function _ruBuild() {
     const tms = tzMsOf(p);
     const f = firstTz.get(ak);
     if (f === undefined || tms < f) firstTz.set(ak, tms);
-    const sk = songKey(p);
+    const sk = ruSongKey(p);   // credit order doesn't matter (see ruSongKey)
     let m = songAlbums.get(sk);
     if (!m) songAlbums.set(sk, m = new Map());
     const e = m.get(ak);
@@ -2757,7 +2786,7 @@ function rollupTargets(p, purpose) {
   if (!m.bySrc.size) return _RU_NONE;
   const bs = m.bySrc.get(albumKeyOf(p));
   if (!bs) return _RU_NONE;
-  const list = bs.get(songKey(p));
+  const list = bs.get(ruSongKey(p));
   if (!list) return _RU_NONE;
   const tms = tzMsOf(p);
   const period = purpose === RU_PERIOD;
