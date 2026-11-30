@@ -610,6 +610,26 @@ async function _ntWatchCerts() {
   }
 }
 
+/* An album counting switch changed (ALBUM-ROLLUP-PLAN "No notification
+   burst", step 11): plaques and #1s the switch creates or moves are the
+   user's own choice, not news. So right after the change every certification
+   that now exists counts as told (certAt moves up to the newest), and the
+   Records leaders start over silently on their next build (lead cleared —
+   the same quiet restart a language change gets). Real new plaques and
+   records after this are told as usual. */
+async function ntRollupSwitched() {
+  try {
+    _certTimeline = buildCertTimeline();
+    const newest = _certTimeline.length ? +_certTimeline[0].date : 0;
+    await dcUpdateNotifyState(cur => {
+      const next = Object.assign({}, cur);
+      if (typeof cur.certAt === 'number') next.certAt = Math.max(cur.certAt, newest);
+      if (cur.rec && cur.rec.lead) next.rec = Object.assign({}, cur.rec, { lead: null });
+      return { state: next, out: true };
+    });
+  } catch (e) { console.warn('[notify] rollup switch', e); }
+}
+
 /* ─── Awards (2026-11-09) ─────────────────────────────────────────────────
    Two notifications per year of My Grammys:
      aw_open  — the year's awards period has ended (the day after its

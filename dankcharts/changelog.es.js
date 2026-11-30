@@ -13,6 +13,18 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Releases can share a song's plays":
+    ["Los lanzamientos pueden compartir las reproducciones de una canción",
+     "Nuevos interruptores opcionales en Ajustes → Lanzamientos → Conteo de álbumes: los sencillos pueden contar para cada EP y deluxe con la canción, los EP pueden compartir entre sí, los álbumes pueden compartir entre sí (o solo los dúos, como permite la RIAA) y un sencillo puede contar las reproducciones de sus canciones desde cualquier lanzamiento. Todos están desactivados hasta que los actives, y una reproducción nunca cuenta dos veces para el mismo lanzamiento."],
+  "Deluxe editions are a release type":
+    ["Las ediciones deluxe son un tipo de lanzamiento",
+     "Marca un lanzamiento como edición deluxe en su página y elige el álbum al que pertenece (un botón ¿Deluxe? lo sugiere). Las ediciones deluxe pueden ir con los álbumes, aparte o excluidas, y tú eliges qué cuenta una deluxe: sus propias reproducciones, todas sus canciones también para su álbum, solo sus canciones nuevas, o fusionada con el álbum como hace Billboard."],
+  "EPs, early plays and plaques in Album Counting":
+    ["EP, reproducciones tempranas y placas en Conteo de álbumes",
+     "Los EP pueden sumar sus reproducciones a su álbum como los sencillos. Eliges si las reproducciones de antes de que saliera un álbum cuentan para el Histórico, las placas y la página del álbum, y si las certificaciones usan las reproducciones sumadas, siguen los rankings o nunca."],
+  "Choose which album gets a single's plays":
+    ["Elige qué álbum recibe las reproducciones de un sencillo",
+     "Cada canción de un sencillo puede buscar su propio álbum, y eliges si las recibe el álbum más escuchado o el primero que salió. Nuevo tipo de lanzamiento Grandes éxitos, con un interruptor para decidir si los grandes éxitos y recopilatorios reciben reproducciones de sencillos: sí, solo desde su salida, o no."],
   "A single's plays now go to its album, never to an EP":
     ["Las reproducciones de un sencillo ahora van a su álbum, nunca a un EP",
      "Al sumar las reproducciones de un sencillo a su álbum, iban al lanzamiento donde más se había escuchado la canción, a veces un EP o una edición deluxe en vez del álbum. Ahora solo van a un álbum de verdad. Un sencillo de una canción extra que solo está en la deluxe sigue contando para la deluxe. Si usas Página + rankings, pueden cambiar algunas cifras de álbumes y EPs, placas y #1."],
@@ -4946,6 +4958,14 @@ window.DC_CL_HIGHLIGHTS_I18N["es"] = {
       "Un tema de la semana y un hilo de The Dank 100 donde pronosticar el #1 de la próxima semana.",
       "Comenta cualquier canción, álbum o artista y publica tus imágenes directamente en el Foro.",
       "Insignias, y un número con lo nuevo desde tu última visita."
+    ] },
+  "album-counting": {
+    title: "Tú eliges cómo cuentan los álbumes",
+    intro: "Las reproducciones de sencillos, EP y ediciones deluxe ya pueden contar para su álbum, como tú elijas, en Ajustes → Lanzamientos → Conteo de álbumes.",
+    points: [
+      "Cada interruptor muestra qué cambiaría en tus rankings antes de que nada se mueva.",
+      "Marca ediciones deluxe y grandes éxitos, y elige a qué álbum pertenece un sencillo.",
+      "Todo empieza como siempre: nada cambia hasta que lo actives."
     ] },
   "album-counting-soon": {
     title: "Muy pronto: tú eliges cómo cuentan los álbumes",

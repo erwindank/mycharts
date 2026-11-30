@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 528;
+const DC_CL_I18N_V = 529;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -106,6 +106,15 @@ const DC_CL_AREAS = {
    by id, as { title, intro, points }. A missing one shows in English.
    ------------------------------------------------------------------------- */
 const DC_CL_HIGHLIGHTS = [
+  { id: "album-counting", d: "2026-11-30", a: "charts", scene: "rollup", then: [["ruOpenSettings", null]],
+    title: "You choose how albums count",
+    intro: "Plays from singles, EPs and deluxe editions can now count toward their album — the way you pick, in Settings → Releases → Album Counting.",
+    points: [
+      "Every switch shows what would change on your charts before anything moves.",
+      "Mark deluxe editions and best-ofs, and pick which album a single belongs to.",
+      "Everything starts the way it always was — nothing changes until you turn it on.",
+    ],
+    also: ["43d45be", "8a51453", "a98bc0c", "c1f0e04"] },
   { id: "board-boost", d: "2026-11-28", a: "ui", img: null, go: "board",
     title: "A livelier Board",
     intro: "More ways to talk music, share your charts and shape the site with other listeners.",
@@ -505,6 +514,18 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-30', t: 'feature', a: 'charts', h: '43d45be',
+    title: "Releases can share a song's plays",
+    detail: "New optional switches in Settings → Releases → Album Counting: singles can count for every EP and deluxe with the song, EPs can share with each other, albums can share with each other (or only duets, as the RIAA allows), and a single can count its songs' plays from every release. All are off unless you turn them on, and a play never counts twice for the same release." },
+  { d: '2026-11-30', t: 'feature', a: 'charts', h: '8a51453',
+    title: "Deluxe editions are a release type",
+    detail: "Mark a release as a Deluxe edition on its album page and pick the album it belongs to (a Deluxe? button suggests it). Deluxe editions can sit with the albums, apart, or be left out, and you choose what a deluxe counts: its own plays, all its songs for its album too, only its new songs, or merged into the album the way Billboard does it." },
+  { d: '2026-11-30', t: 'feature', a: 'charts', h: 'a98bc0c',
+    title: "EPs, early plays and plaques in Album Counting",
+    detail: "EPs can add their plays to their album like singles do. You choose whether plays from before an album came out count for All-Time, plaques and the album page, and whether certifications use the added plays, follow the charts, or never do." },
+  { d: '2026-11-30', t: 'feature', a: 'charts', h: 'c1f0e04',
+    title: "Choose which album gets a single's plays",
+    detail: "Each song on a single can find its own album, and you pick whether the most-played album or the first one out gets the plays. A new Best-of / Greatest hits release type, with a switch for whether best-ofs and compilations get single plays: yes, only from their own release date, or no." },
   { d: '2026-11-29', t: 'fix', a: 'charts', h: '9ae94cc',
     title: "A single's plays now go to its album, never to an EP",
     detail: "With a single's plays added to its album, they went to whichever release had played the song most — sometimes an EP or a deluxe edition instead of the album. Now they only go to a real album. A single of a deluxe-only bonus song still counts for the deluxe. This can move some album and EP numbers, plaques and #1s if you use Album page + charts." },

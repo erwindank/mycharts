@@ -2246,6 +2246,8 @@ function setSingleRollup(level) {
   // is keyed.
   _releaseEpoch++; _dcCertTlReset();
   if (typeof dcInvalidateRecords === 'function') dcInvalidateRecords();
+  // Plaques / #1s this creates are the user's choice, not news (step 11)
+  if (typeof ntRollupSwitched === 'function') setTimeout(ntRollupSwitched, 0);
 }
 
 /* ─── ALBUM COUNTING SETTINGS (ALBUM-ROLLUP-PLAN.md, the switches) ──────────
@@ -2323,7 +2325,11 @@ function _ruCfgApply(patch, save) {
   _rollupCache = null;
   _releaseEpoch++; _dcCertTlReset();
   if (typeof dcInvalidateRecords === 'function') dcInvalidateRecords();
-  if (save) _ruCfgSave();
+  if (save) {
+    _ruCfgSave();
+    // Plaques / #1s the switch creates are not news (ntRollupSwitched)
+    if (typeof ntRollupSwitched === 'function') setTimeout(ntRollupSwitched, 0);
+  }
   // "Only its new songs" moves plays from the deluxe to its album: re-stamp
   if (restamp && typeof allPlays !== 'undefined' && allPlays.length) {
     dcInvalidatePlayStamps();
@@ -2778,6 +2784,16 @@ function rollupAllFor(p, purpose) {
   return more.length ? [own, ...more] : [own];
 }
 
+/* The other releases one release's plays also count for (any level), for
+   the "Also counts for" line on its page. */
+function rollupFeedsOf(albumKey) {
+  const bs = rollupMap().bySrc.get(albumKey);
+  if (!bs) return [];
+  const out = new Set();
+  for (const list of bs.values()) for (const t of list) out.add(t.ak);
+  return [...out];
+}
+
 /* The releases counted toward one release, for the line its page shows.
    kind: 'single' (default, the old line) or null for every source. */
 function rollupSourcesFor(albumKey, kind) {
@@ -2787,6 +2803,28 @@ function rollupSourcesFor(albumKey, kind) {
   const out = [];
   for (const [src, why] of f) if (!want || why === want) out.push(src);
   return out;
+}
+
+/* The album page's extra roll-up lines (step 11, "where these plays come
+   from"): one for releases other than singles counted here, one for the
+   releases this one also counts for. Same look as the singles line. */
+function _ruFactsHtml(albumKey, singles) {
+  if (!rollupOn(RU_PAGE)) return '';
+  const tag = k => { const i = k.lastIndexOf('|||'); return t('rtype_' + releaseTypeOf(k.slice(0, i), k.slice(i + 3))); };
+  const block = (note, keys) => `<div class="alb-rel-facts">
+      <div class="alb-rel-fact-row">
+        <span class="alb-rollup-note"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="1.5"/></svg>${esc(note)}</span>
+        <button type="button" class="alb-rel-act" aria-expanded="false" onclick="const w=this.closest('.alb-rel-facts');this.setAttribute('aria-expanded',w.classList.toggle('is-open'))">${esc(t('rp_see'))}</button>
+      </div>
+      <ul class="alb-rel-singles">${keys.map(k =>
+        `<li><button type="button" onclick="openAlbumModal(${esc(JSON.stringify(k))})">${esc(k.slice(0, k.lastIndexOf('|||')))} <small>· ${esc(tag(k))}</small></button></li>`).join('')}</ul>
+    </div>`;
+  let h = '';
+  const others = rollupSourcesFor(albumKey, null).filter(k => !singles.includes(k));
+  if (others.length) h += block(t(others.length === 1 ? 'ru_note_from' : 'ru_note_from_other', { n: others.length }), others);
+  const feeds = rollupFeedsOf(albumKey);
+  if (feeds.length) h += block(t('ru_note_feeds', { list: feeds[0].slice(0, feeds[0].lastIndexOf('|||')) + (feeds.length > 1 ? ' +' + (feeds.length - 1) : '') }), feeds);
+  return h;
 }
 
 // ─── ALBUM RELEASE DATES (singles count from the album's release) ─────────
@@ -9388,6 +9426,68 @@ function ruRenderRows() {
       <p class="src-modal-hint rt-sep-hint">${esc(t(r.note))}</p>
       ${w ? `<p class="ru-row-warn" role="note"><span aria-hidden="true">⚠</span> ${esc(t(w))}</p>` : ''}`;
   }).join('');
+}
+
+/* Ready-made setups (ALBUM-ROLLUP-PLAN, guide lesson "Ready-made setups"
+   and the rollout). Each sets every album counting switch at once:
+     roll  the singles switch, sep  Singles / EPs / Deluxe placement,
+     cfg   the other switches (missing keys = their default).
+   'billboard' is also what new users start with (step 13). */
+const RU_SETUPS = {
+  before:    { roll: 'off',    sep: { single: 'with',  ep: 'with', deluxe: 'with' },  cfg: {} },
+  billboard: { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'with' },
+               cfg: { eps: 'modal', perSong: true, pick: 'first', early: 'count', deluxe: 'merge', best: 'from',
+                      cert: 'always', shareSingles: false, shareEps: false, shareAlbums: 'duets', singleAll: 'charts' } },
+  deluxe:    { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'apart' }, cfg: { deluxe: 'new', perSong: true } },
+  everything:{ roll: 'charts', sep: { single: 'apart', ep: 'apart', deluxe: 'apart' },
+               cfg: { eps: 'charts', perSong: true, deluxe: 'all', shareSingles: true, shareEps: true, shareAlbums: 'all', singleAll: 'charts' } },
+  pageonly:  { roll: 'modal',  sep: { single: 'with',  ep: 'with', deluxe: 'with' },  cfg: { eps: 'modal', deluxe: 'all', singleAll: 'modal' } }
+};
+
+/* Swaps a whole setup in memory (for the preview) and returns the undo. */
+function _ruSetupSwap(set) {
+  const was = { roll: singleRollup, sep: { ...releaseSeparation }, cfg: { ...ruCfg } };
+  singleRollup = set.roll;
+  for (const k of SEPARABLE_TYPES) releaseSeparation[k] = set.sep[k] || 'with';
+  _ruCfgApply({ ...RU_CFG_DEFAULTS, ...set.cfg }, false);
+  return () => {
+    singleRollup = was.roll;
+    for (const k of SEPARABLE_TYPES) releaseSeparation[k] = was.sep[k];
+    _ruCfgApply(was.cfg, false);
+  };
+}
+
+/* Applies a ready-made setup for good: shows the preview window first
+   (anything that moves charts asks), then saves every switch. */
+function ruApplySetup(id, opts) {
+  const set = RU_SETUPS[id];
+  if (!set) return;
+  const apply = () => {
+    for (const k of SEPARABLE_TYPES) setReleaseSeparation(k, set.sep[k] || 'with');
+    setSingleRollup(set.roll);
+    _ruCfgApply({ ...RU_CFG_DEFAULTS, ...set.cfg }, true);
+    syncReleaseSeparationUI();
+    if (typeof syncAlbumsFilterBar === 'function') syncAlbumsFilterBar();
+    if (typeof renderAll === 'function') renderAll();
+    if (opts && opts.done) opts.done();
+  };
+  if (opts && opts.now) { apply(); return; }
+  rollupAskThenApply({
+    title: t('ru_setup_ask_title', { name: t('ru_setup_' + id) }),
+    warn: t('ru_setup_' + id + '_note'),
+    tryIt: () => _ruSetupSwap(set), apply
+  });
+}
+
+/* Opens Settings → Releases at the Album Counting group — for What's New,
+   the update window and the guide ("Take me there"). */
+function ruOpenSettings() {
+  openSourceModal();
+  switchSettingsTab('releases');
+  setTimeout(() => {
+    const g = document.getElementById('rollupGroup');
+    if (g) g.scrollIntoView({ block: 'start', behavior: _eaReduceMotion() ? 'auto' : 'smooth' });
+  }, 120);
 }
 
 function ruRowClick(btn) {
@@ -33700,6 +33800,10 @@ function openAlbumModal(albumKey) {
        chart the user came from. "See" lists the singles it counted, each one
        opening its own page, because which ones were attached is a guess the
        app made and the user should be able to check it. */
+    /* (step 11) Releases other than singles counted here (EPs, a deluxe,
+       other albums, or — switch 12 — the releases a single's songs are on),
+       and the releases THIS one's plays also count for. Each line opens a
+       list of the releases, each opening its own page. */
     (rolledSingles.length
       ? `<div class="alb-rel-facts">
           <div class="alb-rel-fact-row">
@@ -33709,7 +33813,8 @@ function openAlbumModal(albumKey) {
           <ul class="alb-rel-singles">${rolledSingles.map(k =>
             `<li><button type="button" onclick="openAlbumModal(${esc(JSON.stringify(k))})">${esc(k.split('|||')[0])}</button></li>`).join('')}</ul>
         </div>`
-      : '');
+      : '') +
+    _ruFactsHtml(albumKey, rolledSingles);
   }
 
   // ── IMAGE ─────────────────────────────────────────────────────────────────

@@ -800,6 +800,17 @@ For switches 9–11: one song on a single, two EPs and two albums (the
     Apart and with types With albums.
 11. No-burst notifications, album window "where these plays come from" line,
     translations (ES / PT), What's New card, changelog.
+    **Built 2026-11-30:** ntRollupSwitched (notifications.js) runs after any
+    saved switch change: every plaque that exists right then counts as told,
+    and the Records leaders restart silently. Album page: besides the
+    singles line, "N more releases counted" (EPs, deluxe, other albums,
+    switch 12) and "Also counts for X +N" on a source's own page, each with a
+    See list. ruOpenSettings() opens Settings at the group. Ready-made setups
+    RU_SETUPS + ruApplySetup (before / billboard / deluxe / everything /
+    pageonly), previewed like any switch. Changelog entries for steps 4–10
+    and the What's New card "You choose how albums count" (4 languages).
+    Check: across all 36 combinations only album windows changed (the new
+    lines); every rule held.
 12. Charts Guide lesson "Releases & album counting" (see below), in all four
     languages, with its scenario search.
 13. Billboard defaults for new users + saving current users' settings,

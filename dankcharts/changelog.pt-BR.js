@@ -13,6 +13,18 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Releases can share a song's plays":
+    ["Lançamentos podem dividir os plays de uma música",
+     "Novas opções em Configurações → Lançamentos → Contagem de álbuns: singles podem contar para cada EP e deluxe com a música, EPs podem dividir entre si, álbuns podem dividir entre si (ou só duetos, como a RIAA permite) e um single pode contar os plays das músicas dele vindos de qualquer lançamento. Todas ficam desligadas até você ligar, e um play nunca conta duas vezes para o mesmo lançamento."],
+  "Deluxe editions are a release type":
+    ["Edições deluxe viraram um tipo de lançamento",
+     "Marque um lançamento como edição deluxe na página dele e escolha a qual álbum pertence (um botão Deluxe? sugere). As edições deluxe podem ficar com os álbuns, separadas ou de fora, e você escolhe o que uma deluxe conta: os próprios plays, todas as músicas também para o álbum, só as músicas novas, ou juntada ao álbum como a Billboard faz."],
+  "EPs, early plays and plaques in Album Counting":
+    ["EPs, plays antecipados e certificados na Contagem de álbuns",
+     "EPs podem somar os plays ao álbum como os singles. Você escolhe se os plays de antes de um álbum sair contam para o Histórico, os certificados e a página do álbum, e se os certificados usam os plays somados, seguem as paradas ou nunca."],
+  "Choose which album gets a single's plays":
+    ["Escolha qual álbum recebe os plays de um single",
+     "Cada música de um single pode encontrar o próprio álbum, e você escolhe se recebe o álbum mais ouvido ou o primeiro que saiu. Novo tipo de lançamento Coletânea de sucessos, com uma opção para coletâneas receberem plays de singles: sim, só desde o lançamento, ou não."],
   "A single's plays now go to its album, never to an EP":
     ["Os plays de um single agora vão para o álbum, nunca para um EP",
      "Ao somar os plays de um single ao álbum, eles iam para o lançamento onde a música mais tocou, às vezes um EP ou uma edição deluxe em vez do álbum. Agora só vão para um álbum de verdade. Um single de uma faixa bônus que só está na deluxe continua contando para a deluxe. Se você usa Página + paradas, alguns números de álbuns e EPs, certificados e #1 podem mudar."],
@@ -4942,6 +4954,14 @@ window.DC_CL_HIGHLIGHTS_I18N["pt-BR"] = {
       "Um tema da semana e um tópico do The Dank 100 para dar palpite no #1 da próxima semana.",
       "Comente qualquer música, álbum ou artista e publique suas imagens direto no Fórum.",
       "Insígnias, e um número com o que há de novo desde sua última visita."
+    ] },
+  "album-counting": {
+    title: "Você escolhe como os álbuns contam",
+    intro: "Os plays de singles, EPs e edições deluxe agora podem contar para o álbum, do jeito que você escolher, em Configurações → Lançamentos → Contagem de álbuns.",
+    points: [
+      "Cada opção mostra o que mudaria nas suas paradas antes de algo mudar.",
+      "Marque edições deluxe e coletâneas de sucessos, e escolha a qual álbum um single pertence.",
+      "Tudo começa como sempre foi — nada muda até você ligar."
     ] },
   "album-counting-soon": {
     title: "Em breve: você escolhe como os álbuns contam",
