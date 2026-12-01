@@ -1139,8 +1139,8 @@ window.GL = {
         { id: 'lastfm', shot: 'set-lastfm', spots: ['card', 'user', 'dirty', 'save'] },
         { id: 'file', shot: 'set-file', spots: ['card', 'drop'] },
         { id: 'charts', shot: 'set-charts', spots: ['tab', 'week', 'svc', 'sections', 'stats', 'events', 'd100', 'anim', 'split', 'credit'] },
-        { id: 'releases', shot: 'set-releases', spots: ['tab', 'detect', 'album', 'song', 'single', 'ep', 'reset', 'rollup'] },
-        { id: 'profile', shot: 'set-profile', spots: ['tab', 'name', 'tz', 'themes', 'theme', 'lang', 'backups', 'dl', 'restore'] },
+        { id: 'releases', shot: 'set-releases', spots: ['tab', 'wiz', 'detect', 'album', 'song', 'single', 'ep', 'reset', 'rollup'] },
+        { id: 'profile', shot: 'set-profile', spots: ['tab', 'name', 'tz', 'player', 'themes', 'theme', 'lang', 'backups', 'dl', 'restore'] },
         { id: 'search', shot: 'set-search', spots: ['search', 'results', 'result'] },
         { id: 'theme', shot: 'set-theme', spots: ['btn', 'panel', 'on'] },
         { id: 'lang', shot: 'set-lang', spots: ['btn', 'panel', 'on'] },
@@ -1189,37 +1189,40 @@ window.GL = {
        album page's release panel; live: 'rollup' draws the "Sunrise"
        example cards, the ready-made setups and the scenario search
        (guide.js rollupHTML), from lessons.releases.live in GL_TEXT. */
-    { id: 'releases', area: 'setup', nav: null, mins: 9, cover: 'ru-group', live: 'rollup',
+    { id: 'releases', area: 'setup', nav: null, mins: 9, cover: 'ru-feed', live: 'rollup',
       scenes: [
-        { id: 'group', shot: 'ru-group', spots: ['title', 'singles', 'eps', 'deluxe', 'persong', 'pick', 'early', 'cert', 'best', 'share', 'single'] },
+        { id: 'feed', shot: 'ru-feed', spots: ['title', 'singles', 'eps', 'single'] },
+        { id: 'editions', shot: 'ru-editions', spots: ['deluxe', 'best'] },
+        { id: 'shared', shot: 'ru-shared', spots: ['persong', 'pick', 'albums', 'share', 'shareeps'] },
+        { id: 'dates', shot: 'ru-dates', spots: ['early', 'cert'] },
         { id: 'ask', shot: 'ru-ask', spots: ['title', 'warn', 'preview', 'cancel', 'ok'] },
         { id: 'types', shot: 'ru-types', spots: ['singles', 'eps', 'deluxe'] }
       ],
       howto: [
         { id: 'turnon', challenge: 'ru.preview', slides: [
-          { shot: 'ru-types', spot: 'singles' }, { shot: 'ru-group', spot: 'singles' }, { shot: 'ru-ask', spot: 'preview' },
+          { shot: 'ru-types', spot: 'singles' }, { shot: 'ru-feed', spot: 'singles' }, { shot: 'ru-ask', spot: 'preview' },
           { shot: 'ru-ask', spot: 'ok' } ] },
         { id: 'deluxe', challenge: 'ru.deluxe', slides: [
-          { shot: 'ru-types', spot: 'deluxe' }, { shot: 'ru-group', spot: 'deluxe' }, { shot: 'ru-ask', spot: 'preview' } ] },
+          { shot: 'ru-types', spot: 'deluxe' }, { shot: 'ru-editions', spot: 'deluxe' }, { shot: 'ru-ask', spot: 'preview' } ] },
         { id: 'back', challenge: 'ru.setup', slides: [
-          { shot: 'ru-group', spot: 'title' }, { shot: 'ru-ask', spot: 'warn' }, { shot: 'ru-ask', spot: 'cancel' } ] }
+          { shot: 'ru-feed', spot: 'title' }, { shot: 'ru-ask', spot: 'warn' }, { shot: 'ru-ask', spot: 'cancel' } ] }
       ],
       options: [
         { id: 'switches', items: [
-          { id: 'singles', shot: 'ru-group', spot: 'singles', def: '{{t:rollup_off}}' },
-          { id: 'eps', shot: 'ru-group', spot: 'eps', def: '{{t:rollup_off}}' },
-          { id: 'deluxe', shot: 'ru-group', spot: 'deluxe', def: '{{t:ru_opt_dlx_own}}' },
-          { id: 'persong', shot: 'ru-group', spot: 'persong', def: '{{t:ru_opt_off}}' },
-          { id: 'pick', shot: 'ru-group', spot: 'pick', def: '{{t:ru_opt_most}}' },
-          { id: 'early', shot: 'ru-group', spot: 'early', def: '{{t:ru_opt_early_count}}' },
-          { id: 'cert', shot: 'ru-group', spot: 'cert', def: '{{t:ru_opt_cert_follow}}' },
-          { id: 'best', shot: 'ru-group', spot: 'best', def: '{{t:ru_opt_yes}}' },
-          { id: 'share', shot: 'ru-group', spot: 'share', def: '{{t:ru_opt_off}}' },
-          { id: 'single', shot: 'ru-group', spot: 'single', def: '{{t:rollup_off}}' } ] }
+          { id: 'singles', shot: 'ru-feed', spot: 'singles', def: '{{t:rollup_off}}' },
+          { id: 'eps', shot: 'ru-feed', spot: 'eps', def: '{{t:rollup_off}}' },
+          { id: 'deluxe', shot: 'ru-editions', spot: 'deluxe', def: '{{t:ru_opt_dlx_own}}' },
+          { id: 'persong', shot: 'ru-shared', spot: 'persong', def: '{{t:ru_opt_off}}' },
+          { id: 'pick', shot: 'ru-shared', spot: 'pick', def: '{{t:ru_opt_most}}' },
+          { id: 'early', shot: 'ru-dates', spot: 'early', def: '{{t:ru_opt_early_count}}' },
+          { id: 'cert', shot: 'ru-dates', spot: 'cert', def: '{{t:ru_opt_cert_follow}}' },
+          { id: 'best', shot: 'ru-editions', spot: 'best', def: '{{t:ru_opt_yes}}' },
+          { id: 'share', shot: 'ru-shared', spot: 'share', def: '{{t:ru_opt_off}}' },
+          { id: 'single', shot: 'ru-feed', spot: 'single', def: '{{t:rollup_off}}' } ] }
       ],
       challenges: ['ru.open', 'ru.apart', 'ru.preview', 'ru.deluxe', 'ru.album', 'ru.setup'],
       quiz: [ { id: 'q1', answer: 1 }, { id: 'q2', answer: 2 }, { id: 'q3', answer: 0 }, { id: 'q4', answer: 1 } ],
-      tips: [ ['ru-group', 'singles', 'ru.preview'], ['ru-ask', 'preview', 'ru.preview'], ['ru-types', 'deluxe', 'ru.deluxe'] ]
+      tips: [ ['ru-feed', 'singles', 'ru.preview'], ['ru-ask', 'preview', 'ru.preview'], ['ru-types', 'deluxe', 'ru.deluxe'] ]
     }
   ]
 };
@@ -4957,6 +4960,7 @@ window.GL_TEXT.en = {
         } },
         releases: { title: '{{t:set_tab_releases}}', spots: {
           tab: ['{{t:set_tab_releases}}', 'Singles, EPs and certifications.'],
+          wiz: ['{{t:ru_wiz_card_t}}', 'A guided window: answer a few questions with real example songs and it sets everything below for you.'],
           detect: ['{{t:rtd_setting}}', 'Marks singles, EPs, live albums and soundtracks by their titles and Deezer.'],
           album: ['{{t:set_cert_title}}', 'Plays an album needs for {{t:set_cert_gold}}, {{t:set_cert_plat}} and {{t:set_cert_diamond}}.'],
           song: ['{{t:ig_type_songs}}', 'And a song.'],
@@ -4969,6 +4973,7 @@ window.GL_TEXT.en = {
           tab: ['{{t:set_tab_profile}}', 'You, the look, and your backups.'],
           name: ['{{t:set_display_name}}', 'Shown on the page and the browser tab.'],
           tz: ['{{t:set_timezone}}', '{{t:set_timezone_hint}}'],
+          player: ['{{t:set_pm_title}}', '{{t:set_pm_label}}: how the player looks after you shrink it.'],
           themes: ['{{t:set_theme}}', 'Twelve themes, dark and light.'],
           theme: ['Your theme', 'The one you use now.'],
           lang: ['{{t:set_language}}', 'The whole site, this guide too.'],
@@ -5102,18 +5107,28 @@ window.GL_TEXT.en = {
       title: 'Releases & album counting',
       promise: 'Decide how plays from singles, EPs and deluxe editions count toward their album — see every change before it happens, and put it all back any time.',
       scenes: {
-        group: { title: '{{t:ru_group_title}}', spots: {
+        /* Album Counting, one picture per chapter (2026-11-30: the switches
+           are cards in four chapters now, see RU_CHAPTERS in app.js) */
+        feed: { title: '{{t:ru_ch_feed_t}}', spots: {
           title: ['{{t:ru_group_title}}', 'Every switch that decides which releases a play also counts for. Your plays themselves never change.'],
           singles: ['{{t:rollup_label}}', '{{t:rollup_off}}, {{t:rollup_modal}} or {{t:rollup_charts}}. The charts level needs singles off the albums chart.'],
           eps: ['{{t:ru_row_eps}}', 'The same three levels for EPs.'],
+          single: ['{{t:ru_row_single_all}}', 'A single counts its songs’ plays from every release.']
+        } },
+        editions: { title: '{{t:ru_ch_editions_t}}', spots: {
           deluxe: ['{{t:ru_row_deluxe}}', '{{t:ru_opt_dlx_own}}, {{t:ru_opt_dlx_all}}, {{t:ru_opt_dlx_new}} or {{t:ru_opt_dlx_merge}}.'],
+          best: ['{{t:ru_row_best}}', 'Best-ofs you marked, and Various Artists compilations.']
+        } },
+        shared: { title: '{{t:ru_ch_shared_t}}', spots: {
           persong: ['{{t:ru_row_persong}}', 'A two-song single can feed two albums.'],
           pick: ['{{t:ru_row_pick}}', '{{t:ru_opt_most}} or {{t:ru_opt_first}}.'],
+          albums: ['{{t:ru_row_share_albums}}', '{{t:ru_opt_off}}, only duets, or every album that has the song.'],
+          share: ['{{t:ru_row_share_singles}}', 'A single’s plays also reach every EP and deluxe that has the song.'],
+          shareeps: ['{{t:ru_row_share_eps}}', 'EPs with the same song give each other their own plays of it.']
+        } },
+        dates: { title: '{{t:ru_ch_dates_t}}', spots: {
           early: ['{{t:ru_row_early}}', 'For All-Time, plaques and the album page. Weekly charts never count them.'],
-          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} or {{t:ru_opt_cert_never}}.'],
-          best: ['{{t:ru_row_best}}', 'Best-ofs you marked, and Various Artists compilations.'],
-          share: ['Sharing between releases', 'Singles, EPs and albums can share a song’s plays. All off unless you turn them on.'],
-          single: ['{{t:ru_row_single_all}}', 'A single counts its songs’ plays from every release.']
+          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} or {{t:ru_opt_cert_never}}.']
         } },
         ask: { title: 'The preview window', spots: {
           title: ['What you’re changing', 'Shown before anything moves on your charts.'],

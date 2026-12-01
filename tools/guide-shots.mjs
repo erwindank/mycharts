@@ -604,6 +604,13 @@ async function setView(pg, tab, { card = null } = {}) {
   }, { tab, card, TZ });
   await wait(pg, 1500);
 }
+// Settings → Releases opened at Album Counting chapter n (ru-feed … ru-dates)
+async function ruChapter(pg, n) {
+  await setView(pg, 'releases');
+  await pg.evaluate(n => { document.getElementById('ruAskLayer')?.remove(); setReleaseSeparation('single', 'apart'); syncReleaseSeparationUI();
+    const ch = document.querySelectorAll('#ruRows .ru-chapter')[n]; (n ? ch : document.getElementById('rollupGroup')).scrollIntoView({ block: 'start' }); }, n);
+  await wait(pg, 500);
+}
 // A top-bar menu (theme / language / account) opened
 async function tbMenu(pg, groupId) {
   await pg.evaluate(() => { if (document.getElementById('sourceModal').classList.contains('open')) closeSourceModal(); window.scrollTo(0, 0); });
@@ -1833,35 +1840,53 @@ const SHOTS = [
     setup: async pg => { await setView(pg, 'source', { card: 'srcCardFile' }); },
     clip: { from: '#sourceModal .dc-modal', to: '#sourceModal .dc-modal', pad: 10, narrow: true },
     spots: { card: '#srcCardFile', drop: '#srcFileDrop', fields: '#srcFileFields' } },
+  /* Settings → Charts and Releases are cards since 2026-11-30 (.ru-card):
+     each spot rings the whole card, not just the label inside it */
   { id: 'set-charts', lesson: 'settings',
     setup: async pg => { await setView(pg, 'charts'); },
     clip: { from: '#sourceModal .dc-modal', to: '#sourceModal .dc-modal', pad: 10, narrow: true },
-    spots: { tab: '#setTabCharts', week: '#daySwitcher', svc: '#musicSvcSwitcher',
-      sections: { js: "document.getElementById('setCpTimeMachine').closest('.set-switch-row, label')" },
-      stats: { js: "document.getElementById('setCpPeriodStats').closest('.set-switch-row, label')" },
-      events: '#eventsArtistLimitSelect', d100: { js: "document.getElementById('setD100Auto').closest('.set-switch-row, label')" },
-      anim: { js: "document.getElementById('srcChartAnim').closest('.set-switch-row, label')" },
-      split: { js: "document.getElementById('srcNoArtistSplit').closest('.set-switch-row, label')" },
-      credit: { js: "document.getElementById('srcAwardsCreditFeatures').closest('.set-switch-row, label')" } } },
+    spots: { tab: '#setTabCharts', week: { js: "document.getElementById('daySwitcher').closest('.ru-card')" },
+      svc: { js: "document.getElementById('musicSvcSwitcher').closest('.ru-card')" },
+      sections: { js: "document.getElementById('setCpTimeMachine').closest('.ru-cards')" },
+      stats: { js: "document.getElementById('setCpPeriodStats').closest('.ru-card')" },
+      events: { js: "document.getElementById('eventsArtistLimitSelect').closest('.ru-card')" },
+      d100: { js: "document.getElementById('setD100Auto').closest('.ru-card')" },
+      anim: { js: "document.getElementById('srcChartAnim').closest('.ru-card')" },
+      split: { js: "document.getElementById('srcNoArtistSplit').closest('.ru-card')" },
+      credit: { js: "document.getElementById('srcAwardsCreditFeatures').closest('.ru-card')" } } },
   { id: 'set-releases', lesson: 'settings',
     setup: async pg => { await setView(pg, 'releases'); },
     clip: { from: '#sourceModal .dc-modal', to: '#sourceModal .dc-modal', pad: 10, narrow: true },
-    spots: { tab: '#setTabReleases', detect: { js: "document.getElementById('rtAutodetectOn').closest('.set-switch-row, label')" },
+    spots: { tab: '#setTabReleases', wiz: '#setPanelReleases .ru-wiz-card',
+      detect: { js: "document.getElementById('rtAutodetectOn').closest('.ru-card')" },
       album: '#certAlbumGold', song: '#certSongGold', single: '#certColSingle', ep: '#certColEp',
-      reset: '#setPanelReleases .cert-reset-btn', rollup: '#rollupHint' } },
+      reset: { js: "document.getElementById('certColEp').closest('.cert-config-group').querySelector('.cert-reset-btn')" },
+      rollup: '#ruRows [data-ru-row="singles"]' } },
   /* Releases & album counting (ALBUM-ROLLUP-PLAN step 12). Singles set
      Apart first, so the charts level can be chosen and the preview window
      has something to count. */
-  { id: 'ru-group', lesson: 'releases',
-    setup: async pg => { await setView(pg, 'releases');
-      await pg.evaluate(() => { document.getElementById('ruAskLayer')?.remove(); setReleaseSeparation('single', 'apart'); syncReleaseSeparationUI();
-        document.getElementById('rollupGroup').scrollIntoView({ block: 'start' }); });
-      await wait(pg, 500); },
-    clip: { from: '#rollupGroup', to: '#rollupGroup', pad: 10, narrow: true },
-    spots: { title: '#rollupGroup .cert-config-title', singles: '#rollupGroup .rt-sep-row',
-      eps: '#ruRows [data-ru-row="eps"]', deluxe: '#ruRows [data-ru-row="deluxe"]', persong: '#ruRows [data-ru-row="perSong"]',
-      pick: '#ruRows [data-ru-row="pick"]', early: '#ruRows [data-ru-row="early"]', cert: '#ruRows [data-ru-row="cert"]',
-      best: '#ruRows [data-ru-row="best"]', share: '#ruRows [data-ru-row="shareSingles"]', single: '#ruRows [data-ru-row="singleAll"]' } },
+  /* Album Counting is four chapters of cards since 2026-11-30
+     (RU_CHAPTERS in app.js): one picture per chapter so every card can be
+     read. ruChapter() opens Releases with singles Apart (so the charts level
+     can be shown) and scrolls chapter n to the top. */
+  { id: 'ru-feed', lesson: 'releases',
+    setup: async pg => { await ruChapter(pg, 0); },
+    clip: { from: '#rollupGroup .cert-config-title', to: '#ruRows .ru-chapter:nth-of-type(1)', pad: 10, narrow: true },
+    spots: { title: '#rollupGroup .cert-config-title', singles: '#ruRows [data-ru-row="singles"]',
+      eps: '#ruRows [data-ru-row="eps"]', single: '#ruRows [data-ru-row="singleAll"]' } },
+  { id: 'ru-editions', lesson: 'releases',
+    setup: async pg => { await ruChapter(pg, 1); },
+    clip: { from: '#ruRows .ru-chapter:nth-of-type(2)', to: '#ruRows .ru-chapter:nth-of-type(2)', pad: 10, narrow: true },
+    spots: { deluxe: '#ruRows [data-ru-row="deluxe"]', best: '#ruRows [data-ru-row="best"]' } },
+  { id: 'ru-shared', lesson: 'releases',
+    setup: async pg => { await ruChapter(pg, 2); },
+    clip: { from: '#ruRows .ru-chapter:nth-of-type(3)', to: '#ruRows .ru-chapter:nth-of-type(3)', pad: 10, narrow: true },
+    spots: { persong: '#ruRows [data-ru-row="perSong"]', pick: '#ruRows [data-ru-row="pick"]', albums: '#ruRows [data-ru-row="shareAlbums"]',
+      share: '#ruRows [data-ru-row="shareSingles"]', shareeps: '#ruRows [data-ru-row="shareEps"]' } },
+  { id: 'ru-dates', lesson: 'releases',
+    setup: async pg => { await ruChapter(pg, 3); },
+    clip: { from: '#ruRows .ru-chapter:nth-of-type(4)', to: '#ruRows .ru-chapter:nth-of-type(4)', pad: 10, narrow: true },
+    spots: { early: '#ruRows [data-ru-row="early"]', cert: '#ruRows [data-ru-row="cert"]' } },
   { id: 'ru-ask', lesson: 'releases',
     setup: async pg => { await setView(pg, 'releases');
       await pg.evaluate(() => {
@@ -1887,23 +1912,25 @@ const SHOTS = [
         }
         setReleaseSeparation('single', 'apart'); setSingleRollup('off'); syncReleaseSeparationUI();
       });
-      await pg.click('#rollupGroup [data-rollup="charts"]');
+      await pg.click('#ruRows [data-ru-k="singles"][data-ru-i="2"]');
       await pg.waitForFunction(() => { const b = document.querySelector('#ruAskPreview'); return b && !/…/.test(b.innerText.split(String.fromCharCode(10)).pop()); }, null, { timeout: 20000 });
       await wait(pg, 600); },
     clip: { from: '#ruAskLayer .ru-ask-box', to: '#ruAskLayer .ru-ask-box', pad: 12, narrow: true },
     spots: { title: '#ruAskTitle', warn: '#ruAskText', preview: '#ruAskPreview', cancel: '#ruAskLayer .awards-picker-confirm-cancel', ok: '#ruAskLayer .ru-ask-ok' } },
   { id: 'ru-types', lesson: 'releases',
     setup: async pg => { await setView(pg, 'releases');
-      await pg.evaluate(() => { document.getElementById('ruAskLayer')?.remove(); const r = document.querySelector('[data-sep="single"]').closest('.set-row'); r.scrollIntoView({ block: 'start' }); });
+      await pg.evaluate(() => { document.getElementById('ruAskLayer')?.remove(); const r = document.querySelector('[data-sep="single"]').closest('.ru-card'); r.scrollIntoView({ block: 'start' }); });
       await wait(pg, 400); },
-    clip: { from: { js: "document.querySelector('[data-sep=\"single\"]').closest('.set-row')" }, to: { js: "document.querySelector('[data-sep=\"deluxe\"]').closest('.set-row')" }, pad: 10, narrow: true },
-    spots: { singles: { js: "document.querySelector('[data-sep=\"single\"]').closest('.set-row')" },
-      eps: { js: "document.querySelector('[data-sep=\"ep\"]').closest('.set-row')" },
-      deluxe: { js: "document.querySelector('[data-sep=\"deluxe\"]').closest('.set-row')" } } },
+    clip: { from: { js: "document.querySelector('[data-sep=\"single\"]').closest('.ru-card')" }, to: { js: "document.querySelector('[data-sep=\"deluxe\"]').closest('.ru-card')" }, pad: 10, narrow: true },
+    spots: { singles: { js: "document.querySelector('[data-sep=\"single\"]').closest('.ru-card')" },
+      eps: { js: "document.querySelector('[data-sep=\"ep\"]').closest('.ru-card')" },
+      deluxe: { js: "document.querySelector('[data-sep=\"deluxe\"]').closest('.ru-card')" } } },
   { id: 'set-profile', lesson: 'settings',
     setup: async pg => { await setView(pg, 'profile'); },
     clip: { from: '#sourceModal .dc-modal', to: '#sourceModal .dc-modal', pad: 10, narrow: true },
-    spots: { tab: '#setTabProfile', name: '#srcDisplayName', tz: '#srcTimezone', themes: '#setPanelProfile .set-theme-grid',
+    spots: { tab: '#setTabProfile', name: { js: "document.getElementById('srcDisplayName').closest('.ru-card')" },
+      tz: { js: "document.getElementById('srcTimezone').closest('.ru-card')" },
+      player: { js: "document.getElementById('playerMiniSwitcher').closest('.ru-card')" }, themes: '#setPanelProfile .set-theme-grid',
       theme: '#setPanelProfile .set-theme-swatch.active', lang: '#setPanelProfile .set-lang-seg', backups: '#setPanelProfile .set-backups',
       dl: '#setPanelProfile [onclick*="backupsDownload"]', restore: '#setPanelProfile [onclick*="backupsFileInput"]' } },
   { id: 'set-search', lesson: 'settings',

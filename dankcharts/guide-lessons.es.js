@@ -3743,6 +3743,7 @@ window.GL_TEXT.es = {
         } },
         releases: { title: '{{t:set_tab_releases}}', spots: {
           tab: ['{{t:set_tab_releases}}', 'Singles, EPs y certificaciones.'],
+          wiz: ['{{t:ru_wiz_card_t}}', 'Una ventana guiada: responde unas preguntas con canciones de ejemplo reales y lo deja todo listo por ti.'],
           detect: ['{{t:rtd_setting}}', 'Marca singles, EPs, discos en directo y bandas sonoras por su título y por Deezer.'],
           album: ['{{t:set_cert_title}}', 'Las reproducciones que necesita un álbum para {{t:set_cert_gold}}, {{t:set_cert_plat}} y {{t:set_cert_diamond}}.'],
           song: ['{{t:ig_type_songs}}', 'Y una canción.'],
@@ -3755,6 +3756,7 @@ window.GL_TEXT.es = {
           tab: ['{{t:set_tab_profile}}', 'Tú, el aspecto y tus copias de seguridad.'],
           name: ['{{t:set_display_name}}', 'Se muestra en la página y en la pestaña del navegador.'],
           tz: ['{{t:set_timezone}}', '{{t:set_timezone_hint}}'],
+          player: ['{{t:set_pm_title}}', '{{t:set_pm_label}}: cómo se ve el reproductor al encogerlo.'],
           themes: ['{{t:set_theme}}', 'Doce temas, oscuros y claros.'],
           theme: ['Tu tema', 'El que usas ahora.'],
           lang: ['{{t:set_language}}', 'Toda la web, esta guía también.'],
@@ -3888,18 +3890,28 @@ window.GL_TEXT.es = {
       title: 'Lanzamientos y conteo de álbumes',
       promise: 'Decide cómo cuentan para su álbum las reproducciones de sencillos, EP y ediciones deluxe: mira cada cambio antes de que pase y vuelve atrás cuando quieras.',
       scenes: {
-        group: { title: '{{t:ru_group_title}}', spots: {
+        /* Album Counting, one picture per chapter (2026-11-30: the switches
+           are cards in four chapters now, see RU_CHAPTERS in app.js) */
+        feed: { title: '{{t:ru_ch_feed_t}}', spots: {
           title: ['{{t:ru_group_title}}', 'Todos los interruptores que deciden para qué otros lanzamientos cuenta una reproducción. Tus reproducciones nunca cambian.'],
           singles: ['{{t:rollup_label}}', '{{t:rollup_off}}, {{t:rollup_modal}} o {{t:rollup_charts}}. El nivel de rankings necesita los sencillos fuera del ranking de álbumes.'],
           eps: ['{{t:ru_row_eps}}', 'Los mismos tres niveles para los EP.'],
+          single: ['{{t:ru_row_single_all}}', 'Un sencillo cuenta las reproducciones de sus canciones desde cualquier lanzamiento.']
+        } },
+        editions: { title: '{{t:ru_ch_editions_t}}', spots: {
           deluxe: ['{{t:ru_row_deluxe}}', '{{t:ru_opt_dlx_own}}, {{t:ru_opt_dlx_all}}, {{t:ru_opt_dlx_new}} o {{t:ru_opt_dlx_merge}}.'],
+          best: ['{{t:ru_row_best}}', 'Los grandes éxitos que marcaste y los recopilatorios de Varios artistas.']
+        } },
+        shared: { title: '{{t:ru_ch_shared_t}}', spots: {
           persong: ['{{t:ru_row_persong}}', 'Un sencillo de dos canciones puede sumar a dos álbumes.'],
           pick: ['{{t:ru_row_pick}}', '{{t:ru_opt_most}} o {{t:ru_opt_first}}.'],
+          albums: ['{{t:ru_row_share_albums}}', '{{t:ru_opt_off}}, solo dúos o todos los álbumes que tienen la canción.'],
+          share: ['{{t:ru_row_share_singles}}', 'Las reproducciones de un sencillo también llegan a cada EP y deluxe que tiene la canción.'],
+          shareeps: ['{{t:ru_row_share_eps}}', 'Los EP con la misma canción se dan entre sí sus propias reproducciones de ella.']
+        } },
+        dates: { title: '{{t:ru_ch_dates_t}}', spots: {
           early: ['{{t:ru_row_early}}', 'Para el Histórico, las placas y la página del álbum. Los rankings semanales nunca las cuentan.'],
-          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} o {{t:ru_opt_cert_never}}.'],
-          best: ['{{t:ru_row_best}}', 'Los grandes éxitos que marcaste y los recopilatorios de Varios artistas.'],
-          share: ['Compartir entre lanzamientos', 'Sencillos, EP y álbumes pueden compartir las reproducciones de una canción. Todo apagado hasta que lo actives.'],
-          single: ['{{t:ru_row_single_all}}', 'Un sencillo cuenta las reproducciones de sus canciones desde cualquier lanzamiento.']
+          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} o {{t:ru_opt_cert_never}}.']
         } },
         ask: { title: 'La ventana de vista previa', spots: {
           title: ['Lo que vas a cambiar', 'Aparece antes de que nada se mueva en tus rankings.'],

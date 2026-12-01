@@ -3743,6 +3743,7 @@ window.GL_TEXT['pt-BR'] = {
         } },
         releases: { title: '{{t:set_tab_releases}}', spots: {
           tab: ['{{t:set_tab_releases}}', 'Singles, EPs e certificações.'],
+          wiz: ['{{t:ru_wiz_card_t}}', 'Uma janela guiada: responda algumas perguntas com músicas de exemplo reais e ela ajusta tudo para você.'],
           detect: ['{{t:rtd_setting}}', 'Marca singles, EPs, discos ao vivo e trilhas sonoras pelo título e pelo Deezer.'],
           album: ['{{t:set_cert_title}}', 'Os plays que um álbum precisa para {{t:set_cert_gold}}, {{t:set_cert_plat}} e {{t:set_cert_diamond}}.'],
           song: ['{{t:ig_type_songs}}', 'E uma música.'],
@@ -3755,6 +3756,7 @@ window.GL_TEXT['pt-BR'] = {
           tab: ['{{t:set_tab_profile}}', 'Você, o visual e seus backups.'],
           name: ['{{t:set_display_name}}', 'Aparece na página e na aba do navegador.'],
           tz: ['{{t:set_timezone}}', '{{t:set_timezone_hint}}'],
+          player: ['{{t:set_pm_title}}', '{{t:set_pm_label}}: como o player fica quando você o encolhe.'],
           themes: ['{{t:set_theme}}', 'Doze temas, escuros e claros.'],
           theme: ['Seu tema', 'O que você usa agora.'],
           lang: ['{{t:set_language}}', 'O site inteiro, este guia também.'],
@@ -3888,18 +3890,28 @@ window.GL_TEXT['pt-BR'] = {
       title: 'Lançamentos e contagem de álbuns',
       promise: 'Decida como os plays de singles, EPs e edições deluxe contam para o álbum: veja cada mudança antes de acontecer e volte atrás quando quiser.',
       scenes: {
-        group: { title: '{{t:ru_group_title}}', spots: {
+        /* Album Counting, one picture per chapter (2026-11-30: the switches
+           are cards in four chapters now, see RU_CHAPTERS in app.js) */
+        feed: { title: '{{t:ru_ch_feed_t}}', spots: {
           title: ['{{t:ru_group_title}}', 'Todas as opções que decidem para quais outros lançamentos um play também conta. Seus plays nunca mudam.'],
           singles: ['{{t:rollup_label}}', '{{t:rollup_off}}, {{t:rollup_modal}} ou {{t:rollup_charts}}. O nível das paradas precisa dos singles fora da parada de álbuns.'],
           eps: ['{{t:ru_row_eps}}', 'Os mesmos três níveis para EPs.'],
+          single: ['{{t:ru_row_single_all}}', 'Um single conta os plays das músicas dele vindos de qualquer lançamento.']
+        } },
+        editions: { title: '{{t:ru_ch_editions_t}}', spots: {
           deluxe: ['{{t:ru_row_deluxe}}', '{{t:ru_opt_dlx_own}}, {{t:ru_opt_dlx_all}}, {{t:ru_opt_dlx_new}} ou {{t:ru_opt_dlx_merge}}.'],
+          best: ['{{t:ru_row_best}}', 'As coletâneas de sucessos que você marcou e as coletâneas de Vários artistas.']
+        } },
+        shared: { title: '{{t:ru_ch_shared_t}}', spots: {
           persong: ['{{t:ru_row_persong}}', 'Um single de duas músicas pode somar para dois álbuns.'],
           pick: ['{{t:ru_row_pick}}', '{{t:ru_opt_most}} ou {{t:ru_opt_first}}.'],
+          albums: ['{{t:ru_row_share_albums}}', '{{t:ru_opt_off}}, só duetos ou todos os álbuns que têm a música.'],
+          share: ['{{t:ru_row_share_singles}}', 'Os plays de um single também chegam a cada EP e deluxe que tem a música.'],
+          shareeps: ['{{t:ru_row_share_eps}}', 'EPs com a mesma música dão uns aos outros os próprios plays dela.']
+        } },
+        dates: { title: '{{t:ru_ch_dates_t}}', spots: {
           early: ['{{t:ru_row_early}}', 'Para o Histórico, os certificados e a página do álbum. As paradas semanais nunca contam.'],
-          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} ou {{t:ru_opt_cert_never}}.'],
-          best: ['{{t:ru_row_best}}', 'As coletâneas de sucessos que você marcou e as coletâneas de Vários artistas.'],
-          share: ['Dividir entre lançamentos', 'Singles, EPs e álbuns podem dividir os plays de uma música. Tudo desligado até você ligar.'],
-          single: ['{{t:ru_row_single_all}}', 'Um single conta os plays das músicas dele vindos de qualquer lançamento.']
+          cert: ['{{t:ru_row_cert}}', '{{t:ru_opt_cert_follow}}, {{t:ru_opt_cert_always}} ou {{t:ru_opt_cert_never}}.']
         } },
         ask: { title: 'A janela de prévia', spots: {
           title: ['O que você vai mudar', 'Aparece antes de algo mudar nas suas paradas.'],
