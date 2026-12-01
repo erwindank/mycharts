@@ -709,7 +709,7 @@
       T(g, t('sf_star_line', { n: fmt(ta[1]), p: Math.max(1, Math.round(ta[1] / D.plays * 100)) }), 540, y1 + 60, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), maxW: 860, c: 'rgba(255,255,255,.8)' });
     }, { best: true, long: true });
 
-    if (D.topArtists.length >= 3) add('cast', t('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true });
+    if (D.topArtists.length >= 3) add('cast', nm('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true });
 
     // Scene by scene: the heart of it — one theme song per month / week / year
     if (D.scenes.length >= 2) add('scenes', nm('sf_n_scenes'), (g, tt) => {
