@@ -3580,6 +3580,10 @@ const TRANSLATIONS = {
     set_file_merged: "✓ {{n}} new plays added ({{total}} in total)",
     set_file_apple_search: "Search buttons now open Apple Music. Change it in Settings → Charts → Search buttons.",
     set_file_apple_tip: '<strong>On Apple Music?</strong> An export is a snapshot. To keep your charts up to date, connect a Last.fm account with an app that sends your Apple Music plays to it — like Marvis Pro or QuietScrob on iPhone, or the Last.fm app on Mac.',
+    // Settings → Upload File: format tiles + Apple callout button
+    set_file_works: "Works with",
+    set_file_sp_sub: "Extended streaming history",
+    set_file_apple_cta: "Connect Last.fm ↓",
     set_error: "Error: {{msg}}",
     set_lfm_account: "Last.fm Account <span class=\"lfm-optional\">(optional)</span>",
     set_lfm_connected: "Connected as <strong>{{user}}</strong>",

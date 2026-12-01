@@ -41047,6 +41047,8 @@ function initSrcFileUpload() {
   _srcFileUploadReady = true;
   input.addEventListener('change', () => { if (input.files.length) importFileData(input.files); input.value = ''; });
   zone.addEventListener('click', () => input.click());
+  // Enter / Space on the focused drop zone opens the picker (it has role=button)
+  zone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
   zone.addEventListener('drop', e => {

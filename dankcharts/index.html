@@ -27,13 +27,13 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1177">
+  <link rel="stylesheet" href="style.css?v=1178">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=6">
   <!-- All scripts are deferred so the page paints without waiting on them.
        defer preserves execution order, which matters: translations → Chart.js →
        hammer → zoom plugin → firebase SDKs → firebase.js → app.js (in body). -->
-  <script defer src="translations.js?v=542"></script>
+  <script defer src="translations.js?v=543"></script>
   <!-- Only the visitor's own language is downloaded (translations.js holds
        English). This writes a defer tag for the saved language right here, so
        it runs straight after translations.js and before app.js, and the page
@@ -41,7 +41,7 @@
        whenever translations.es / pt-BR / pt-PT .js change (setup-guide.html
        has the same line). -->
   <script>
-    window.DC_I18N_V = 206;
+    window.DC_I18N_V = 207;
     (function () {
       try {
         var l = localStorage.getItem('dankcharts-lang');
@@ -5093,7 +5093,7 @@
        app.js so dcIco() is there when app.js draws a window -->
   <script defer src="popups.js?v=14"></script>
   <script defer src="ru-studio.js?v=5"></script>
-  <script defer src="app.js?v=908"></script>
+  <script defer src="app.js?v=909"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
   <script defer src="songchart.js?v=2"></script>
   <!-- The song / album / artist details side panel (phase 10 step 3); wraps app.js's open functions -->
@@ -5903,11 +5903,11 @@ function deleteGenreTriggers() {
           </div>
           <p class="older-now" id="olderNow" hidden></p>
           <!-- A <label> around the input: a tap opens the picker, also on iPhone -->
-          <label class="set-dropzone older-drop" id="olderDrop">
+          <label class="set-dropzone older-drop set-drop-fancy" id="olderDrop">
             <input type="file" id="olderInput" accept=".csv,.zip,.xlsx,.xls" multiple class="apple-drop-input">
-            <span class="older-drop-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg></span>
+            <span class="set-drop-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg></span>
             <span class="set-dropzone-lead" data-i18n="oh_drop">Drop your export here, or click to choose</span>
-            <span class="set-dropzone-types older-drop-types"><span>.zip</span><span>.csv</span><span>.xlsx</span></span>
+            <span class="set-dropzone-types set-drop-chips"><span>.zip</span><span>.csv</span><span>.xlsx</span></span>
           </label>
           <div class="older-btns">
             <button type="button" class="dc-btn dc-btn-plain dc-btn-sm" id="olderPrevBtn" onclick="dcOlderFromUploadedFile()" hidden data-i18n="oh_use_prev">Use the file I uploaded before</button>
@@ -5921,10 +5921,13 @@ function deleteGenreTriggers() {
         <div class="set-linkrow">
           <a class="set-chip set-chip-ghost" href="setup-guide.html?tab=file" target="_blank" rel="noopener" data-i18n="set_setup_guide">📄 Setup guide</a>
         </div>
-        <div id="srcFileDrop" class="set-dropzone">
-          <div class="set-dropzone-glyph" aria-hidden="true">📂</div>
+        <!-- 2026-11-30 look: same drop zone as Older history (upload badge +
+             file-type chips). role/tabindex so Enter or Space opens the picker
+             too (initSrcFileUpload in app.js). -->
+        <div id="srcFileDrop" class="set-dropzone set-drop-fancy" role="button" tabindex="0">
+          <span class="set-drop-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg></span>
           <div class="set-dropzone-lead" data-i18n="set_drop">Drop your file here, or click to browse</div>
-          <div class="set-dropzone-types">.csv &nbsp;·&nbsp; .zip &nbsp;·&nbsp; .xlsx &nbsp;·&nbsp; .xls</div>
+          <div class="set-dropzone-types set-drop-chips"><span>.csv</span><span>.zip</span><span>.xlsx</span><span>.xls</span></div>
         </div>
         <input type="file" id="srcFileInput" accept=".csv,.zip,.xlsx,.xls" multiple style="display:none">
         <!-- Shown only once a file is loaded (app.js refreshFileMergeRow): on = the
@@ -5940,10 +5943,29 @@ function deleteGenreTriggers() {
           </span>
         </label>
         <div id="srcFileStatus" class="src-modal-hint src-modal-hint--gap"></div>
-        <p class="src-modal-hint" data-i18n-html="file_upload_hint">Upload your listening history. Supported formats: <strong>Last.fm CSV</strong>, <strong>mycharts CSV</strong>, <strong>Spotify ZIP</strong> (extended streaming history), <strong>Apple Music ZIP or CSV</strong> (from privacy.apple.com), <strong>Deezer XLSX</strong>.</p>
+        <!-- Supported formats as brand tiles (was one long sentence, the old
+             file_upload_hint). Names and file types are the same in every
+             language; only the two small notes are translated. -->
+        <div class="src-fmts">
+          <span class="src-fmts-title" data-i18n="set_file_works">Works with</span>
+          <ul class="src-fmt-grid">
+            <li class="src-fmt src-fmt--sp"><span class="src-fmt-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path fill="currentColor" fill-rule="evenodd" d="M8 .5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15zM4.03 5.55L4.86 5.33L5.69 5.17L6.53 5.08L7.37 5.05L8.21 5.09L9.04 5.19L9.86 5.37L10.66 5.61L11.43 5.92L12.18 6.3A0.57 0.57 0 0 1 11.62 7.3L10.96 6.97L10.28 6.69L9.57 6.48L8.85 6.33L8.11 6.24L7.37 6.2L6.62 6.23L5.86 6.31L5.11 6.45L4.37 6.65A0.57 0.57 0 0 1 4.03 5.55zM4.44 7.75L5.12 7.58L5.81 7.47L6.5 7.4L7.19 7.39L7.88 7.43L8.56 7.52L9.24 7.66L9.9 7.85L10.54 8.09L11.17 8.39A0.57 0.57 0 0 1 10.63 9.41L10.09 9.15L9.53 8.94L8.96 8.77L8.37 8.65L7.77 8.57L7.17 8.54L6.56 8.55L5.95 8.61L5.35 8.71L4.76 8.85A0.57 0.57 0 0 1 4.44 7.75zM4.87 9.84L5.41 9.73L5.95 9.65L6.5 9.61L7.04 9.6L7.58 9.63L8.11 9.7L8.64 9.81L9.16 9.96L9.67 10.15L10.17 10.39A0.57 0.57 0 0 1 9.63 11.41L9.22 11.21L8.79 11.05L8.36 10.92L7.92 10.83L7.47 10.77L7.02 10.75L6.55 10.75L6.08 10.79L5.61 10.86L5.13 10.96A0.57 0.57 0 0 1 4.87 9.84z"/></svg></span><span class="src-fmt-txt"><b>Spotify</b><small>ZIP · <span data-i18n="set_file_sp_sub">Extended streaming history</span></small></span></li>
+            <li class="src-fmt src-fmt--am"><span class="src-fmt-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M2.5 12.3a2.1 1.7 0 1 0 4.2 0a2.1 1.7 0 1 0-4.2 0zM9.5 10.8a2.1 1.7 0 1 0 4.2 0a2.1 1.7 0 1 0-4.2 0zM5.9 3.6h1.2v8.7h-1.2zM12.9 2.1h1.2v8.7h-1.2zM5.9 3.6L14.1 1.6V3.6L5.9 5.6z"/></svg></span><span class="src-fmt-txt"><b>Apple Music</b><small>ZIP · CSV · privacy.apple.com</small></span></li>
+            <li class="src-fmt src-fmt--lf"><span class="src-fmt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M10.6 17.2l-.8-2.2s-1.3 1.5-3.3 1.5c-1.8 0-3-1.5-3-4 0-3.2 1.6-4.3 3.2-4.3 2.3 0 3 1.5 3.6 3.4l.8 2.6c.8 2.4 2.3 4.4 6.8 4.4 3.2 0 5.4-1 5.4-3.6 0-2.1-1.2-3.2-3.4-3.7l-1.6-.4c-1.1-.2-1.4-.7-1.4-1.4 0-.9.7-1.4 1.8-1.4 1.2 0 1.9.5 2 1.5l2.6-.3c-.2-2.3-1.8-3.3-4.4-3.3-2.3 0-4.5.9-4.5 3.6 0 1.7.8 2.8 2.9 3.3l1.7.4c1.3.3 1.7.8 1.7 1.5 0 .9-.9 1.3-2.6 1.3-2.5 0-3.6-1.3-4.2-3.2l-.8-2.6C12.4 7.4 10.9 6 7.6 6 4 6 .8 8.3.8 12.6c0 4.1 2.1 6.4 5.9 6.4 3.1 0 3.9-1.8 3.9-1.8z"/></svg></span><span class="src-fmt-txt"><b>Last.fm</b><small>CSV</small></span></li>
+            <li class="src-fmt src-fmt--dz"><span class="src-fmt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M.693 10.024c.381 0 .693-1.256.693-2.807 0-1.55-.312-2.807-.693-2.807C.312 4.41 0 5.666 0 7.217s.312 2.808.693 2.808ZM21.038 1.56c-.364 0-.684.805-.91 2.096C19.765 1.446 19.184 0 18.526 0c-.78 0-1.464 2.036-1.784 5-.312-2.158-.788-3.536-1.325-3.536-.745 0-1.386 2.704-1.62 6.472-.442-1.932-1.083-3.145-1.793-3.145s-1.35 1.213-1.793 3.145c-.242-3.76-.874-6.463-1.628-6.463-.537 0-1.013 1.378-1.325 3.535C6.938 2.036 6.262 0 5.474 0c-.658 0-1.247 1.447-1.602 3.665-.217-1.291-.546-2.105-.91-2.105-.675 0-1.221 2.807-1.221 6.272 0 3.466.546 6.273 1.221 6.273.277 0 .537-.476.736-1.273.32 2.928.996 4.938 1.776 4.938.606 0 1.143-1.204 1.507-3.11.251 3.622.875 6.195 1.602 6.195.46 0 .875-1.023 1.187-2.677C10.142 21.6 11 24 12.004 24c1.005 0 1.863-2.4 2.235-5.822.312 1.654.727 2.677 1.186 2.677.728 0 1.352-2.573 1.603-6.195.364 1.906.9 3.11 1.507 3.11.78 0 1.455-2.01 1.775-4.938.208.797.46 1.273.737 1.273.675 0 1.22-2.807 1.22-6.273-.008-3.457-.553-6.272-1.23-6.272ZM23.307 10.024c.381 0 .693-1.256.693-2.807 0-1.55-.312-2.807-.693-2.807-.381 0-.693 1.256-.693 2.807s.312 2.808.693 2.808Z"/></svg></span><span class="src-fmt-txt"><b>Deezer</b><small>XLSX</small></span></li>
+            <li class="src-fmt src-fmt--dc"><span class="src-fmt-ico" aria-hidden="true">📊</span><span class="src-fmt-txt"><b>mycharts</b><small>CSV</small></span></li>
+          </ul>
+        </div>
         <!-- Apple Music can't send plays to Last.fm by itself, so an export is a
-             one-off. This points Apple users at the way to keep charts current. -->
-        <p class="src-modal-hint" data-i18n-html="set_file_apple_tip"><strong>On Apple Music?</strong> An export is a snapshot. To keep your charts up to date, connect a Last.fm account with an app that sends your Apple Music plays to it — like Marvis Pro or QuietScrob on iPhone, or the Last.fm app on Mac.</p>
+             one-off. This callout points Apple users at the way to keep charts
+             current, and its button scrolls down to the Last.fm account card. -->
+        <div class="ru-card src-apple-tip">
+          <div class="ru-card-head">
+            <span class="ru-card-emo src-apple-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M2.5 12.3a2.1 1.7 0 1 0 4.2 0a2.1 1.7 0 1 0-4.2 0zM9.5 10.8a2.1 1.7 0 1 0 4.2 0a2.1 1.7 0 1 0-4.2 0zM5.9 3.6h1.2v8.7h-1.2zM12.9 2.1h1.2v8.7h-1.2zM5.9 3.6L14.1 1.6V3.6L5.9 5.6z"/></svg></span>
+            <p class="src-modal-hint" data-i18n-html="set_file_apple_tip"><strong>On Apple Music?</strong> An export is a snapshot. To keep your charts up to date, connect a Last.fm account with an app that sends your Apple Music plays to it — like Marvis Pro or QuietScrob on iPhone, or the Last.fm app on Mac.</p>
+          </div>
+          <button type="button" class="dc-btn dc-btn-plain dc-btn-sm src-apple-cta" onclick="document.getElementById('lfmAccountSection')?.scrollIntoView({behavior:'smooth',block:'center'})" data-i18n="set_file_apple_cta">Connect Last.fm ↓</button>
+        </div>
       </div>
 
       <!-- Last.fm account — deliberately OUTSIDE the three source panels. It isn't a

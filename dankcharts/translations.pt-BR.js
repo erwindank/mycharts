@@ -3527,6 +3527,10 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     set_file_merged: "✓ {{n}} plays novos adicionados ({{total}} no total)",
     set_file_apple_search: "Os botões de busca agora abrem o Apple Music. Mude em Configurações → Paradas → Botões de busca.",
     set_file_apple_tip: '<strong>Usa Apple Music?</strong> Uma exportação é um retrato fixo. Para manter suas paradas em dia, conecte uma conta do Last.fm com um app que envie seus plays do Apple Music para ela — como Marvis Pro ou QuietScrob no iPhone, ou o app do Last.fm no Mac.',
+    // Settings → Upload File: format tiles + Apple callout button
+    set_file_works: "Funciona com",
+    set_file_sp_sub: "Histórico de streaming estendido",
+    set_file_apple_cta: "Conectar Last.fm ↓",
     set_error: "Erro: {{msg}}",
     set_lfm_account: "Conta do Last.fm <span class=\"lfm-optional\">(opcional)</span>",
     set_lfm_connected: "Conectado como <strong>{{user}}</strong>",
