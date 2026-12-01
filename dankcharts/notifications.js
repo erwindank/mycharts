@@ -55,6 +55,8 @@ const NT_KINDS = {
   // A new Dank 100 chart is out and the user asked to be told (dank100.js "Notify me", p.week)
   d100_ready: { emoji: '💯', cat: 'd100', text: p => t('nt_d100_ready', { range: window.dcDank100 ? window.dcDank100.weekRange(p.week) : p.week }) },
   st_year: { emoji: '🎉', cat: 'soundtrack', text: p => t('nt_st_year', { year: p.key }) },
+  // December: the year so far is ready as a soundtrack film (p.key 'YYYY')
+  st_sofar: { emoji: '🎬', cat: 'soundtrack', text: p => t('nt_st_sofar', { year: p.key }) },
   // Today's Game of the day is ready to play (stats.js _sxTellDaily, p.day
   // 'YYYY-MM-DD', p.game = which game). Only the newest one is kept, and it
   // turns read once that day's game is played (ntGameOfDayDone).
@@ -590,9 +592,10 @@ function ntFollow(link) {
   // A playlist: open it (app.js handles one deleted or renamed since)
   if (link.tab === 'playlists' && link.playlist) { dcPlOpenByName(link.playlist, false); return; }
   // A month's Soundtrack
-  if (link.tab === 'soundtrack' && link.month) { stOpenMonth(link.month); return; }
+  // (play: since the soundtrack film, 2026-12-01, the notice opens the film too)
+  if (link.tab === 'soundtrack' && link.month) { if (typeof sfPlayPeriod === 'function') { const [yy, mm] = String(link.month).split('-').map(Number); sfPlayPeriod(yy, mm); } else stOpenMonth(link.month); return; }
   // A year's Soundtrack
-  if (link.tab === 'soundtrack' && link.year) { stOpenYear(link.year); return; }
+  if (link.tab === 'soundtrack' && link.year) { if (typeof sfPlayPeriod === 'function') sfPlayPeriod(+link.year, null); else stOpenYear(link.year); return; }
   // A record with a new #1
   if (link.tab === 'records' && link.view) { _ntOpenRecord(link); return; }
   // A Board post
@@ -757,6 +760,7 @@ async function _ntWatchSoundtrack() {
   if (tell === true) dcNotify({ kind: 'st_month', key: prev, link: { tab: 'soundtrack', month: prev } });
   // After the month, so in January the year's notification lists above December's
   await _ntWatchSoundtrackYear();
+  await _ntWatchSoundtrackSofar();
 }
 
 /* The year that just ended, the same way: once the data covers 31 December
@@ -773,6 +777,20 @@ async function _ntWatchSoundtrackYear() {
     return { state: Object.assign({}, cur, { stYear: prev }), out: !!cur.stYear || january };
   });
   if (tell === true) dcNotify({ kind: 'st_year', key: prev, link: { tab: 'soundtrack', year: prev } });
+}
+
+/* December (the soundtrack season, story.js): the year so far is ready as a
+   soundtrack film. Once per year, from 1 December, if the year has plays. */
+async function _ntWatchSoundtrackSofar() {
+  const now = tzNow();
+  if (now.getMonth() !== 11) return;
+  const yr = String(now.getFullYear());
+  if (typeof sfSeason === 'function' && !(sfSeason().year)) return;   // no plays this year
+  const tell = await dcUpdateNotifyState(cur => {
+    if (cur.stSofar && cur.stSofar >= yr) return { state: null, out: false };
+    return { state: Object.assign({}, cur, { stSofar: yr }), out: true };
+  });
+  if (tell === true) dcNotify({ kind: 'st_sofar', key: yr, link: { tab: 'soundtrack', year: yr } });
 }
 
 /* Certifications earned since the last one told, from the same history the

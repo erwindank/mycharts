@@ -1494,7 +1494,87 @@
     });
   }
 
+
+  /* ════════════════════════════════════════════════════════════════════
+     SEASON — the soundtrack in front of everyone at the right time.
+       Year:  1 Dec – 15 Jan. In December the year so far, from 1 January
+              the full year that just ended.
+       Month: days 1–5 of every month, the month that just ended.
+     While it is on: a banner on the chart pages (#sfSeason), a Soundtrack
+     tab in the top bar (year season, wide screens) and a dot on More and
+     its Soundtrack item. A banner closed with × stays closed on this
+     device. Drawn again after every data load (app.js finalizeLoad) and
+     on a language change.
+     ════════════════════════════════════════════════════════════════════ */
+  const banKey = k => 'dc_sf_ban_' + k;
+  function sfSeason() {
+    if (typeof allPlays === 'undefined' || !allPlays.length || typeof tzNow !== 'function') return { year: null, month: null };
+    const n = tzNow(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
+    let year = m === 11 ? { y, sofar: true } : (m === 0 && d <= 15) ? { y: y - 1, sofar: false } : null;
+    let month = d <= 5 ? (m === 0 ? { y: y - 1, m: 12 } : { y, m }) : null;   // m (0-based this month) = last month 1-based
+    const has = (yy, mm) => allPlays.some(p => { const z = tzDateOf(p); return z.getFullYear() === yy && (mm == null || z.getMonth() + 1 === mm); });
+    if (year && !has(year.y)) year = null;
+    if (month && !has(month.y, month.m)) month = null;
+    if (year) year.key = 'y' + year.y + (year.sofar ? 'sofar' : 'full');
+    if (month) month.key = 'm' + month.y + '-' + month.m;
+    return { year, month };
+  }
+  function hidden(k) { try { return localStorage.getItem(banKey(k)) === '1'; } catch (e) { return false; } }
+  function sfSeasonRender() {
+    const box = document.getElementById('sfSeason');
+    const s = sfSeason();
+    document.body.classList.toggle('sf-season', !!s.year);
+    // the dot on More and its Soundtrack item while either season is on
+    const dot = !!(s.year || s.month);
+    document.querySelectorAll('.tb-more-item[data-go="soundtrack"]').forEach(b => { b.classList.toggle('has-dot', dot); if (dot) b.title = t('sf_tab_new'); });
+    document.querySelectorAll('#topbarNav .tb-more-btn, #bottomTabs .bt-more-btn').forEach(b => b.classList.toggle('has-sf-dot', dot));
+    if (!box) return;
+    let html = '';
+    if (s.year && !hidden(s.year.key)) {
+      const bars = Array.from({ length: 24 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+      html += `<div class="sf-ban">
+        <div class="sf-ban-eq" aria-hidden="true">${bars}</div>
+        <div class="sf-ban-txt">
+          <small>${esc(t('sf_ban_kicker'))}</small>
+          <strong>${esc(t(s.year.sofar ? 'sf_ban_year_sofar' : 'sf_ban_year_full', { y: s.year.y }))}</strong>
+          <span>${esc(t('sf_ban_sub'))}</span>
+        </div>
+        <button type="button" class="sf-ban-go" data-sfban="play" data-y="${s.year.y}">${esc(t('sf_ban_play'))}</button>
+        <button type="button" class="sf-ban-x" data-sfban="hide" data-k="${esc(s.year.key)}" aria-label="${esc(t('sf_ban_hide'))}" title="${esc(t('sf_ban_hide'))}">×</button>
+      </div>`;
+    }
+    if (s.month && !hidden(s.month.key)) {
+      let mname = ''; try { mname = new Date(s.month.y, s.month.m - 1, 1).toLocaleDateString(loc(), { month: 'long' }); } catch (e) { mname = t(ST_MONTH_KEYS[s.month.m - 1]); }
+      html += `<div class="sf-ban sf-ban--mini">
+        <div class="sf-ban-txt"><strong>${esc(cap(t('sf_ban_month', { m: mname })))}</strong><span>${esc(t('sf_ban_month_sub'))}</span></div>
+        <button type="button" class="sf-ban-go" data-sfban="play" data-y="${s.month.y}" data-m="${s.month.m}">${esc(t('sf_ban_play'))}</button>
+        <button type="button" class="sf-ban-x" data-sfban="hide" data-k="${esc(s.month.key)}" aria-label="${esc(t('sf_ban_hide'))}" title="${esc(t('sf_ban_hide'))}">×</button>
+      </div>`;
+    }
+    box.innerHTML = html;
+    box.hidden = !html;
+    if (!box._wired) {
+      box._wired = true;
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-sfban]'); if (!b) return;
+        if (b.dataset.sfban === 'hide') { try { localStorage.setItem(banKey(b.dataset.k), '1'); } catch (er) {} sfSeasonRender(); return; }
+        sfPlayPeriod(+b.dataset.y, b.dataset.m ? +b.dataset.m : null);
+      });
+    }
+  }
+  // Open Your Soundtrack on a year (or a month) and play its film
+  function sfPlayPeriod(y, m) {
+    if (m) stOpenMonth(y + '-' + String(m).padStart(2, '0')); else stOpenYear(String(y));
+    // the page draws first (the film reads its facts); then the film
+    setTimeout(() => { if (typeof stStoryOpen === 'function') stStoryOpen(); }, 450);
+  }
+  // a language switch redraws the banner (setLanguage sets <html lang>)
+  try { new MutationObserver(() => sfSeasonRender()).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) {}
+
   window.sfOpen = sfOpen;
+  window.sfSeasonRender = sfSeasonRender;
+  window.sfPlayPeriod = sfPlayPeriod;
+  window.sfSeason = sfSeason;
   window.sfClose = sfClose;
   window.sfOnLanguageChange = sfOnLanguageChange;
   // for later steps (picker, video) and for tests

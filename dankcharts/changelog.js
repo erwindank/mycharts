@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 550;
+const DC_CL_I18N_V = 551;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-01', t: 'feature', a: 'soundtrack',
+    title: "Soundtrack season: your year's film, front and center",
+    detail: "From 1 December to 15 January the chart pages open with a banner for your year's soundtrack film (your year so far in December, the full year from 1 January), with a Play button that opens Your Soundtrack and starts the film. On days 1 to 5 of every month a smaller banner does the same for the month that just ended. Close a banner with × and it stays closed on this device. During the season Soundtrack also gets its own tab in the top bar and a dot in the More menu. The Play button now leads the Your Soundtrack toolbar and says what it plays (\"Play your 2026 soundtrack\", \"…so far\" while the year is still going). The \"Soundtrack is ready\" notifications now start the film, and in December a new one tells you your year so far is ready." },
   { d: '2026-12-01', t: 'feature', a: 'share',
     title: "Share your soundtrack film as a video for Instagram Stories",
     detail: "The soundtrack film in Your Soundtrack has a Share button. Pick the slides you want (the best ones are already ticked; tap to add or remove, use ‹ › or drag to change the order), choose Short or Normal, and Make video turns them into an MP4 in Instagram's 9:16 story size, opening with the animated dankcharts.fm logo and kept under Instagram's 60 seconds. On a phone, Share video opens your share sheet so you can post it straight to your story; on a computer it downloads. The video has no sound because of song rights, so the panel tells you which song to add with Instagram's music sticker, with a Copy button. You can also save the slide you were on, or all your picked slides, as pictures. Your picks are remembered for each period." },

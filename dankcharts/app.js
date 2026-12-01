@@ -11626,6 +11626,8 @@ function finalizeLoad() {
   // The Dank 100: send this week's entry by itself when the user switched
   // that on (dank100.js decides whether it is due)
   if (window.dcDank100) window.dcDank100.autoSend();
+  // The soundtrack season's banner, tab and dots (story.js)
+  if (typeof sfSeasonRender === 'function') sfSeasonRender();
   // Automatic chart playlists: make the ones for periods that finished since
   // the last run (autoplaylists.js decides what's due)
   if (typeof apRun === 'function') apRun();
@@ -62595,7 +62597,9 @@ function renderSoundtrack() {
 
   stRenderChapters();
   const storyLbl = document.getElementById('stStoryBtnLabel');
-  if (storyLbl) storyLbl.textContent = stPeriodType === 'alltime' ? t('st_story_play_all') : t('st_story_play', { period: stGetPeriodLabel() });
+  // the year still going (in December): "…so far"
+  const _sofar = stPeriodType === 'year' && stYear === tzNow().getFullYear();
+  if (storyLbl) storyLbl.textContent = stPeriodType === 'alltime' ? t('st_story_play_all') : t(_sofar ? 'st_story_play_sofar' : 'st_story_play', { period: stGetPeriodLabel() });
   requestAnimationFrame(stSetupReveal);
 }
 

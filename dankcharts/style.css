@@ -35662,6 +35662,61 @@ body.sf-open { overflow: hidden; }
 .sf-music code { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; background: #1a2638; color: #fff; font-family: var(--font-mono, monospace); overflow-wrap: anywhere; user-select: all; }
 .sf-sh-more .sf-btn { flex: 1 1 200px; }
 
+/* Soundtrack season (story.js sfSeasonRender): the banner on the chart
+   tabs, the season tab in the top bar, the dot on More. */
+body:not(:is([data-view="day"], [data-view="week"], [data-view="month"], [data-view="year"], [data-view="alltime"])) #sfSeason { display: none !important; }
+.sf-season { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.sf-season[hidden] { display: none; }
+.sf-ban {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5);
+  padding: var(--sp-5) var(--sp-6) var(--sp-5) var(--sp-5);
+  border-radius: 16px;
+  background: linear-gradient(120deg, #1b1440, #3a1b6e 60%, #5a1f6e);
+  color: #fff;
+}
+.sf-ban-eq { position: absolute; inset: 0; z-index: -1; display: flex; align-items: flex-end; gap: 6px; padding: 0 6px; opacity: 0.28; }
+.sf-ban-eq i { flex: 1; height: 60%; border-radius: 4px 4px 0 0; transform-origin: bottom; transform: scaleY(0.4); }
+.sf-ban-eq i:nth-child(8n+1) { background: #4da5eb; } .sf-ban-eq i:nth-child(8n+2) { background: #8252a4; }
+.sf-ban-eq i:nth-child(8n+3) { background: #e9444b; } .sf-ban-eq i:nth-child(8n+4) { background: #fbb738; }
+.sf-ban-eq i:nth-child(8n+5) { background: #f6962c; } .sf-ban-eq i:nth-child(8n+6) { background: #ae3473; }
+.sf-ban-eq i:nth-child(8n+7) { background: #b9a247; } .sf-ban-eq i:nth-child(8n+8) { background: #326a9f; }
+@media (prefers-reduced-motion: no-preference) {
+  .sf-ban-eq i { animation: sfBanEq 1.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -0.23s); }
+}
+@keyframes sfBanEq { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+.sf-ban-txt { display: grid; gap: 4px; min-width: 0; flex: 1 1 260px; }
+.sf-ban-txt small { font: 600 0.7rem var(--font-mono, monospace); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85; }
+.sf-ban-txt strong { font: 800 clamp(1.4rem, 3.6vw, 2.1rem)/1.05 var(--font-display, sans-serif); text-wrap: balance; }
+.sf-ban-txt span { font-size: 0.9rem; opacity: 0.88; }
+.sf-ban-go {
+  border: 0; border-radius: 12px; padding: 12px 20px;
+  background: #fff; color: #14112a; font: 700 0.95rem var(--font-sans, sans-serif); cursor: pointer;
+}
+.sf-ban-go:hover { filter: brightness(0.94); }
+.sf-ban-go:focus-visible, .sf-ban-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sf-ban-x {
+  position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%;
+  border: 0; background: rgba(0, 0, 0, 0.3); color: #fff; font-size: 1.1rem; line-height: 1; cursor: pointer;
+}
+/* the month one: quieter, in the page's own colours */
+.sf-ban--mini { padding: var(--sp-3) var(--sp-6) var(--sp-3) var(--sp-4); background: var(--surface2, var(--bg2)); color: var(--text); border: 1px solid var(--border); }
+.sf-ban--mini .sf-ban-txt strong { font-size: 1.1rem; }
+.sf-ban--mini .sf-ban-txt span { color: var(--text2, var(--text)); opacity: 1; }
+.sf-ban--mini .sf-ban-go { background: var(--accent); color: var(--on-accent, #fff); padding: 8px 14px; font-size: 0.85rem; }
+.sf-ban--mini .sf-ban-x { background: transparent; color: var(--text2, var(--text)); }
+/* the season tab (top bar) and the More dot */
+body:not(.sf-season) .tb-season-tab { display: none !important; }
+.tb-more-btn.has-sf-dot, .bt-more-btn.has-sf-dot { position: relative; }
+.tb-more-btn.has-sf-dot::after, .bt-more-btn.has-sf-dot::after {
+  content: ''; position: absolute; top: 6px; right: 2px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2px var(--bg); pointer-events: none;
+}
+#bottomTabs .bt-more-btn.has-sf-dot::after { top: 8px; right: calc(50% - 16px); }
+/* the Play button leads the Soundtrack toolbar (the film is the headline) */
+#stStoryBtn { order: -1; font-size: 1rem; padding: 0.7rem 1.3rem; }
+#stStoryBtn svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+
 /* ── Scroll Reveal ───────────────────────────────────────────── */
 .st-reveal {
   opacity: 0;
