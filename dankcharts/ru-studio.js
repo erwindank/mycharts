@@ -18,7 +18,10 @@
 
    model = { song, rels: [{ k, kind, name, by, credit, own, start, c,
                             main?   (deluxe: the k of its album),
-                            bonus?  (deluxe: plays of songs NOT on its album) }] }
+                            bonus?  (deluxe: plays of songs NOT on its album),
+                            rest?   (plays of the release's OTHER songs: they stay
+                                     with it and never move, so two EPs that
+                                     share one song still end up with different totals) }] }
      kind: 'single' | 'ep' | 'album' | 'best' | 'deluxe' | 'other'
      own:  this song's plays on that release (a deluxe's `own` includes `bonus`)
      start: release day (ms) — decides "the first one out"
@@ -120,7 +123,9 @@
       const chart = own[r.k] + into.filter(f => f.lvl === 'charts').reduce((a, f) => a + f.n, 0);
       const page = own[r.k] + into.reduce((a, f) => a + f.n, 0);
       const certN = st.cert === 'never' ? own[r.k] : st.cert === 'always' ? page : chart;
-      out[r.k] = { own: own[r.k], chart, page, certN, gone: gone[r.k] || null };
+      // The release's other songs count for it whatever the switches say
+      const rest = r.rest || 0;
+      out[r.k] = { own: own[r.k], rest, chart: chart + rest, page: page + rest, certN: certN + rest, gone: gone[r.k] || null };
     });
     return { flows, out };
   }
@@ -140,7 +145,7 @@
       const html = r => `<div class="rs-rel rs-${r.kind}" data-rs="${esc(r.k)}" style="--c:${r.c}">
           <span class="rs-art" aria-hidden="true"><i class="rs-disc"></i><span class="rs-sleeve">${r.img ? `<img src="${esc(r.img)}" alt="" loading="lazy">` : ''}<b>${esc(r.tag || '')}</b></span></span>
           <span class="rs-kind">${esc(tr(KIND_WORD[r.kind] || 'rs_kind_other'))}</span>
-          <span class="rs-name">${esc(r.name)}</span><span class="rs-by" data-by>${esc(r.by || '')}</span>
+          <span class="rs-name" title="${esc(r.name)}">${esc(r.name)}</span><span class="rs-by" data-by>${esc(r.by || '')}</span>
           <span class="rs-num" data-num></span><span class="rs-delta" data-delta></span>
           <span class="rs-pageline" data-page></span><span class="rs-plaque" data-plaque></span></div>`;
       host.querySelector('.rs-row-top').innerHTML = top.map(html).join('');
@@ -192,23 +197,63 @@
       });
       draw();
     }
-    // The dotted lines: from each card to the card its plays also count for
+    /* The dotted lines: from each card to the card its plays also count for.
+       Redone 2026-11-30 (the lines knotted up and ran into the heading):
+         - a pair that goes both ways (single ⇄ album) is ONE line, not two
+         - lines between cards in the same row arc ABOVE the row, and the
+           shelf gets just enough top room for the highest arc
+         - each card spreads its line ends along its edge (sorted by where
+           the other end is), so lines don't all meet in one point */
     function draw() {
       if (!res || !host.isConnected) return;
-      const box = host.getBoundingClientRect();
-      if (!box.width) return;
-      const c = k => { const el = card(k); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, t: r.top - box.top, b: r.bottom - box.top }; };
-      svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+      if (!host.getBoundingClientRect().width) return;
       const show = res.flows.filter(f => !focus || !focus.length || focus.includes(f.from) || focus.includes(f.to));
-      svg.innerHTML = show.map((f, i) => {
-        const a = c(f.from), b = c(f.to);
-        if (!a || !b) return '';
-        const bend = 22 + (i % 3) * 9;
+      // One line per pair of cards; "charts" wins over "page" for its look
+      const lines = [];
+      show.forEach(f => {
+        const have = lines.find(l => (l.a === f.from && l.b === f.to) || (l.a === f.to && l.b === f.from));
+        if (have) { if (f.lvl === 'charts') have.lvl = 'charts'; return; }
+        lines.push({ a: f.from, b: f.to, lvl: f.lvl });
+      });
+      const geo = () => {
+        const box = host.getBoundingClientRect(), g = {};
+        model.rels.forEach(r => {
+          const el = card(r.k); if (!el) return;
+          const q = el.getBoundingClientRect();
+          g[r.k] = { l: q.left - box.left, w: q.width, x: q.left - box.left + q.width / 2, y: q.top - box.top + q.height / 2, t: q.top - box.top, b: q.bottom - box.top };
+        });
+        return { g, w: box.width, h: box.height };
+      };
+      let G = geo();
+      const same = l => G.g[l.a] && G.g[l.b] && Math.abs(G.g[l.a].y - G.g[l.b].y) < 10;
+      // Arc height grows with how far apart the two cards are
+      const bendOf = l => 16 + Math.min(44, Math.abs(G.g[l.a].x - G.g[l.b].x) * 0.16);
+      const need = Math.ceil(Math.max(0, ...lines.filter(same).map(l => bendOf(l) * 0.75 + 6)));
+      const pad = Math.max(4, need) + 'px';
+      if (host.style.paddingTop !== pad) { host.style.paddingTop = pad; G = geo(); }
+      svg.setAttribute('viewBox', `0 0 ${G.w} ${G.h}`);
+      // Which edge of each card every line leaves from / arrives at
+      const ends = {};
+      const put = (k, side, other, l, which) => { const id = k + '|' + side; (ends[id] = ends[id] || []).push({ other, l, which }); };
+      lines.forEach(l => {
+        const A = G.g[l.a], B = G.g[l.b];
+        if (!A || !B) return;
+        if (same(l)) { l.sa = l.sb = 't'; } else { const down = B.y > A.y; l.sa = down ? 'b' : 't'; l.sb = down ? 't' : 'b'; }
+        put(l.a, l.sa, B.x, l, 'xa'); put(l.b, l.sb, A.x, l, 'xb');
+      });
+      // Spread along the middle 60% of the edge, in the order of the far ends
+      Object.keys(ends).forEach(id => {
+        const k = id.split('|')[0], C = G.g[k], list = ends[id].sort((p, q) => p.other - q.other);
+        list.forEach((e, i) => { e.l[e.which] = list.length === 1 ? C.x : C.l + C.w * (0.2 + 0.6 * i / (list.length - 1)); });
+      });
+      svg.innerHTML = lines.map(l => {
+        const A = G.g[l.a], B = G.g[l.b];
+        if (!A || !B) return '';
         let d;
-        if (Math.abs(a.y - b.y) < 10) { const y = a.t - bend; d = `M${a.x} ${a.t} C${a.x} ${y} ${b.x} ${y} ${b.x} ${b.t}`; }
-        else { const down = b.y > a.y, y1 = down ? a.b : a.t, y2 = down ? b.t : b.b, my = (y1 + y2) / 2; d = `M${a.x} ${y1} C${a.x} ${my} ${b.x} ${my} ${b.x} ${y2}`; }
-        const col = (model.rels.find(r => r.k === f.from) || {}).c || 'currentColor';
-        return `<path class="${f.lvl === 'charts' ? 'charts' : 'page'}" d="${d}" style="stroke:${col}"/>`;
+        if (l.sa === 't' && l.sb === 't') { const y = Math.min(A.t, B.t) - bendOf(l); d = `M${l.xa} ${A.t} C${l.xa} ${y} ${l.xb} ${y} ${l.xb} ${B.t}`; }
+        else { const y1 = l.sa === 'b' ? A.b : A.t, y2 = l.sb === 'b' ? B.b : B.t, my = (y1 + y2) / 2; d = `M${l.xa} ${y1} C${l.xa} ${my} ${l.xb} ${my} ${l.xb} ${y2}`; }
+        const col = (model.rels.find(r => r.k === l.a) || {}).c || 'currentColor';
+        return `<path class="${l.lvl === 'charts' ? 'charts' : 'page'}" d="${d}" style="stroke:${col}"/>`;
       }).join('');
     }
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw()) : null;
@@ -236,7 +281,8 @@
       const r = relOf(f.from);
       if (r.kind === 'deluxe' && (f.why === 'merge')) return tr('rs_dlx_all');
       if (r.kind === 'deluxe') return tr('rs_dlx_shared', { name: name(r.main) });
-      return r.kind === 'single' ? tr('rs_kind_single') : r.name;
+      // "Single" alone would be unclear if a song had two singles
+      return r.kind === 'single' && model.rels.filter(x => x.kind === 'single').length < 2 ? tr('rs_kind_single') : r.name;
     };
     const rows = [];
     model.rels.forEach(r => {
@@ -246,10 +292,13 @@
       if (!into.length && !moved) return;
       const ownChip = moved
         ? `<span class="rs-ch own">${esc(tr('rs_dlx_also_on', { name: name(r.main) }))} <b>${moved.n.toLocaleString()}</b></span> + <span class="rs-ch own">${esc(tr('rs_bonus'))} <b>${(r.bonus || 0).toLocaleString()}</b></span>`
-        : `<span class="rs-ch own">${esc(tr('rs_own'))} <b>${o.own.toLocaleString()}</b></span>`;
+        // Next to "other songs", "own plays" would be unclear: name the song instead
+        : `<span class="rs-ch own">${esc(o.rest && model.song ? model.song : tr('rs_own'))} <b>${o.own.toLocaleString()}</b></span>`;
+      // + its other songs (they never move), so the sum matches the card
+      const restChip = o.rest ? ` + <span class="rs-ch own">${esc(tr('rs_rest'))} <b>${o.rest.toLocaleString()}</b></span>` : '';
       const minus = moved ? ` − ${chip(r.main, moved.n, tr('rs_moved', { name: name(r.main) }))}` : '';
       const ch = into.filter(f => f.lvl === 'charts'), pg = into.filter(f => f.lvl !== 'charts');
-      let line = `<span class="rs-sum">${ownChip}${minus}${ch.map(f => ' + ' + chip(f.from, f.n, label(f))).join('')} = <strong>${o.chart.toLocaleString()}</strong> ${esc(tr('rs_on_charts'))}</span>`;
+      let line = `<span class="rs-sum">${ownChip}${restChip}${minus}${ch.map(f => ' + ' + chip(f.from, f.n, label(f))).join('')} = <strong>${o.chart.toLocaleString()}</strong> ${esc(tr('rs_on_charts'))}</span>`;
       if (pg.length) line += `<span class="rs-sum sub">${esc(tr('rs_page_adds'))}${pg.map(f => ' + ' + chip(f.from, f.n, label(f))).join('')} = <strong>${o.page.toLocaleString()}</strong></span>`;
       rows.push(`<li><span class="rs-who">${esc(r.name)}</span>${line}</li>`);
     });

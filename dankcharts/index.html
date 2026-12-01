@@ -27,13 +27,13 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1161">
+  <link rel="stylesheet" href="style.css?v=1170">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=6">
   <!-- All scripts are deferred so the page paints without waiting on them.
        defer preserves execution order, which matters: translations → Chart.js →
        hammer → zoom plugin → firebase SDKs → firebase.js → app.js (in body). -->
-  <script defer src="translations.js?v=530"></script>
+  <script defer src="translations.js?v=535"></script>
   <!-- Only the visitor's own language is downloaded (translations.js holds
        English). This writes a defer tag for the saved language right here, so
        it runs straight after translations.js and before app.js, and the page
@@ -41,7 +41,7 @@
        whenever translations.es / pt-BR / pt-PT .js change (setup-guide.html
        has the same line). -->
   <script>
-    window.DC_I18N_V = 194;
+    window.DC_I18N_V = 199;
     (function () {
       try {
         var l = localStorage.getItem('dankcharts-lang');
@@ -5011,21 +5011,21 @@
        the whole start. app.js reads this tag's content and loads the file once
        the page has finished loading, or straight away when What's New opens
        (dcClEnsureData). Bump ?v= here exactly as before. -->
-  <meta id="dcChangelogSrc" name="dc-changelog-src" content="changelog.js?v=631">
+  <meta id="dcChangelogSrc" name="dc-changelog-src" content="changelog.js?v=636">
   <!-- Community board tab (suggestions / bugs / discussion). Loaded before
        app.js so window.dcBoard exists when app.js opens a #t=board/<id> link. -->
   <!-- Glow kit: the drawn, glowing icons for titles, Records headings, Guide cards and stat tiles -->
   <script defer src="glowkit.js?v=13"></script>
   <!-- logo drawing helpers: dcLogoSvg / dcLogoSpinner (before app.js) -->
   <script defer src="logo.js?v=5"></script>
-  <script defer src="board.js?v=33"></script>
+  <script defer src="board.js?v=34"></script>
   <!-- The Charts Guide's words in four languages (read by guide.js: the Reference tab and search) -->
   <script defer src="charts-guide-i18n.js?v=26"></script>
   <!-- One behaviour and one icon set for every pop-up window (phase 10); before
        app.js so dcIco() is there when app.js draws a window -->
   <script defer src="popups.js?v=14"></script>
-  <script defer src="ru-studio.js?v=1"></script>
-  <script defer src="app.js?v=895"></script>
+  <script defer src="ru-studio.js?v=5"></script>
+  <script defer src="app.js?v=902"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
   <script defer src="songchart.js?v=2"></script>
   <!-- The song / album / artist details side panel (phase 10 step 3); wraps app.js's open functions -->
@@ -5067,7 +5067,7 @@
        anywhere in the app; the lessons themselves (guide-lessons*.js) and the
        picture measurements load only when the guide opens. After app.js: it
        wraps app functions and takes over dcRenderChartsGuideView. -->
-  <script defer src="guide.js?v=53"></script>
+  <script defer src="guide.js?v=54"></script>
 
   <!-- ── Settings Modal ──
        Split into three tabs so the whole form is never dumped on screen at
@@ -5154,17 +5154,25 @@
             <a class="set-chip" href="https://docs.google.com/spreadsheets/d/19brQQYXn1WQNhCkSMCYnGVYmxhmLzKOE2A3E3QFCeqk/copy" target="_blank" rel="noopener" data-i18n="set_copy_template">Copy the template sheet →</a>
             <a class="set-chip set-chip-ghost" href="setup-guide.html?tab=sheets" target="_blank" rel="noopener" data-i18n="set_setup_guide">📄 Setup guide</a>
           </div>
+          <!-- 2026-11-30 look: each field has a small emoji inside it
+               (.set-input-wrap[data-emo]), the share rule is a tip pill, and
+               the optional auto-sync block opens from a card-like row -->
           <label>
             <span data-i18n="set_sheet_url">Sheet URL or ID</span>
-            <input type="text" id="srcSheetId" placeholder="Paste your Google Sheets URL or Sheet ID" data-i18n-placeholder="set_sheet_url_ph">
+            <span class="set-input-wrap" data-emo="🔗"><input type="text" id="srcSheetId" placeholder="Paste your Google Sheets URL or Sheet ID" data-i18n-placeholder="set_sheet_url_ph"></span>
           </label>
           <label>
             <span data-i18n="set_sheet_tab">Tab name</span>
-            <input type="text" id="srcSheetTab" placeholder="Full Raw Listening History">
+            <span class="set-input-wrap" data-emo="🗂️"><input type="text" id="srcSheetTab" placeholder="Full Raw Listening History"></span>
           </label>
-          <p class="src-modal-hint" data-i18n-html="set_share_hint">Share the sheet as <strong>Anyone with the link can view</strong>.</p>
-          <details class="lfm-custom-creds set-disclosure">
-            <summary data-i18n="set_adv_summary">Enable auto-sync &amp; manual play entry (optional)</summary>
+          <p class="src-modal-hint set-tip-pill"><span aria-hidden="true">🔓</span> <span data-i18n-html="set_share_hint">Share the sheet as <strong>Anyone with the link can view</strong>.</span></p>
+          <details class="lfm-custom-creds set-disclosure set-disclosure-card">
+            <summary>
+              <span class="ru-card-emo" aria-hidden="true">⚡</span>
+              <span class="ru-card-txt"><span class="set-disc-t" data-i18n="set_adv_summary">Enable auto-sync &amp; manual play entry (optional)</span>
+                <span class="ru-card-now" data-i18n="set_autosync_note">New plays reach your sheet every 90 minutes on their own</span></span>
+              <span class="set-disc-chev" aria-hidden="true">›</span>
+            </summary>
           <div class="set-adv-body">
 
             <!-- Outcome before plumbing. Nobody deploys an Apps Script for its
@@ -5794,7 +5802,7 @@ function deleteGenreTriggers() {
         </div>
         <label>
           <span data-i18n="set_lfm_user">Last.fm username</span>
-          <input type="text" id="srcLastfmUser" placeholder="your_lastfm_username" data-i18n-placeholder="set_lfm_user_ph" autocomplete="off">
+          <span class="set-input-wrap" data-emo="👤"><input type="text" id="srcLastfmUser" placeholder="your_lastfm_username" data-i18n-placeholder="set_lfm_user_ph" autocomplete="off"></span>
         </label>
         <p class="src-modal-hint" data-i18n="set_lfm_hint">Your full listening history loads straight from Last.fm.</p>
         <!-- Older history (older-history.js): an Apple Music / Spotify export or
@@ -5853,172 +5861,215 @@ function deleteGenreTriggers() {
            data source here: it powers scrobbling and the live ON AIR bar, both of
            which work whatever your charts are built from. Sheets and CSV users need
            to be able to reach this, so it must not be gated behind the Last.fm card. -->
+      <!-- 2026-11-30 look: the account is one card. The 📡 tile turns green
+           once connected (CSS :has(.lfm-auth-dot.connected)); the status line
+           sits under the name, the buttons on the right, and the custom API
+           keys fold under a small "How it works"-style link. Every id that
+           updateLfmAuthStatus() / setLfmHint() fills is unchanged. -->
       <div class="lfm-auth-section" id="lfmAccountSection">
-        <div class="lfm-auth-divider" data-i18n-html="set_lfm_account">Last.fm Account <span class="lfm-optional">(optional)</span></div>
-        <div class="lfm-auth-row">
-          <span id="lfmAuthStatus" class="lfm-auth-status"><span class="lfm-auth-dot"></span> Not connected</span>
-          <button type="button" id="lfmConnectBtn" class="dc-btn dc-btn-main dc-btn-sm" onclick="lfmAuthBtnClick()">Connect to Last.fm</button>
-          <button type="button" id="lfmDisconnectBtn" class="dc-btn dc-btn-plain dc-btn-sm dc-btn-danger" onclick="lfmAuthDisconnect()" style="display:none" data-i18n="set_lfm_disconnect">Disconnect</button>
-        </div>
-        <p id="lfmConnectHint" class="src-modal-hint" data-i18n="set_lfm_hint_idle">Lets you add and edit plays from this site, and shows what you're playing right now in the ON AIR bar.</p>
-        <details class="lfm-custom-creds set-disclosure">
-          <summary data-i18n="set_lfm_custom">Use custom API credentials</summary>
-          <div class="src-field-group src-field-group--gap">
-            <label>
-              <span data-i18n="set_lfm_api_key">API Key</span>
-              <input type="text" id="srcLfmApiKey" placeholder="API key from last.fm/api/account" data-i18n-placeholder="set_lfm_api_key_ph" autocomplete="off">
-            </label>
-            <label>
-              <span data-i18n="set_lfm_api_secret">API Secret</span>
-              <input type="password" id="srcLfmApiSecret" placeholder="Shared secret" data-i18n-placeholder="set_lfm_api_secret_ph" autocomplete="off">
-            </label>
+        <div class="ru-card lfm-card">
+          <div class="ru-card-head">
+            <span class="ru-card-emo lfm-card-emo" aria-hidden="true">📡</span>
+            <span class="ru-card-txt">
+              <span class="lfm-auth-divider rt-sep-label" data-i18n-html="set_lfm_account">Last.fm Account <span class="lfm-optional">(optional)</span></span>
+              <span id="lfmAuthStatus" class="lfm-auth-status"><span class="lfm-auth-dot"></span> Not connected</span>
+            </span>
           </div>
-        </details>
+          <div class="lfm-auth-row">
+            <button type="button" id="lfmConnectBtn" class="dc-btn dc-btn-main dc-btn-sm" onclick="lfmAuthBtnClick()">Connect to Last.fm</button>
+            <button type="button" id="lfmDisconnectBtn" class="dc-btn dc-btn-plain dc-btn-sm dc-btn-danger" onclick="lfmAuthDisconnect()" style="display:none" data-i18n="set_lfm_disconnect">Disconnect</button>
+          </div>
+          <p id="lfmConnectHint" class="src-modal-hint lfm-card-hint" data-i18n="set_lfm_hint_idle">Lets you add and edit plays from this site, and shows what you're playing right now in the ON AIR bar.</p>
+          <details class="lfm-custom-creds ru-card-more">
+            <summary data-i18n="set_lfm_custom">Use custom API credentials</summary>
+            <div class="src-field-group src-field-group--gap">
+              <label>
+                <span data-i18n="set_lfm_api_key">API Key</span>
+                <span class="set-input-wrap" data-emo="🔑"><input type="text" id="srcLfmApiKey" placeholder="API key from last.fm/api/account" data-i18n-placeholder="set_lfm_api_key_ph" autocomplete="off"></span>
+              </label>
+              <label>
+                <span data-i18n="set_lfm_api_secret">API Secret</span>
+                <span class="set-input-wrap" data-emo="🔒"><input type="password" id="srcLfmApiSecret" placeholder="Shared secret" data-i18n-placeholder="set_lfm_api_secret_ph" autocomplete="off"></span>
+              </label>
+            </div>
+          </details>
+        </div>
       </div>
       </section>
 
       <!-- ══ 02 · CHARTS ══ -->
       <section class="set-panel" id="setPanelCharts" role="tabpanel" aria-labelledby="setTabCharts" hidden>
 
+      <!-- Settings → Charts as cards (2026-11-30, like Album Counting and
+           Listening Scores): every setting is a .ru-card with an emoji tile,
+           its name, one short line on what it does now, its control, and any
+           longer text folded under "How it works". The headings stay. A switch
+           card's short line can follow the switch by itself: a [data-when]
+           pair is swapped by CSS (:has(input:checked)), no script needed. -->
+
       <!-- Week start day (moved here from the masthead). The day buttons are
            built by app.js (WEEK START DAY SELECTOR) and save at once — no
-           Save needed, same as the other segmented rows in this tab. -->
+           Save needed, same as the other segmented rows in this tab.
+           setWeekNow is filled by paintWeekStartButtons(). -->
       <div class="cert-config-group">
         <div class="cert-config-title"><span class="set-group-ico" data-ico="calendar"></span><span data-i18n="set_week_title">Chart Week</span></div>
-        <div class="set-row rt-sep-row">
-          <span class="rt-sep-label" data-i18n="set_week_label">Weekly charts start on</span>
-          <div class="dc-seg rt-sep-seg" role="group" id="daySwitcher"></div>
+        <div class="ru-cards set-cards">
+          <div class="ru-card">
+            <div class="ru-card-head">
+              <span class="ru-card-emo" aria-hidden="true">📅</span>
+              <span class="ru-card-txt"><span class="rt-sep-label" data-i18n="set_week_label">Weekly charts start on</span><span class="ru-card-now" id="setWeekNow"></span></span>
+            </div>
+            <div class="dc-seg rt-sep-seg" role="group" id="daySwitcher"></div>
+            <details class="ru-card-more"><summary data-i18n="ru_more">How it works</summary>
+              <p data-i18n="set_week_hint">The day each weekly chart begins. Changing it rebuilds every week at once.</p></details>
+          </div>
         </div>
-        <p class="src-modal-hint rt-sep-hint" data-i18n="set_week_hint">The day each weekly chart begins. Changing it rebuilds every week at once.</p>
       </div>
 
       <!-- Search buttons: Spotify, Apple Music or Deezer for every search
            button on the site. The buttons are built by app.js
-           (buildMusicSvcSwitcher) and save at once, like Chart Week. -->
+           (buildMusicSvcSwitcher) and save at once, like Chart Week.
+           paintMusicServiceButtons() puts the chosen service's logo in the
+           tile (setMsIco) and fills setMsNow. -->
       <div class="cert-config-group">
         <div class="cert-config-title"><span class="set-group-ico" data-ico="search"></span><span data-i18n="set_ms_title">Search buttons</span></div>
-        <div class="set-row rt-sep-row">
-          <span class="rt-sep-label" data-i18n="set_ms_label">Search buttons open</span>
-          <div class="dc-seg rt-sep-seg" role="group" id="musicSvcSwitcher"></div>
+        <div class="ru-cards set-cards">
+          <div class="ru-card">
+            <div class="ru-card-head">
+              <span class="ru-card-emo set-ms-ico" id="setMsIco" aria-hidden="true"></span>
+              <span class="ru-card-txt"><span class="rt-sep-label" data-i18n="set_ms_label">Search buttons open</span><span class="ru-card-now" id="setMsNow"></span></span>
+            </div>
+            <div class="dc-seg rt-sep-seg" role="group" id="musicSvcSwitcher"></div>
+            <details class="ru-card-more"><summary data-i18n="ru_more">How it works</summary>
+              <p data-i18n="set_ms_hint">Which service the search button next to every song, artist and album opens.</p></details>
+          </div>
         </div>
-        <p class="src-modal-hint rt-sep-hint" data-i18n="set_ms_hint">Which service the search button next to every song, artist and album opens.</p>
       </div>
-
-
-
-
-
 
       <!-- Chart page sections: each switch saves at once (setChartPageSection)
            and hides that block on the charts page only -->
       <div class="cert-config-group">
         <div class="cert-config-title"><span class="set-group-ico" data-ico="layout"></span><span data-i18n="set_cp_title">Chart page sections</span></div>
-        <div class="set-row">
-          <label class="src-switch-row">
-            <span class="src-switch-label"><span data-i18n="set_cp_tm">Time Machine</span>
-              <span class="set-switch-note" data-i18n="set_cp_tm_note">On the Events tab: what you were playing on this day in past years.</span>
-            </span>
-            <span class="src-switch">
-              <input type="checkbox" id="setCpTimeMachine" checked onchange="setChartPageSection('timeMachine', this.checked)">
-              <span class="src-switch-slider"></span>
-            </span>
-          </label>
-        </div>
-        <div class="set-row">
-          <label class="src-switch-row">
-            <span class="src-switch-label"><span data-i18n="set_cp_stats">Period stats</span>
-              <span class="set-switch-note" data-i18n="set_cp_stats_note">The row of stat cards under the date bar.</span>
-            </span>
-            <span class="src-switch">
-              <input type="checkbox" id="setCpPeriodStats" checked onchange="setChartPageSection('periodStats', this.checked)">
-              <span class="src-switch-slider"></span>
-            </span>
-          </label>
-        </div>
-        <div class="set-row">
-          <label class="src-switch-row">
-            <span class="src-switch-label"><span data-i18n="set_cp_cert">Certified this period</span>
-              <span class="set-switch-note" data-i18n="set_cp_cert_note">The reel of plaques earned during the week or month on screen.</span>
-            </span>
-            <span class="src-switch">
-              <input type="checkbox" id="setCpCertReel" checked onchange="setChartPageSection('certReel', this.checked)">
-              <span class="src-switch-slider"></span>
-            </span>
-          </label>
+        <div class="ru-cards set-cards">
+          <div class="ru-card as-card">
+            <label class="src-switch-row">
+              <span class="ru-card-emo" aria-hidden="true">⏳</span>
+              <span class="src-switch-label ru-card-txt"><span class="rt-sep-label" data-i18n="set_cp_tm">Time Machine</span>
+                <span class="ru-card-now" data-i18n="set_cp_tm_note">On the Events tab: what you were playing on this day in past years.</span></span>
+              <span class="src-switch">
+                <input type="checkbox" id="setCpTimeMachine" checked onchange="setChartPageSection('timeMachine', this.checked)">
+                <span class="src-switch-slider"></span>
+              </span>
+            </label>
+          </div>
+          <div class="ru-card as-card">
+            <label class="src-switch-row">
+              <span class="ru-card-emo" aria-hidden="true">📊</span>
+              <span class="src-switch-label ru-card-txt"><span class="rt-sep-label" data-i18n="set_cp_stats">Period stats</span>
+                <span class="ru-card-now" data-i18n="set_cp_stats_note">The row of stat cards under the date bar.</span></span>
+              <span class="src-switch">
+                <input type="checkbox" id="setCpPeriodStats" checked onchange="setChartPageSection('periodStats', this.checked)">
+                <span class="src-switch-slider"></span>
+              </span>
+            </label>
+          </div>
+          <div class="ru-card as-card">
+            <label class="src-switch-row">
+              <span class="ru-card-emo" aria-hidden="true">🏅</span>
+              <span class="src-switch-label ru-card-txt"><span class="rt-sep-label" data-i18n="set_cp_cert">Certified this period</span>
+                <span class="ru-card-now" data-i18n="set_cp_cert_note">The reel of plaques earned during the week or month on screen.</span></span>
+              <span class="src-switch">
+                <input type="checkbox" id="setCpCertReel" checked onchange="setChartPageSection('certReel', this.checked)">
+                <span class="src-switch-slider"></span>
+              </span>
+            </label>
+          </div>
         </div>
       </div>
 
       <div class="cert-config-group">
         <div class="cert-config-title"><span class="set-group-ico" data-ico="sparkle"></span><span data-i18n="set_events_title">Events Calendar</span></div>
-        <div class="set-row">
-          <label class="cert-row set-row-inline">
-            <span data-i18n="set_events_pre">Show birthdays &amp; anniversaries for your top</span>
-            <select id="eventsArtistLimitSelect" class="set-select-inline">
-              <option value="10">10</option>
-              <option value="25">25</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-              <option value="200">200</option>
-            </select>
-            <span data-i18n="set_events_post">artists</span>
-          </label>
+        <div class="ru-cards set-cards">
+          <div class="ru-card">
+            <div class="ru-card-head">
+              <span class="ru-card-emo" aria-hidden="true">🎂</span>
+              <label class="cert-row set-row-inline set-events-line">
+                <span data-i18n="set_events_pre">Show birthdays &amp; anniversaries for your top</span>
+                <select id="eventsArtistLimitSelect" class="set-select-inline">
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="200">200</option>
+                </select>
+                <span data-i18n="set_events_post">artists</span>
+              </label>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- The Dank 100: dank100.js reads and saves this switch itself
            (dcDank100.setAutoSend); it follows the account (dc_d100_autosend
-           is in SYNC_KEYS) -->
+           is in SYNC_KEYS). The short line follows the switch via CSS. -->
       <div class="cert-config-group">
         <div class="cert-config-title"><span class="set-group-ico" data-ico="medal"></span><span data-i18n="nav_dank100">The Dank 100</span></div>
-        <div class="set-row">
-          <label class="src-switch-row">
-            <span class="src-switch-label"><span data-i18n="d100_auto">Send my week automatically</span>
-              <span class="set-switch-note" data-i18n="d100_auto_note">Your week is sent to The Dank 100 on Sunday (UTC), the last day, so you have time to fix your plays first. If you open the site on Friday or Saturday, a first copy is sent just in case. Only the combined chart is public.</span>
-            </span>
-            <span class="src-switch">
-              <input type="checkbox" id="setD100Auto" onchange="dcDank100.setAutoSend(this.checked)">
-              <span class="src-switch-slider"></span>
-            </span>
-          </label>
+        <div class="ru-cards set-cards">
+          <div class="ru-card as-card">
+            <label class="src-switch-row">
+              <span class="ru-card-emo" aria-hidden="true">💯</span>
+              <span class="src-switch-label ru-card-txt"><span class="rt-sep-label" data-i18n="d100_auto">Send my week automatically</span>
+                <span class="ru-card-now" data-when="on" data-i18n="d100_now_on">Your week goes to The Dank 100 by itself every Sunday.</span>
+                <span class="ru-card-now" data-when="off" data-i18n="d100_now_off">You send your week to The Dank 100 yourself.</span></span>
+              <span class="src-switch">
+                <input type="checkbox" id="setD100Auto" onchange="dcDank100.setAutoSend(this.checked)">
+                <span class="src-switch-slider"></span>
+              </span>
+            </label>
+            <details class="ru-card-more"><summary data-i18n="ru_more">How it works</summary>
+              <p data-i18n="d100_auto_note">Your week is sent to The Dank 100 on Sunday (UTC), the last day, so you have time to fix your plays first. If you open the site on Friday or Saturday, a first copy is sent just in case. Only the combined chart is public.</p></details>
+          </div>
         </div>
       </div>
 
       <div class="cert-config-group">
         <div class="cert-config-title"><span class="set-group-ico" data-ico="sliders"></span><span data-i18n="set_behavior">Behavior</span></div>
-        <div class="set-row">
-          <label class="src-switch-row">
-            <span class="src-switch-label"><span data-i18n="set_anim">Animate charts on page load</span>
-              <span class="set-switch-note" data-i18n-html="set_anim_note">Replays how rankings shifted. The <strong>▶ Animate Chart</strong> button above each chart always works either way.</span>
-            </span>
-            <span class="src-switch">
-              <input type="checkbox" id="srcChartAnim">
-              <span class="src-switch-slider"></span>
-            </span>
-          </label>
-        </div>
-        <div class="set-row">
-          <label class="src-switch-row">
-            <span class="src-switch-label"><span data-i18n="set_nosplit">Keep comma-separated names as one artist</span>
-              <span class="set-switch-note" data-i18n="set_nosplit_note">"Artist A, Artist B" counts as one artist, not two. Match this to how your data is written.</span>
-            </span>
-            <span class="src-switch">
-              <input type="checkbox" id="srcNoArtistSplit">
-              <span class="src-switch-slider"></span>
-            </span>
-          </label>
-        </div>
-        <!-- Mirror of the switch in My Grammys → Configure Year; both call
-             awardsSetCreditFeatures, which saves at once (no Save needed) -->
-        <div class="set-row">
-          <label class="src-switch-row">
-            <span class="src-switch-label"><span data-i18n="set_credit">Awards count for featured &amp; collaborating artists</span>
-              <span class="set-switch-note" data-i18n="set_credit_note">In My Grammys, a nomination or win also counts for everyone featured or collaborating on it, not just the lead artist.</span>
-            </span>
-            <span class="src-switch">
-              <input type="checkbox" id="srcAwardsCreditFeatures" onchange="awardsSetCreditFeatures(this.checked)">
-              <span class="src-switch-slider"></span>
-            </span>
-          </label>
+        <div class="ru-cards set-cards">
+          <div class="ru-card as-card">
+            <label class="src-switch-row">
+              <span class="ru-card-emo" aria-hidden="true">🎬</span>
+              <span class="src-switch-label ru-card-txt"><span class="rt-sep-label" data-i18n="set_anim">Animate charts on page load</span>
+                <span class="ru-card-now" data-i18n-html="set_anim_note">Replays how rankings shifted. The <strong>▶ Animate Chart</strong> button above each chart always works either way.</span></span>
+              <span class="src-switch">
+                <input type="checkbox" id="srcChartAnim">
+                <span class="src-switch-slider"></span>
+              </span>
+            </label>
+          </div>
+          <div class="ru-card as-card">
+            <label class="src-switch-row">
+              <span class="ru-card-emo" aria-hidden="true">👥</span>
+              <span class="src-switch-label ru-card-txt"><span class="rt-sep-label" data-i18n="set_nosplit">Keep comma-separated names as one artist</span>
+                <span class="ru-card-now" data-i18n="set_nosplit_note">"Artist A, Artist B" counts as one artist, not two. Match this to how your data is written.</span></span>
+              <span class="src-switch">
+                <input type="checkbox" id="srcNoArtistSplit">
+                <span class="src-switch-slider"></span>
+              </span>
+            </label>
+          </div>
+          <!-- Mirror of the switch in My Grammys → Configure Year; both call
+               awardsSetCreditFeatures, which saves at once (no Save needed) -->
+          <div class="ru-card as-card">
+            <label class="src-switch-row">
+              <span class="ru-card-emo" aria-hidden="true">🎤</span>
+              <span class="src-switch-label ru-card-txt"><span class="rt-sep-label" data-i18n="set_credit">Awards count for featured &amp; collaborating artists</span>
+                <span class="ru-card-now" data-i18n="set_credit_note">In My Grammys, a nomination or win also counts for everyone featured or collaborating on it, not just the lead artist.</span></span>
+              <span class="src-switch">
+                <input type="checkbox" id="srcAwardsCreditFeatures" onchange="awardsSetCreditFeatures(this.checked)">
+                <span class="src-switch-slider"></span>
+              </span>
+            </label>
+          </div>
         </div>
       </div>
       </section>
@@ -6040,75 +6091,98 @@ function deleteGenreTriggers() {
           <div><b data-i18n="ru_wiz_card_t">Set up releases step by step</b><span class="d" data-i18n="ru_wiz_card_d">Where singles, EPs and deluxes chart, and how they count toward their album.</span></div>
           <button type="button" class="dc-btn dc-btn-main" onclick="ruWizOpen()" data-i18n="ru_wiz_card_btn">Start</button>
         </div>
-        <div class="cert-config-footer">
-          <p class="src-modal-hint" data-i18n="rtype_settings_hint">Mark releases as singles, EPs, live albums or soundtracks. A single or an EP is then certified on its own thresholds; your charts stay as they are until you separate a type out.</p>
-          <button type="button" class="cert-reset-btn" onclick="openReleaseTypesModal()" data-i18n="rtype_settings_btn">Manage types</button>
-        </div>
-        <!-- Detection is off until switched on, and even then it only ever
-             proposes: the review panel writes nothing until Apply. -->
-        <div class="set-row">
-          <!-- .src-switch-row must be a <label>: the checkbox inside .src-switch
-               is opacity:0 and zero-sized, so the slider is only clickable
-               through label association. A <div> here makes the switch
-               decorative. Same shape as the Behavior switches below. -->
-          <label class="src-switch-row">
-            <span class="src-switch-label" data-i18n="rtd_setting">Detect release types automatically</span>
-            <span class="src-switch">
-              <input type="checkbox" id="rtAutodetectOn" onchange="toggleRtAutodetect(this.checked)">
-              <span class="src-switch-slider"></span>
-            </span>
-          </label>
-        </div>
-        <div id="rtAutodetectOpts" style="display:none">
-          <label class="rtd-opt">
-            <input type="checkbox" id="rtAutodetectTitle" onchange="setRtAutodetectRule('title',this.checked)">
-            <span data-i18n="rtd_rule_title">Match "Single" / "EP" tags in album titles</span>
-          </label>
-          <label class="rtd-opt">
-            <input type="checkbox" id="rtAutodetectDeezer" onchange="setRtAutodetectRule('deezer',this.checked)">
-            <span data-i18n="rtd_rule_deezer">Use Deezer's release type</span>
-          </label>
-          <div class="cert-config-footer">
-            <p class="src-modal-hint" data-i18n="rtd_hint">Detection runs on its own and marks what it finds. Anything you have marked by hand is left alone, and every mark it makes can be changed or removed under Manage types.</p>
-            <!-- Written by syncRtAutodetectUI(), which the sweep calls as it
-                 goes. Without it a background sweep is invisible, which is
-                 what made a working detector look like a dead one. -->
-            <p class="src-modal-hint" id="rtAutoStatus"></p>
-            <button type="button" class="cert-reset-btn" onclick="openRtDetectModal()" data-i18n="rtd_review_btn">Review detected</button>
+        <!-- 2026-11-30 look: the rest of Release Types as cards like Album
+             Counting's. rtMarksNow (how many releases are marked) and
+             rtNow_<type> (where that type charts now) are filled by
+             syncReleaseSeparationUI / syncRtAutodetectUI; rtAutoStatus is the
+             detection card's own short line while detection is on. Every id
+             and onclick the old rows had is unchanged. -->
+        <div class="ru-cards set-cards rt-cards">
+          <div class="ru-card">
+            <div class="ru-card-head">
+              <span class="ru-card-emo" aria-hidden="true">🏷️</span>
+              <span class="ru-card-txt"><span class="rt-sep-label" data-i18n="rt_marks_t">Your release marks</span><span class="ru-card-now" id="rtMarksNow"></span></span>
+            </div>
+            <button type="button" class="dc-btn dc-btn-plain dc-btn-sm" onclick="openReleaseTypesModal()" data-i18n="rtype_settings_btn">Manage types</button>
+            <details class="ru-card-more"><summary data-i18n="ru_more">How it works</summary>
+              <p data-i18n="rtype_settings_hint">Mark releases as singles, EPs, live albums or soundtracks. A single or an EP is then certified on its own thresholds; your charts stay as they are until you separate a type out.</p></details>
           </div>
-        </div>
 
-        <!-- The switch that makes a mark mean something. "With albums" is the
-             default for both, so marking stays inert until asked otherwise. -->
-        <div class="set-row rt-sep-row">
-          <span class="rt-sep-label" data-i18n="rtype_sep_singles">Singles in the albums chart</span>
-          <div class="dc-seg rt-sep-seg" role="group">
-            <button type="button" class="rt-sep-btn" data-sep="single" data-mode="with" onclick="setReleaseSeparationFromUI('single','with')" data-i18n="rtype_sep_with">With albums</button>
-            <button type="button" class="rt-sep-btn" data-sep="single" data-mode="apart" onclick="setReleaseSeparationFromUI('single','apart')" data-i18n="rtype_sep_apart">Apart</button>
-            <!-- Leave out (2026-11-12): off every albums-like chart, no chart of its own -->
-            <button type="button" class="rt-sep-btn" data-sep="single" data-mode="out" onclick="setReleaseSeparationFromUI('single','out')" data-i18n="rtype_sep_out">Leave out</button>
+          <!-- Detection is off until switched on, and even then it only ever
+               proposes: the review panel writes nothing until Apply.
+               .src-switch-row must be a <label>: the checkbox inside
+               .src-switch is opacity:0 and zero-sized, so the slider is only
+               clickable through label association. -->
+          <div class="ru-card as-card rt-detect-card">
+            <label class="src-switch-row">
+              <span class="ru-card-emo" aria-hidden="true">🔍</span>
+              <span class="src-switch-label ru-card-txt"><span class="rt-sep-label" data-i18n="rtd_setting">Detect release types automatically</span>
+                <span class="ru-card-now" data-when="off" data-i18n="rt_detect_off">Off: a release only gets a type when you mark it.</span>
+                <!-- Written by syncRtAutodetectUI(), which the sweep calls as it
+                     goes. Without it a background sweep is invisible, which is
+                     what made a working detector look like a dead one. -->
+                <span class="ru-card-now" data-when="on" id="rtAutoStatus"></span></span>
+              <span class="src-switch">
+                <input type="checkbox" id="rtAutodetectOn" onchange="toggleRtAutodetect(this.checked)">
+                <span class="src-switch-slider"></span>
+              </span>
+            </label>
+            <div id="rtAutodetectOpts" class="rt-detect-opts" style="display:none">
+              <label class="rtd-opt">
+                <input type="checkbox" id="rtAutodetectTitle" onchange="setRtAutodetectRule('title',this.checked)">
+                <span data-i18n="rtd_rule_title">Match "Single" / "EP" tags in album titles</span>
+              </label>
+              <label class="rtd-opt">
+                <input type="checkbox" id="rtAutodetectDeezer" onchange="setRtAutodetectRule('deezer',this.checked)">
+                <span data-i18n="rtd_rule_deezer">Use Deezer's release type</span>
+              </label>
+              <button type="button" class="dc-btn dc-btn-plain dc-btn-sm" onclick="openRtDetectModal()" data-i18n="rtd_review_btn">Review detected</button>
+            </div>
+            <details class="ru-card-more"><summary data-i18n="ru_more">How it works</summary>
+              <p data-i18n="rtd_hint">Detection runs on its own and marks what it finds. Anything you have marked by hand is left alone, and every mark it makes can be changed or removed under Manage types.</p></details>
+          </div>
+
+          <!-- The switch that makes a mark mean something. "With albums" is the
+               default, so marking stays inert until asked otherwise.
+               Leave out (2026-11-12): off every albums-like chart, no chart of
+               its own. Deluxe editions (2026-11-29, ALBUM-ROLLUP-PLAN step 9):
+               a third type that can be set apart, for releases marked Deluxe. -->
+          <div class="ru-card rt-sep-row">
+            <div class="ru-card-head">
+              <span class="ru-card-emo" aria-hidden="true">🎵</span>
+              <span class="ru-card-txt"><span class="rt-sep-label" data-i18n="rtype_sep_singles">Singles in the albums chart</span><span class="ru-card-now" id="rtNow_single"></span></span>
+            </div>
+            <div class="dc-seg rt-sep-seg" role="group">
+              <button type="button" class="rt-sep-btn" data-sep="single" data-mode="with" onclick="setReleaseSeparationFromUI('single','with')" data-i18n="rtype_sep_with">With albums</button>
+              <button type="button" class="rt-sep-btn" data-sep="single" data-mode="apart" onclick="setReleaseSeparationFromUI('single','apart')" data-i18n="rtype_sep_apart">Apart</button>
+              <button type="button" class="rt-sep-btn" data-sep="single" data-mode="out" onclick="setReleaseSeparationFromUI('single','out')" data-i18n="rtype_sep_out">Leave out</button>
+            </div>
+          </div>
+          <div class="ru-card rt-sep-row">
+            <div class="ru-card-head">
+              <span class="ru-card-emo" aria-hidden="true">💿</span>
+              <span class="ru-card-txt"><span class="rt-sep-label" data-i18n="rtype_sep_eps">EPs in the albums chart</span><span class="ru-card-now" id="rtNow_ep"></span></span>
+            </div>
+            <div class="dc-seg rt-sep-seg" role="group">
+              <button type="button" class="rt-sep-btn" data-sep="ep" data-mode="with" onclick="setReleaseSeparationFromUI('ep','with')" data-i18n="rtype_sep_with">With albums</button>
+              <button type="button" class="rt-sep-btn" data-sep="ep" data-mode="apart" onclick="setReleaseSeparationFromUI('ep','apart')" data-i18n="rtype_sep_apart">Apart</button>
+              <button type="button" class="rt-sep-btn" data-sep="ep" data-mode="out" onclick="setReleaseSeparationFromUI('ep','out')" data-i18n="rtype_sep_out">Leave out</button>
+            </div>
+          </div>
+          <div class="ru-card rt-sep-row">
+            <div class="ru-card-head">
+              <span class="ru-card-emo" aria-hidden="true">💎</span>
+              <span class="ru-card-txt"><span class="rt-sep-label" data-i18n="rtype_sep_deluxes">Deluxe editions in the albums chart</span><span class="ru-card-now" id="rtNow_deluxe"></span></span>
+            </div>
+            <div class="dc-seg rt-sep-seg" role="group">
+              <button type="button" class="rt-sep-btn" data-sep="deluxe" data-mode="with" onclick="setReleaseSeparationFromUI('deluxe','with')" data-i18n="rtype_sep_with">With albums</button>
+              <button type="button" class="rt-sep-btn" data-sep="deluxe" data-mode="apart" onclick="setReleaseSeparationFromUI('deluxe','apart')" data-i18n="rtype_sep_apart">Apart</button>
+              <button type="button" class="rt-sep-btn" data-sep="deluxe" data-mode="out" onclick="setReleaseSeparationFromUI('deluxe','out')" data-i18n="rtype_sep_out">Leave out</button>
+            </div>
+            <details class="ru-card-more"><summary data-i18n="ru_more">How it works</summary>
+              <p data-i18n="rtype_sep_hint">Apart pulls that type out of the albums chart and gives it its own, with its own #1s and its own Records. Leave out takes it off the albums chart without giving it a chart of its own. Certification thresholds apply either way &mdash; a single is judged as a single wherever it charts.</p></details>
           </div>
         </div>
-        <div class="set-row rt-sep-row">
-          <span class="rt-sep-label" data-i18n="rtype_sep_eps">EPs in the albums chart</span>
-          <div class="dc-seg rt-sep-seg" role="group">
-            <button type="button" class="rt-sep-btn" data-sep="ep" data-mode="with" onclick="setReleaseSeparationFromUI('ep','with')" data-i18n="rtype_sep_with">With albums</button>
-            <button type="button" class="rt-sep-btn" data-sep="ep" data-mode="apart" onclick="setReleaseSeparationFromUI('ep','apart')" data-i18n="rtype_sep_apart">Apart</button>
-            <!-- Leave out (2026-11-12): off every albums-like chart, no chart of its own -->
-            <button type="button" class="rt-sep-btn" data-sep="ep" data-mode="out" onclick="setReleaseSeparationFromUI('ep','out')" data-i18n="rtype_sep_out">Leave out</button>
-          </div>
-        </div>
-        <!-- Deluxe editions (2026-11-29, ALBUM-ROLLUP-PLAN step 9): a third
-             type that can be set apart, for releases marked Deluxe -->
-        <div class="set-row rt-sep-row">
-          <span class="rt-sep-label" data-i18n="rtype_sep_deluxes">Deluxe editions in the albums chart</span>
-          <div class="dc-seg rt-sep-seg" role="group">
-            <button type="button" class="rt-sep-btn" data-sep="deluxe" data-mode="with" onclick="setReleaseSeparationFromUI('deluxe','with')" data-i18n="rtype_sep_with">With albums</button>
-            <button type="button" class="rt-sep-btn" data-sep="deluxe" data-mode="apart" onclick="setReleaseSeparationFromUI('deluxe','apart')" data-i18n="rtype_sep_apart">Apart</button>
-            <button type="button" class="rt-sep-btn" data-sep="deluxe" data-mode="out" onclick="setReleaseSeparationFromUI('deluxe','out')" data-i18n="rtype_sep_out">Leave out</button>
-          </div>
-        </div>
-        <p class="src-modal-hint rt-sep-hint" data-i18n="rtype_sep_hint">Apart pulls that type out of the albums chart and gives it its own, with its own #1s and its own Records. Leave out takes it off the albums chart without giving it a chart of its own. Certification thresholds apply either way &mdash; a single is judged as a single wherever it charts.</p>
       </div>
 
       <!-- Album counting (ALBUM-ROLLUP-PLAN.md step 2, 2026-11-29): its own
@@ -6240,20 +6314,36 @@ function deleteGenreTriggers() {
 
       <!-- ══ 04 · PROFILE ══ -->
       <section class="set-panel" id="setPanelProfile" role="tabpanel" aria-labelledby="setTabProfile" hidden>
-        <div class="src-field-group">
-          <label>
-            <span data-i18n="set_display_name">Display name</span>
-            <input type="text" id="srcDisplayName" placeholder="Your name" data-i18n-placeholder="set_display_name_ph" autocomplete="off">
-          </label>
-          <p class="src-modal-hint" data-i18n="set_display_name_hint">Appears in the page footer and the browser tab, as in "Your Name's Personal Music Charts".</p>
-        </div>
-
-        <div class="src-field-group src-field-group--section">
-          <label>
-            <span data-i18n="set_timezone">Time zone</span>
-            <select id="srcTimezone"></select>
-          </label>
-          <p class="src-modal-hint" data-i18n="set_timezone_hint">Chart weeks, months and years start at midnight here.</p>
+        <!-- Name + time zone as cards (2026-11-30, like the other tabs). The
+             name card shows a live browser-tab preview (setNamePreview) and
+             the time zone card the time there right now (setTzNow), both
+             filled by setProfileCardsUpdate() in app.js. Ids unchanged, so
+             Save & Load and the unsaved-changes check work as before. -->
+        <div class="ru-cards set-cards set-profile-cards">
+          <div class="ru-card src-field-group">
+            <div class="ru-card-head">
+              <span class="ru-card-emo" aria-hidden="true">👋</span>
+              <label class="ru-card-txt set-profile-field">
+                <span class="rt-sep-label" data-i18n="set_display_name">Display name</span>
+                <span class="set-input-wrap" data-emo="✏️"><input type="text" id="srcDisplayName" placeholder="Your name" data-i18n-placeholder="set_display_name_ph" autocomplete="off"></span>
+              </label>
+            </div>
+            <div class="set-tab-preview" aria-hidden="true"><i></i><span id="setNamePreview"></span></div>
+            <details class="ru-card-more"><summary data-i18n="ru_more">How it works</summary>
+              <p data-i18n="set_display_name_hint">Appears in the page footer and the browser tab, as in "Your Name's Personal Music Charts".</p></details>
+          </div>
+          <div class="ru-card src-field-group">
+            <div class="ru-card-head">
+              <span class="ru-card-emo" aria-hidden="true">🌍</span>
+              <label class="ru-card-txt set-profile-field">
+                <span class="rt-sep-label" data-i18n="set_timezone">Time zone</span>
+                <select id="srcTimezone"></select>
+                <span class="ru-card-now" id="setTzNow"></span>
+              </label>
+            </div>
+            <details class="ru-card-more"><summary data-i18n="ru_more">How it works</summary>
+              <p data-i18n="set_timezone_hint">Chart weeks, months and years start at midnight here.</p></details>
+          </div>
         </div>
 
         <!-- Appearance: the same theme and language choices as the top bar
@@ -6263,18 +6353,18 @@ function deleteGenreTriggers() {
           <div class="cert-config-title"><span class="set-group-ico" data-ico="palette"></span><span data-i18n="set_appearance">Appearance</span></div>
           <div class="set-row-label" data-i18n="set_theme">Theme</div>
           <div class="set-theme-grid">
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="navy-dark" data-i18n-title="tooltip_theme_navy_dark"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_navy_dark"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="navy-light" data-i18n-title="tooltip_theme_navy_light"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_navy_light"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="purple" data-i18n-title="tooltip_theme_purple_dark"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_purple_dark"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="purple-light" data-i18n-title="tooltip_theme_purple_light"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_purple_light"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="red" data-i18n-title="tooltip_theme_red_dark"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_red_dark"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="red-light" data-i18n-title="tooltip_theme_red_light"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_red_light"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="yellow" data-i18n-title="tooltip_theme_yellow_dark"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_yellow_dark"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="yellow-light" data-i18n-title="tooltip_theme_yellow_light"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_yellow_light"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="pink" data-i18n-title="tooltip_theme_pink_dark"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_pink_dark"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="pink-light" data-i18n-title="tooltip_theme_pink_light"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_pink_light"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="green" data-i18n-title="tooltip_theme_green_dark"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_green_dark"></span></button>
-            <button type="button" class="theme-btn set-theme-swatch" data-theme="green-light" data-i18n-title="tooltip_theme_green_light"><span class="set-theme-dot" aria-hidden="true"></span><span class="set-theme-name" data-i18n="tooltip_theme_green_light"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="navy-dark" data-i18n-title="tooltip_theme_navy_dark"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_navy_dark"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="navy-light" data-i18n-title="tooltip_theme_navy_light"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_navy_light"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="purple" data-i18n-title="tooltip_theme_purple_dark"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_purple_dark"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="purple-light" data-i18n-title="tooltip_theme_purple_light"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_purple_light"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="red" data-i18n-title="tooltip_theme_red_dark"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_red_dark"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="red-light" data-i18n-title="tooltip_theme_red_light"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_red_light"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="yellow" data-i18n-title="tooltip_theme_yellow_dark"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_yellow_dark"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="yellow-light" data-i18n-title="tooltip_theme_yellow_light"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_yellow_light"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="pink" data-i18n-title="tooltip_theme_pink_dark"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_pink_dark"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="pink-light" data-i18n-title="tooltip_theme_pink_light"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_pink_light"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="green" data-i18n-title="tooltip_theme_green_dark"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_green_dark"></span></button>
+            <button type="button" class="theme-btn set-theme-swatch" data-theme="green-light" data-i18n-title="tooltip_theme_green_light"><span class="set-theme-mini" aria-hidden="true"><b></b><i></i><i></i><i></i></span><span class="set-theme-name" data-i18n="tooltip_theme_green_light"></span></button>
           </div>
           <div class="set-row-label" data-i18n="set_language">Language</div>
           <div class="dc-seg dc-seg-fill set-lang-seg" role="group">
@@ -6290,11 +6380,17 @@ function deleteGenreTriggers() {
              at once and synced (dc_player_mini_style), like Search buttons. -->
         <div class="cert-config-group">
           <div class="cert-config-title"><span class="set-group-ico" data-ico="listmusic"></span><span data-i18n="set_pm_title">Music player</span></div>
-          <div class="set-row rt-sep-row">
-            <span class="rt-sep-label" data-i18n="set_pm_label">Shrunk player on big screens</span>
-            <div class="dc-seg rt-sep-seg" role="group" id="playerMiniSwitcher"></div>
+          <!-- as a card (2026-11-30); the hint is short, so it stays as its line -->
+          <div class="ru-cards set-cards">
+            <div class="ru-card rt-sep-row">
+              <div class="ru-card-head">
+                <span class="ru-card-emo" aria-hidden="true">▶️</span>
+                <span class="ru-card-txt"><span class="rt-sep-label" data-i18n="set_pm_label">Shrunk player on big screens</span>
+                  <span class="ru-card-now" data-i18n="set_pm_hint">How the player looks after you shrink it with ⌄ or M. On phones it is always a bar along the bottom.</span></span>
+              </div>
+              <div class="dc-seg rt-sep-seg" role="group" id="playerMiniSwitcher"></div>
+            </div>
           </div>
-          <p class="src-modal-hint rt-sep-hint" data-i18n="set_pm_hint">How the player looks after you shrink it with ⌄ or M. On phones it is always a bar along the bottom.</p>
         </div>
 
         <!-- Backups: snapshots of settings, awards and ratings kept in the
@@ -6305,13 +6401,16 @@ function deleteGenreTriggers() {
           <div class="cert-config-title"><span class="set-group-ico" data-ico="cloud"></span><span data-i18n="set_backups">Backups</span></div>
           <p class="src-modal-hint" data-i18n="set_backups_hint">Copies of your settings, awards and ratings. Restoring one puts it back on every device.</p>
           <div id="setBackupsList" class="bk-list"></div>
+          <!-- 2026-11-30 look: real buttons with an emoji each. The words sit
+               in their own span (data-i18n there), so a language change or
+               backupsNow()'s "Backing up…" never wipes the emoji. -->
           <div class="bk-actions">
-            <button type="button" class="cert-reset-btn" id="setBackupNowBtn" onclick="backupsNow()" data-i18n="set_backup_now">Back up now</button>
-            <button type="button" class="cert-reset-btn" onclick="backupsDownload()" data-i18n="set_backup_download">Download backup file</button>
-            <button type="button" class="cert-reset-btn" onclick="document.getElementById('backupsFileInput').click()" data-i18n="set_backup_restore_file">Restore from file</button>
+            <button type="button" class="dc-btn dc-btn-main dc-btn-sm" id="setBackupNowBtn" onclick="backupsNow()"><span aria-hidden="true">☁️</span> <span class="bk-btn-t" data-i18n="set_backup_now">Back up now</span></button>
+            <button type="button" class="dc-btn dc-btn-plain dc-btn-sm" onclick="backupsDownload()"><span aria-hidden="true">⬇️</span> <span data-i18n="set_backup_download">Download backup file</span></button>
+            <button type="button" class="dc-btn dc-btn-plain dc-btn-sm" onclick="document.getElementById('backupsFileInput').click()"><span aria-hidden="true">⬆️</span> <span data-i18n="set_backup_restore_file">Restore from file</span></button>
             <input type="file" id="backupsFileInput" accept=".json,application/json" hidden onchange="backupsUpload(this)">
           </div>
-          <p class="src-modal-hint" data-i18n="set_backup_private">The file includes your API keys, so keep it somewhere private, like your own Google Drive.</p>
+          <p class="src-modal-hint set-tip-pill bk-private"><span aria-hidden="true">🔐</span> <span data-i18n="set_backup_private">The file includes your API keys, so keep it somewhere private, like your own Google Drive.</span></p>
         </div>
       </section>
 

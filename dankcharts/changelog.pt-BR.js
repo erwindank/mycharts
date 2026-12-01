@@ -13,6 +13,21 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Theme previews and friendlier backups":
+    ["Prévias de temas e backups mais claros",
+     "Em Configurações → Perfil, cada tema agora é uma pequena imagem do site nas cores dele, com o escuro acima do claro em cada cor. Os backups mostram um emoji para cada tipo de cópia, os botões estão mais claros, e restaurar um backup pergunta na janela do próprio site em vez de um aviso do navegador."],
+  "Profile settings show what they do":
+    ["As configurações de Perfil mostram o que fazem",
+     "Em Configurações → Perfil, seu nome e seu fuso horário são cartões como o resto das Configurações: enquanto você digita o nome, uma pequena aba do navegador mostra o título que ele forma, e o cartão do fuso horário diz que horas são lá agora. A opção do player também virou um cartão."],
+  "Release Types settings are easier to read":
+    ["As configurações de Tipos de lançamento ficaram mais fáceis de ler",
+     "Configurações → Lançamentos → Tipos de lançamento agora usa os mesmos cartões da Contagem de álbuns: um mostra quantos lançamentos você marcou, a detecção automática diz em uma linha o que está fazendo com as duas regras como pequenas caixinhas, e Singles, EPs e edições deluxe dizem em palavras simples onde aparecem agora."],
+  "Data source settings look friendlier":
+    ["As configurações de Fonte de dados ficaram mais simpáticas",
+     "Em Configurações → Fonte de dados, cada campo tem um ícone, a regra de compartilhamento virou uma dica clara, a sincronização automática opcional abre a partir da própria linha com um resumo curto, e sua conta do Last.fm é um cartão que fica verde quando você conecta."],
+  "Chart settings are easier to read":
+    ["As configurações de Paradas ficaram mais fáceis de ler",
+     "Configurações → Paradas tem os mesmos cartões da Contagem de álbuns: um emoji e uma linha curta para cada opção, como “Cada semana vai de sexta a quinta” ou qual serviço o botão de busca abre, com o logo dele. Um botão desligado deixa o emoji cinza, para você ver de relance."],
   "Listening Scores settings are easier to read":
     ["As configurações de Notas de escuta ficaram mais fáceis de ler",
      "Configurações → Lançamentos → Notas de escuta tem os mesmos cartões da Contagem de álbuns, com uma linha curta sobre o que cada botão faz agora. Uma barra colorida mostra quanto cada parte conta para a nota, cada controle mostra sua parte em %, e seus álbuns mais ouvidos mostram ▲ ou ▼ enquanto você arrasta."],

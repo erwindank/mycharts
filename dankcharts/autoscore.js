@@ -543,27 +543,92 @@ function asWhyHTML(res, kind) {
 /* Settings → Releases → Listening Scores: the switch, the "count it" switch,
    one slider per signal and a live preview of five releases. */
 
-function asSyncSettingsUI() {
+/* Each part's look in Settings (2026-11-30 redo): an emoji and a colour, so
+   the recipe bar, its slider and its share line up at a glance. */
+const AS_SIG_LOOK = {
+  depth:   ['🔁', 'var(--accent)'],
+  cover:   ['🧩', '#a78bfa'],
+  stay:    ['🌱', 'var(--green)'],
+  peak:    ['🏔️', 'var(--amber)'],
+  life:    ['📅', 'var(--rose)'],
+  honours: ['🏅', 'var(--gold1, #f0aa30)']
+};
+
+// fresh = Settings just opened: the preview's ▲/▼ count from the scores then
+function asSyncSettingsUI(fresh) {
   const on = document.getElementById('asOn');
   if (!on) return;
+  if (fresh) _asPrevBase = null;
   on.checked = asOn();
   const cnt = document.getElementById('asCount');
   if (cnt) cnt.checked = !!asCfg().count;
+  // The short "what it does now" lines on the two switch cards
+  const onNow = document.getElementById('asOnNow');
+  if (onNow) onNow.textContent = t(asOn() ? 'as_now_on_1' : 'as_now_on_0');
+  const cntNow = document.getElementById('asCountNow');
+  if (cntNow) cntNow.textContent = t(asCfg().count ? 'as_now_count_1' : 'as_now_count_0');
+  const cntCard = document.getElementById('asCountCard');
+  if (cntCard) cntCard.hidden = !asOn();
   const opts = document.getElementById('asOpts');
   if (opts) opts.hidden = !asOn();
   const box = document.getElementById('asWeights');
-  if (box) {
-    box.innerHTML = AS_SIGNALS.map(sig => `<label class="as-w-row">
+  // Already drawn (a save after a drag, a reset): set the values in place, so
+  // a slider the user is still holding is not swapped out under the pointer.
+  // A fresh open redraws, so a language change gets the new words.
+  if (box && !fresh && box.querySelectorAll('.as-w-row').length === AS_SIGNALS.length) {
+    box.querySelectorAll('.as-w-row').forEach(row => {
+      const inp = row.querySelector('input');
+      const w = String(asWeight(row.dataset.asSig));
+      if (inp && inp.value !== w && document.activeElement !== inp) inp.value = w;
+    });
+  } else if (box) {
+    box.innerHTML = AS_SIGNALS.map(sig => {
+      const [emo, c] = AS_SIG_LOOK[sig];
+      return `<label class="as-w-row" style="--c:${c}" data-as-sig="${sig}">
+      <span class="as-w-emo" aria-hidden="true">${emo}</span>
       <span class="as-w-l">${esc(t('as_sig_' + sig))}<span class="as-w-d">${esc(t('as_sig_' + sig + '_d'))}</span></span>
-      <input type="range" min="0" max="40" step="1" value="${asWeight(sig)}" oninput="asSetWeight('${sig}',this.value);this.nextElementSibling.textContent=this.value" aria-label="${esc(t('as_sig_' + sig))}">
-      <b class="as-w-v">${asWeight(sig)}</b>
-    </label>`).join('');
+      <input type="range" min="0" max="40" step="1" value="${asWeight(sig)}" oninput="asWeightInput('${sig}',this.value)" aria-label="${esc(t('as_sig_' + sig))}">
+      <b class="as-w-v"></b>
+    </label>`;
+    }).join('');
   }
+  _asRecipeUpdate();
   _asRenderSettingsPreview();
 }
 
-// Five of the most played albums and their Listening Scores, redrawn as the
-// sliders move, so the effect of a weight is visible straight away
+// A slider moved: save (debounced in asSetWeight), then redraw the bar and shares
+function asWeightInput(sig, v) {
+  asSetWeight(sig, v);
+  _asRecipeUpdate();
+}
+
+/* The recipe bar: one segment per part, as wide as its share of the score
+   (weights are averaged, so a part's share = its weight / all weights).
+   Each slider row shows the same share as a %, or "Off" at 0. */
+function _asRecipeUpdate() {
+  const total = AS_SIGNALS.reduce((s, sig) => s + asWeight(sig), 0);
+  const share = sig => total ? Math.round(asWeight(sig) / total * 100) : 0;
+  const bar = document.getElementById('asRecipe');
+  if (bar) {
+    bar.innerHTML = AS_SIGNALS.filter(sig => asWeight(sig) > 0).map(sig => {
+      const [emo, c] = AS_SIG_LOOK[sig];
+      // the emoji only shows in a segment wide enough for it (CSS container query)
+      return `<i style="--c:${c};flex-grow:${asWeight(sig)}" title="${esc(t('as_sig_' + sig))} · ${share(sig)}%"><span>${emo}</span></i>`;
+    }).join('');
+  }
+  document.querySelectorAll('#asWeights .as-w-row').forEach(row => {
+    const sig = row.dataset.asSig;
+    const v = row.querySelector('.as-w-v');
+    const off = asWeight(sig) === 0;
+    row.classList.toggle('is-off', off);
+    if (v) v.textContent = off ? t('as_w_off') : share(sig) + '%';
+  });
+}
+
+/* Five of the most played albums and their Listening Scores, redrawn as the
+   sliders move, so the effect of a weight is visible straight away. Since
+   2026-11-30 each shows ▲/▼ against its score when Settings was opened. */
+let _asPrevBase = null;   // album key → score when Settings opened
 function _asRenderSettingsPreview() {
   const el = document.getElementById('asPreview');
   if (!el) return;
@@ -573,16 +638,25 @@ function _asRenderSettingsPreview() {
   const top = rels.sort((a, b) => b[1].raw.plays - a[1].raw.plays).slice(0, 40);
   const pick = [0, 1, Math.floor(top.length / 2), top.length - 2, top.length - 1]
     .filter((v, i, a) => v >= 0 && v < top.length && a.indexOf(v) === i).map(i => top[i]);
-  el.innerHTML = pick.length ? `<div class="as-prev-h ao-kicker">${esc(t('as_preview'))}</div>` + pick.map(([k, r]) => {
+  const firstDraw = !_asPrevBase;
+  if (firstDraw) _asPrevBase = {};
+  el.innerHTML = pick.length ? `<div class="as-prev-h"><span class="ao-kicker">${esc(t('as_preview'))}</span><span class="as-prev-hint">${esc(t('as_preview_hint'))}</span></div>` + pick.map(([k, r]) => {
     const [name, artist] = k.split('|||');
     // The score the album page shows (its songs' average), not the raw release rank
     const v = asAlbumView(k);
-    return `<div class="as-prev-row"><span class="as-prev-t"><b>${esc(name)}</b><span>${esc(artist || '')}</span></span>${asChip(v && v.state !== 'yours' ? v : { score: r.score, state: 'listening' })}</div>`;
+    const view = v && v.state !== 'yours' ? v : { score: r.score, state: 'listening' };
+    if (firstDraw || !(k in _asPrevBase)) _asPrevBase[k] = view.score;
+    const d = Math.round((view.score - _asPrevBase[k]) * 10) / 10;
+    const delta = d ? `<span class="as-prev-d ${d > 0 ? 'is-up' : 'is-down'}">${d > 0 ? '▲' : '▼'} ${ratingFmt(Math.abs(d))}</span>` : '';
+    // a bar under the name, as long as the score (0–10), in the score's colour
+    return `<div class="as-prev-row"><span class="as-prev-t"><b>${esc(name)}</b><span>${esc(artist || '')}</span>
+      <i class="as-prev-bar"><i style="width:${Math.max(0, Math.min(100, view.score * 10)).toFixed(0)}%"></i></i></span>${delta}${asChip(view)}</div>`;
   }).join('') : '';
 }
 
 window.asSetOn = asSetOn;
 window.asSetCount = asSetCount;
 window.asSetWeight = asSetWeight;
+window.asWeightInput = asWeightInput;
 window.asResetWeights = asResetWeights;
 window.asOnTracklist = asOnTracklist;

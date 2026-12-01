@@ -911,6 +911,11 @@ function paintWeekStartButtons() {
     btn.classList.toggle('active', d === weekStartDay);
     if (typeof _calDayName === 'function') btn.textContent = _calDayName(d, 'short');
   });
+  // The Chart Week card's short line: "Each week runs Sunday → Saturday"
+  const now = document.getElementById('setWeekNow');
+  if (now && typeof _calDayName === 'function') {
+    now.textContent = t('set_week_now', { a: _calDayName(weekStartDay, 'long'), b: _calDayName((weekStartDay + 6) % 7, 'long') });
+  }
 }
 
 function updateWeekStartDay(day) {
@@ -8871,6 +8876,7 @@ function switchSettingsTab(name) {
 
 function openSourceModal() {
   paintWeekStartButtons();   // day names in the current language
+  paintMusicServiceButtons();   // its card's short line, in the current language
   document.getElementById('configureSourceBtn').classList.remove('configure-attention');
   const modal = document.getElementById('sourceModal');
   modal.classList.add('open');
@@ -8883,6 +8889,7 @@ function openSourceModal() {
   document.getElementById('srcDisplayName').value  = localStorage.getItem('dc_display_name') || '';
   populateTzSelect();
   document.getElementById('srcTimezone').value = userTimezone;
+  setProfileCardsUpdate();   // the name card's tab preview + the time there now
   document.getElementById('srcSheetId').value       = localStorage.getItem('dc_sheet_id')        || DEFAULT_SHEET_ID;
   document.getElementById('srcSheetTab').value      = localStorage.getItem('dc_sheet_tab')       || DEFAULT_SHEET_TAB;
   document.getElementById('srcSheetWriteUrl').value = localStorage.getItem('dc_sheet_write_url') || '';
@@ -8932,6 +8939,32 @@ const SETTINGS_SAVED_FIELDS = '#setPanelSource input:not(#olderInput), #setPanel
   '#srcDisplayName, #srcTimezone, .cert-input, #eventsArtistLimitSelect, #srcChartAnim, #srcNoArtistSplit';
 let _setSnap = new Map();
 
+/* Settings → Profile cards (2026-11-30): the name card previews the browser
+   tab title as you type (same words and possessive rule as
+   updateMastheadDynamic in translations.js), and the time zone card says
+   what time it is there right now. Nothing is saved here: Save & Load still
+   does that. */
+function setProfileCardsUpdate() {
+  const nameEl = document.getElementById('srcDisplayName');
+  const prev = document.getElementById('setNamePreview');
+  if (nameEl && prev) {
+    const name = nameEl.value.trim();
+    const possessive = name ? (name.match(/s$/i) ? name + "'" : name + "'s") : '';
+    prev.textContent = t(name ? 'page_title' : 'page_title_default', { name, possessive, year: new Date().getFullYear() });
+  }
+  const tzEl = document.getElementById('srcTimezone');
+  const now = document.getElementById('setTzNow');
+  if (tzEl && now) {
+    let time = '';
+    try {
+      time = new Date().toLocaleTimeString(currentLang, { hour: 'numeric', minute: '2-digit', timeZone: tzEl.value || undefined });
+    } catch (e) {}
+    now.textContent = time ? t('set_tz_now', { time }) : '';
+  }
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'srcDisplayName') setProfileCardsUpdate(); });
+document.addEventListener('change', e => { if (e.target && e.target.id === 'srcTimezone') setProfileCardsUpdate(); });
+
 function _setFieldVal(el) {
   if (el.type === 'checkbox' || el.type === 'radio') return el.checked ? '1' : '0';
   if (el.type === 'file') return el.files && el.files.length ? el.files[0].name + el.files[0].size : '';
@@ -8973,7 +9006,8 @@ function _settingsIndex() {
         const text = named.textContent.replace(/\s+/g, ' ').trim();
         if (!text || text.length > 90) return;
         // the row to light up: the switch row / group around the label
-        const row = el.closest('.set-row, .src-switch-row, .src-field-group, .rtd-opt, .cert-config-col') || el.closest('.cert-config-group') || el;
+        // (a setting drawn as a card lights up the whole card, 2026-11-30)
+        const row = el.closest('.ru-card') || el.closest('.set-row, .src-switch-row, .src-field-group, .rtd-opt, .cert-config-col') || el.closest('.cert-config-group') || el;
         const col = el.closest('.cert-config-col')?.querySelector('.cert-config-col-hdr')?.textContent.trim();
         const group = (col && col !== text ? col + ' · ' : '') + (el.closest('.cert-config-group')?.querySelector('.cert-config-title')?.textContent.trim() || '');
         out.push({ tab, tabName, text, group: group === text ? '' : group, row });
@@ -9075,6 +9109,17 @@ function syncReleaseSeparationUI() {
   document.querySelectorAll('.rt-sep-btn[data-sep]').forEach(b => {
     b.classList.toggle('active', releaseSeparation[b.dataset.sep] === b.dataset.mode);
   });
+  /* The Release Types cards' short lines (2026-11-30): where each type
+     charts right now, and how many releases carry a mark */
+  for (const k of SEPARABLE_TYPES) {
+    const el = document.getElementById('rtNow_' + k);
+    if (el) el.textContent = t('rt_now_' + k + '_' + (releaseSeparation[k] || 'with'));
+  }
+  const marks = document.getElementById('rtMarksNow');
+  if (marks) {
+    const n = typeof getReleaseTypeEntries === 'function' ? getReleaseTypeEntries().length : 0;
+    marks.textContent = n ? t(n === 1 ? 'rt_marks_now_one' : 'rt_marks_now', { n: n.toLocaleString() }) : t('rt_marks_none');
+  }
   /* Every album counting switch, the singles one included (RU_SINGLES_ROW
      shows singleRollupLevel(), so a stored 'charts' shows as the 'modal' it
      actually behaves as while singles are not separated). */
@@ -9825,7 +9870,10 @@ function ruOpenSettings() {
    plays, drawn by ru-studio.js. Each question uses the song that shows its
    rule best (user, same day — a song from the person's own library often
    had no EP or deluxe, so nothing moved):
-     Myles Smith "Stargazing"   two singles, two EPs, one album
+     Myles Smith "Stargazing"   its single, two EPs, one album
+     (no other singles: a single of ANOTHER song can't hold this song's plays)
+     `rest` = plays of a release's other songs: the two EPs share Stargazing
+     but not their other songs, so their totals differ like real ones do
      3OH!3 & Katy Perry "Starstrukk"  a duet on both singers' albums
      ABBA "Dancing Queen"       a studio album + a greatest hits (timing)
      Taylor Swift "Opalite"     an album + its deluxe, The Encore
@@ -9857,26 +9905,25 @@ function _ruWizExamples() {
   return {
     myles: { song: 'Stargazing', artist: 'Myles Smith', rels: [
       rel('m1', 'single', 'Stargazing', 'Myles Smith', 140, d(2024, 5, 10), C[0]),
-      rel('m2', 'single', 'Wait For You', 'Myles Smith', 20, d(2024, 8, 23), C[6]),
-      rel('m3', 'ep', 'A Minute...', 'Myles Smith', 90, d(2024, 11, 1), C[1]),
-      rel('m4', 'ep', 'A Minute, A Moment...', 'Myles Smith', 45, d(2025, 6, 1), C[2]),
-      rel('m5', 'album', 'My Mess, My Heart, My Life.', 'Myles Smith', 25, d(2026, 3, 1), C[4])
+      rel('m3', 'ep', 'A Minute...', 'Myles Smith', 90, d(2024, 11, 1), C[1], { rest: 160 }),
+      rel('m4', 'ep', 'A Minute, A Moment...', 'Myles Smith', 45, d(2025, 6, 1), C[2], { rest: 95 }),
+      rel('m5', 'album', 'My Mess, My Heart, My Life.', 'Myles Smith', 25, d(2026, 3, 1), C[4], { rest: 410 })
     ] },
     // A duet on BOTH singers' albums (user's pick): shows most played,
     // first out, both albums, and what "Duets count for both" does
     starstrukk: { song: 'Starstrukk', artist: '3OH!3 & Katy Perry', rels: [
       rel('s1', 'single', 'Starstrukk', '3OH!3', 40, d(2009, 9, 22), C[0]),
-      rel('s2', 'album', 'WANT (Deluxe)', '3OH!3', 15, d(2008, 7, 1), C[3]),
-      rel('s3', 'album', 'Teenage Dream', 'Katy Perry', 35, d(2010, 8, 24), C[4])
+      rel('s2', 'album', 'WANT (Deluxe)', '3OH!3', 15, d(2008, 7, 1), C[3], { rest: 120 }),
+      rel('s3', 'album', 'Teenage Dream', 'Katy Perry', 35, d(2010, 8, 24), C[4], { rest: 340 })
     ] },
     abba: { song: 'Dancing Queen', artist: 'ABBA', rels: [
       rel('a1', 'single', 'Dancing Queen', 'ABBA', 20, d(1976, 8, 16), C[0]),
-      rel('a2', 'album', 'Arrival', 'ABBA', 30, d(1976, 10, 11), C[4]),
-      rel('a3', 'best', 'ABBA Gold: Greatest Hits', 'ABBA', 90, d(1992, 9, 21), C[3])
+      rel('a2', 'album', 'Arrival', 'ABBA', 30, d(1976, 10, 11), C[4], { rest: 150 }),
+      rel('a3', 'best', 'ABBA Gold: Greatest Hits', 'ABBA', 90, d(1992, 9, 21), C[3], { rest: 380 })
     ] },
     swift: { song: 'Opalite', artist: 'Taylor Swift', rels: [
       rel('t1', 'single', 'Opalite', 'Taylor Swift', 15, d(2025, 10, 3), C[0]),
-      rel('t2', 'album', 'The Life of a Showgirl', 'Taylor Swift', 120, d(2025, 10, 3), C[4]),
+      rel('t2', 'album', 'The Life of a Showgirl', 'Taylor Swift', 120, d(2025, 10, 3), C[4], { rest: 330 }),
       rel('t3', 'deluxe', 'The Life of a Showgirl: The Encore', 'Taylor Swift', 110, d(2025, 11, 1), C[5], { main: 't2', bonus: 30 })
     ] }
   };
@@ -9928,7 +9975,7 @@ function ruWizOpen() {
       <div class="ru-wiz-body">
         <div class="ru-wiz-q" id="ruWizQ" aria-live="polite"></div>
         <aside class="ru-wiz-side">
-          <div class="ru-wiz-side-h"><b id="ruWizSong"></b><span>${esc(t('ru_wiz_plays_note'))}</span></div>
+          <div class="ru-wiz-side-h"><b id="ruWizSong"></b><span id="ruWizTotal"></span></div>
           <div id="ruWizShelf"></div>
           <div id="ruWizSums"></div>
           <div id="ruWizCharts"></div>
@@ -10086,6 +10133,10 @@ function _ruWizShelf() {
   const m = W.models[S.ex];
   W.ex = m;
   W.layer.querySelector('#ruWizSong').textContent = '🎵 ' + t('ru_wiz_example_song', { song: m.song, artist: m.artist });
+  // How often the song was played in all: every card's number is a share of THIS
+  // (a deluxe's bonus plays are other songs, so they don't count here)
+  const total = m.rels.reduce((a, r) => a + r.own - (r.bonus || 0), 0);
+  W.layer.querySelector('#ruWizTotal').textContent = t('ru_wiz_plays_total', { n: total.toLocaleString() });
   const res = R.compute(m, W.st);
   const focus = S.focus ? m.rels.filter(r => S.focus.includes(r.kind)).map(r => r.k) : null;
   W.shelf.update(m, res, W.bases[S.ex], { focus });
@@ -26405,6 +26456,12 @@ _msPaintRoot();
 function paintMusicServiceButtons() {
   const k = _msKey();
   document.querySelectorAll('#musicSvcSwitcher .rt-sep-btn').forEach(b => b.classList.toggle('active', b.dataset.svc === k));
+  // The Search buttons card: the chosen service's own logo in the tile (in
+  // its brand colour, --ms-brand) and a short line naming it
+  const ico = document.getElementById('setMsIco');
+  if (ico) ico.innerHTML = _msSvg();
+  const now = document.getElementById('setMsNow');
+  if (now) now.textContent = t('set_ms_now', { svc: MUSIC_SERVICES[k].name });
 }
 function setMusicService(key) {
   if (!MUSIC_SERVICES[key]) return;
@@ -51983,22 +52040,27 @@ async function renderBackupsPanel() {
     return;
   }
   const fmt = ts => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  // An emoji per kind of backup (2026-11-30), so the list scans at a glance
+  const emo = { daily: '📅', manual: '✋', 'before-restore': '⏪', 'other-device': '📱', conflict: '⚠️', 'device-copy': '💾' };
   el.innerHTML = list.map(e => `
     <div class="bk-row">
+      <span class="bk-emo" aria-hidden="true">${emo[e.reason] || '☁️'}</span>
       <div class="bk-main">
         <span class="bk-when">${esc(fmt(e.createdAt))}</span>
         <span class="bk-what">${esc(BACKUP_REASON_LABELS[e.reason] ? t(BACKUP_REASON_LABELS[e.reason]) : (e.reason || ''))}${e.device ? ' · ' + esc(e.device) : ''}</span>
         <span class="bk-sum">${esc(_backupSummaryText(e))}</span>
       </div>
-      <button type="button" class="cert-reset-btn" onclick="backupsRestore(${esc(JSON.stringify(e.id))})">${esc(t('set_backup_restore'))}</button>
+      <button type="button" class="dc-btn dc-btn-plain dc-btn-sm bk-restore" onclick="backupsRestore(${esc(JSON.stringify(e.id))})">${esc(t('set_backup_restore'))}</button>
     </div>`).join('');
 }
 
 async function backupsNow() {
   const btn = document.getElementById('setBackupNowBtn');
-  if (btn) { btn.disabled = true; btn.textContent = t('set_backing_up'); }
+  // Only the words change (.bk-btn-t), so the button keeps its ☁️
+  const lbl = btn && (btn.querySelector('.bk-btn-t') || btn);
+  if (btn) { btn.disabled = true; lbl.textContent = t('set_backing_up'); }
   const id = await dcBackupNow('manual');
-  if (btn) { btn.disabled = false; btn.textContent = t('set_backup_now'); }
+  if (btn) { btn.disabled = false; lbl.textContent = t('set_backup_now'); }
   if (typeof dcPlToast === 'function') dcPlToast(id ? t('set_bk_saved') : t('set_bk_failed'));
   renderBackupsPanel();
 }
@@ -52009,12 +52071,18 @@ async function backupsRestore(id) {
   if (!e) return;
   const when = new Date(e.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   const what = e.kind === 'awards' ? t('set_bk_what_awards', { years: (e.summary?.years || []).join(', ') }) : t('set_bk_what_all');
-  if (!confirm(t('set_bk_confirm', { when, what }))) return;
-  const p = await dcBackupRead(id);
-  if (!p) { dcPlToast(t('set_bk_open_failed')); return; }
-  dcPlToast(t('set_bk_restoring'));
-  await dcBackupNow('before-restore');
-  await _backupApply(p);
+  const go = async () => {
+    const p = await dcBackupRead(id);
+    if (!p) { dcPlToast(t('set_bk_open_failed')); return; }
+    dcPlToast(t('set_bk_restoring'));
+    await dcBackupNow('before-restore');
+    await _backupApply(p);
+  };
+  // The site's own warning window, not the browser's confirm() (user rule:
+  // confirmations are always an in-site window); confirm() only if it's missing
+  if (typeof window.dcConfirmBox === 'function') {
+    window.dcConfirmBox(t('set_backup_restore'), t('set_bk_confirm', { when, what }), t('set_backup_restore'), go, { icon: '⏪' });
+  } else if (confirm(t('set_bk_confirm', { when, what }))) go();
 }
 
 async function backupsDownload() {

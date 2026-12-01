@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 536;
+const DC_CL_I18N_V = 541;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,21 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-30', t: 'change', a: 'settings',
+    title: "Theme previews and friendlier backups",
+    detail: "In Settings → Profile, each theme is now a tiny picture of the site in its colours, with dark above light for every colour. Backups show an emoji for each kind of copy, the buttons are clearer, and restoring a backup asks in the site’s own window instead of a browser pop-up." },
+  { d: '2026-11-30', t: 'change', a: 'settings',
+    title: "Profile settings show what they do",
+    detail: "In Settings → Profile, your name and time zone are cards like the rest of Settings: as you type your name, a little browser tab shows the title it makes, and the time zone card tells you what time it is there right now. The music player choice is a card too." },
+  { d: '2026-11-30', t: 'change', a: 'settings',
+    title: "Release Types settings are easier to read",
+    detail: "Settings → Releases → Release Types now uses the same cards as Album Counting: one shows how many releases you’ve marked, auto-detection shows what it’s doing in one line with its two rules as small tick-chips, and Singles, EPs and Deluxe editions each say in plain words where they chart right now." },
+  { d: '2026-11-30', t: 'change', a: 'settings',
+    title: "Data source settings look friendlier",
+    detail: "In Settings → Data source, each field has a small icon, the share rule is a clear tip, the optional auto-sync block opens from its own row with a one-line summary, and your Last.fm account is one card that turns green once you’re connected." },
+  { d: '2026-11-30', t: 'change', a: 'settings',
+    title: "Chart settings are easier to read",
+    detail: "Settings → Charts has the same cards as Album Counting: an emoji and one short line for each setting, like “Each week runs Friday → Thursday” or which service the search button opens, with that service’s logo. A switch that’s off greys its emoji, so you can tell at a glance." },
   { d: '2026-11-30', t: 'change', a: 'settings',
     title: "Listening Scores settings are easier to read",
     detail: "Settings → Releases → Listening Scores has the same cards as Album Counting, with one short line on what each switch does now. A colourful bar shows how much each part counts toward the score, each slider shows its share as a %, and your most played albums show ▲ or ▼ as you drag." },

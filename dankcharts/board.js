@@ -1662,12 +1662,17 @@
 
   // Same look and behaviour as the awards picker's warning window (reuses its
   // classes): Cancel focused first, Escape/backdrop cancel, Tab kept inside.
-  function confirmBox(title, text, okLabel, onOk) {
+  // opts (optional, 2026-11-30): { icon: an emoji to show instead of the
+  // trash can, for a warning that isn't about deleting (restoring a backup)
+  function confirmBox(title, text, okLabel, onOk, opts) {
     var layer = document.createElement('div');
     layer.className = 'bd-confirm-layer';
+    var icon = opts && opts.icon
+      ? '<span class="dc-confirm-emo">' + esc(opts.icon) + '</span>'
+      : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
     layer.innerHTML = '<div class="awards-picker-confirm">' +
       '<div class="dc-modal awards-picker-confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="bdConfirmTitle" aria-describedby="bdConfirmText">' +
-      '<div class="awards-picker-confirm-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></div>' +
+      '<div class="awards-picker-confirm-icon" aria-hidden="true">' + icon + '</div>' +
       '<div class="awards-picker-confirm-title" id="bdConfirmTitle">' + esc(title) + '</div>' +
       '<div class="awards-picker-confirm-text" id="bdConfirmText">' + esc(text) + '</div>' +
       '<div class="awards-picker-confirm-actions">' +

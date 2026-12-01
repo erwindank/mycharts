@@ -13,6 +13,21 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Theme previews and friendlier backups":
+    ["Pré-visualizações de temas e cópias de segurança mais claras",
+     "Em Definições → Perfil, cada tema é agora uma pequena imagem do site nas suas cores, com o escuro por cima do claro em cada cor. As cópias de segurança mostram um emoji para cada tipo de cópia, os botões estão mais claros, e restaurar uma cópia pergunta na janela do próprio site em vez de um aviso do navegador."],
+  "Profile settings show what they do":
+    ["As definições de Perfil mostram o que fazem",
+     "Em Definições → Perfil, o teu nome e o teu fuso horário são cartões como o resto das Definições: enquanto escreves o nome, um pequeno separador do navegador mostra o título que ele forma, e o cartão do fuso horário diz que horas são lá agora. A opção do leitor também passou a ser um cartão."],
+  "Release Types settings are easier to read":
+    ["As definições de Tipos de lançamento ficaram mais fáceis de ler",
+     "Definições → Lançamentos → Tipos de lançamento usa agora os mesmos cartões da Contagem de álbuns: um mostra quantos lançamentos marcaste, a deteção automática diz numa linha o que está a fazer com as duas regras como pequenas caixas, e Singles, EPs e edições deluxe dizem em palavras simples onde aparecem agora."],
+  "Data source settings look friendlier":
+    ["As definições de Fonte de dados ficaram mais simpáticas",
+     "Em Definições → Fonte de dados, cada campo tem um ícone, a regra de partilha é agora uma dica clara, a sincronização automática opcional abre a partir da sua própria linha com um resumo curto, e a tua conta do Last.fm é um cartão que fica verde quando te ligas."],
+  "Chart settings are easier to read":
+    ["As definições de Tops ficaram mais fáceis de ler",
+     "Definições → Tops tem os mesmos cartões da Contagem de álbuns: um emoji e uma linha curta para cada opção, como “Cada semana vai de sexta a quinta” ou que serviço abre o botão de pesquisa, com o seu logo. Um interruptor desligado deixa o emoji cinzento, para veres de relance."],
   "Listening Scores settings are easier to read":
     ["As definições de Notas de escuta ficaram mais fáceis de ler",
      "Definições → Lançamentos → Notas de escuta tem os mesmos cartões da Contagem de álbuns, com uma linha curta sobre o que cada interruptor faz agora. Uma barra colorida mostra quanto cada parte conta para a nota, cada controlo mostra a sua parte em %, e os teus álbuns mais ouvidos mostram ▲ ou ▼ enquanto arrastas."],

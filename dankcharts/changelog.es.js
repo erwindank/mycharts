@@ -13,6 +13,21 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Theme previews and friendlier backups":
+    ["Vistas previas de temas y copias de seguridad más claras",
+     "En Ajustes → Perfil, cada tema es ahora una pequeña imagen del sitio con sus colores, con el oscuro encima del claro para cada color. Las copias de seguridad muestran un emoji para cada tipo de copia, los botones son más claros, y restaurar una copia pregunta en la ventana del propio sitio en vez de un aviso del navegador."],
+  "Profile settings show what they do":
+    ["Los ajustes de Perfil muestran lo que hacen",
+     "En Ajustes → Perfil, tu nombre y tu zona horaria son tarjetas como el resto de Ajustes: mientras escribes tu nombre, una pestaña de navegador muestra el título que forma, y la tarjeta de zona horaria te dice qué hora es allí ahora mismo. La opción del reproductor también es una tarjeta."],
+  "Release Types settings are easier to read":
+    ["Los ajustes de Tipos de lanzamiento se leen más fácil",
+     "Ajustes → Lanzamientos → Tipos de lanzamiento usa ahora las mismas tarjetas que Conteo de álbumes: una muestra cuántos lanzamientos has marcado, la detección automática dice en una línea qué está haciendo con sus dos reglas como pequeñas casillas, y Sencillos, EP y ediciones deluxe dicen en palabras simples dónde aparecen ahora."],
+  "Data source settings look friendlier":
+    ["Los ajustes de Fuente de datos se ven más amables",
+     "En Ajustes → Fuente de datos, cada campo tiene un icono, la regla para compartir es un consejo claro, la sincronización automática opcional se abre desde su propia fila con un resumen de una línea, y tu cuenta de Last.fm es una tarjeta que se pone verde cuando estás conectado."],
+  "Chart settings are easier to read":
+    ["Los ajustes de Rankings se leen más fácil",
+     "Ajustes → Rankings tiene las mismas tarjetas que Conteo de álbumes: un emoji y una línea corta para cada ajuste, como «Cada semana va de viernes a jueves» o qué servicio abre el botón de búsqueda, con su logo. Un interruptor apagado pone su emoji en gris, para verlo de un vistazo."],
   "Listening Scores settings are easier to read":
     ["Los ajustes de Puntuaciones de escucha se leen más fácil",
      "Ajustes → Lanzamientos → Puntuaciones de escucha tiene las mismas tarjetas que Conteo de álbumes, con una línea corta sobre qué hace cada interruptor ahora. Una barra de colores muestra cuánto cuenta cada parte para la nota, cada barra deslizante muestra su parte en %, y tus álbumes más escuchados muestran ▲ o ▼ mientras la mueves."],

@@ -1084,7 +1084,8 @@
   // The settings row a problem is about (Settings → Releases)
   function ruRowFor(o) {
     if (o === 'singles') return document.querySelector('#rollupGroup .rt-sep-row');
-    if (o === 'types') { const b = document.querySelector('[data-sep="single"]'); return b ? b.closest('.set-row') : null; }
+    // (the Singles row is a .ru-card since 2026-11-30)
+    if (o === 'types') { const b = document.querySelector('[data-sep="single"]'); return b ? b.closest('.ru-card, .set-row') : null; }
     return document.querySelector('#ruRows [data-ru-row="' + o + '"]');
   }
   function ruOpenRow(o) {
