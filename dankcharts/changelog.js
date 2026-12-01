@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 549;
+const DC_CL_I18N_V = 550;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-01', t: 'feature', a: 'share',
+    title: "Share your soundtrack film as a video for Instagram Stories",
+    detail: "The soundtrack film in Your Soundtrack has a Share button. Pick the slides you want (the best ones are already ticked; tap to add or remove, use ‹ › or drag to change the order), choose Short or Normal, and Make video turns them into an MP4 in Instagram's 9:16 story size, opening with the animated dankcharts.fm logo and kept under Instagram's 60 seconds. On a phone, Share video opens your share sheet so you can post it straight to your story; on a computer it downloads. The video has no sound because of song rights, so the panel tells you which song to add with Instagram's music sticker, with a Copy button. You can also save the slide you were on, or all your picked slides, as pictures. Your picks are remembered for each period." },
   { d: '2026-12-01', t: 'feature', a: 'soundtrack',
     title: "Five more tracks in your soundtrack film",
     detail: "The soundtrack film in Your Soundtrack gained five tracks, each shown only when there is something to say: your film's genre (from the genres of the songs you played, also used in the film's description), key scenes (your biggest play-count milestones of the period, yours and your artists'), gold & platinum (songs that earned a plaque in the period), critics' pick (your highest-rated album you played, from your own ratings) and the award winners on your soundtrack (the same ones the Award Winners chapter finds)." },

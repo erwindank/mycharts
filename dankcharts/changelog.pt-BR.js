@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Share your soundtrack film as a video for Instagram Stories":
+    ["Compartilhe o filme da sua trilha sonora como vídeo para os stories do Instagram",
+     "O filme de Sua Trilha Sonora tem um botão Compartilhar. Escolha os slides que quiser (os melhores já vêm marcados; toque para incluir ou tirar, use ‹ › ou arraste para mudar a ordem), escolha Curto ou Normal, e Criar vídeo transforma tudo em um MP4 no tamanho 9:16 dos stories do Instagram, que começa com o logo animado do dankcharts.fm e fica abaixo dos 60 segundos do Instagram. No celular, Compartilhar vídeo abre o menu de compartilhar para você postar direto no seu story; no computador ele é baixado. O vídeo não tem som por causa dos direitos das músicas, então o painel diz qual música colocar com o adesivo de música do Instagram, com um botão Copiar. Você também pode salvar o slide em que estava, ou todos os escolhidos, como imagens. Sua escolha fica guardada para cada período."],
   "Five more tracks in your soundtrack film":
     ["Mais cinco faixas no filme da sua trilha sonora",
      "O filme de Sua Trilha Sonora ganhou cinco faixas, cada uma só quando há algo a contar: o gênero do seu filme (pelos gêneros das músicas que você ouviu, também usados na descrição do filme), cenas-chave (seus maiores marcos de reproduções do período, seus e dos seus artistas), ouro e platina (músicas que ganharam um disco no período), a escolha da crítica (o álbum com sua nota mais alta que você ouviu, pelas suas próprias avaliações) e os vencedores de prêmios da sua trilha sonora (os mesmos que o capítulo de prêmios encontra)."],

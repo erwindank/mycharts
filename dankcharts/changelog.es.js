@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Share your soundtrack film as a video for Instagram Stories":
+    ["Comparte la película de tu banda sonora como vídeo para las historias de Instagram",
+     "La película de Tu Banda Sonora tiene un botón Compartir. Elige las diapositivas que quieras (las mejores ya están marcadas; toca para añadir o quitar, usa ‹ › o arrastra para cambiar el orden), elige Corto o Normal, y Crear vídeo las convierte en un MP4 con el tamaño 9:16 de las historias de Instagram, que empieza con el logo animado de dankcharts.fm y dura menos de los 60 segundos de Instagram. En el móvil, Compartir vídeo abre el menú para compartir y puedes subirlo directo a tu historia; en el ordenador se descarga. El vídeo no tiene sonido por los derechos de las canciones, así que el panel te dice qué canción añadir con el sticker de música de Instagram, con un botón Copiar. También puedes guardar la diapositiva en la que estabas, o todas las que elegiste, como imágenes. Tu selección se recuerda para cada periodo."],
   "Five more tracks in your soundtrack film":
     ["Cinco pistas más en la película de tu banda sonora",
      "La película de Tu Banda Sonora suma cinco pistas, cada una solo cuando hay algo que contar: el género de tu película (según los géneros de las canciones que escuchaste, que también se usan en la descripción de la película), escenas clave (tus mayores hitos de reproducciones del periodo, tuyos y de tus artistas), oro y platino (canciones que ganaron una placa en el periodo), la elección de la crítica (el álbum con tu mejor nota que escuchaste, según tus propias valoraciones) y los ganadores de premios de tu banda sonora (los mismos que encuentra el capítulo de premios)."],

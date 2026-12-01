@@ -982,6 +982,7 @@
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 13v6.5h14V13"/></svg>',
   };
   let P = null;   // { D, slides, i, t, playing, hold, last, raf, lastFocus }
   const dur = s => s.id === 'intro' ? 3.2 : s.id === 'credits' ? 8 : s.long ? 6.5 : 5.2;
@@ -1004,7 +1005,7 @@
             <button type="button" class="sf-ib" data-sf="close"></button>
           </div>
         </div>
-        <div class="sf-bottom"><button type="button" class="sf-act" data-sf="act" hidden></button></div>
+        <div class="sf-bottom"><button type="button" class="sf-act" data-sf="act" hidden></button><button type="button" class="sf-share-btn" data-sf="share"></button></div>
       </div>`;
     document.body.appendChild(ov);
     const frame = ov.querySelector('.sf-frame');
@@ -1029,6 +1030,7 @@
     ov.addEventListener('click', e => { if (e.target === ov) sfClose(); });
     ov.querySelector('[data-sf="pause"]').addEventListener('click', togglePlay);
     ov.querySelector('[data-sf="close"]').addEventListener('click', sfClose);
+    ov.querySelector('[data-sf="share"]').addEventListener('click', () => sfShareOpen());
     ov.querySelector('[data-sf="act"]').addEventListener('click', () => { const s = P && P.slides[P.i]; if (s && s.action) { P.playing = false; syncPaused(); s.action.run(); } });
     return ov;
   }
@@ -1036,6 +1038,17 @@
     if (!P) return;
     // let a pop-up opened on top (the playlist picker) keep its keys
     if (e.target && e.target.closest && !e.target.closest('#sfStory') && e.target !== document.body) return;
+    const sh = document.querySelector('#sfStory .sf-share');
+    if (sh && !sh.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); sfShareClose(); }
+      else if (e.key === 'Tab') {
+        const f = [...sh.querySelectorAll('button:not([disabled]), video, [data-mv]')].filter(x => x.offsetParent !== null);
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+      return;
+    }
     if (e.key === 'Escape') { e.preventDefault(); sfClose(); }
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
@@ -1085,6 +1098,9 @@
     const s = P.slides[P.i];
     if (P.playing && !P.hold) { P.t += dt; if (P.t >= dur(s)) next(); }
     if (!P) return;
+    const shp = document.querySelector('#sfStory .sf-share');
+    if (shp && !shp.hidden) { P.raf = requestAnimationFrame(frameLoop); return; }
+    if (!P) return;
     const ov = document.getElementById('sfStory'), c = ov.querySelector('.sf-canvas');
     if (P.shown !== P.i) { P.shown = P.i; sync(); }   // the buttons and the line on top follow the track
     drawSlide(c.getContext('2d'), P.slides[P.i], P.t, c.width / W);
@@ -1100,6 +1116,7 @@
     const ov = el();
     P = { D, slides: sfBuildSlides(D), i: 0, t: 0, playing: true, hold: false, last: 0, raf: 0, lastFocus: document.activeElement };
     ov.querySelector('[data-sf="close"]').innerHTML = ICO.close;
+    ov.querySelector('[data-sf="share"]').innerHTML = ICO.share + '<span>' + esc(t('sf_share')) + '</span>';
     ov.querySelector('[data-sf="close"]').setAttribute('aria-label', t('set_close'));
     ov.hidden = false;
     document.body.classList.add('sf-open');
@@ -1111,6 +1128,7 @@
     P.raf = requestAnimationFrame(frameLoop);
   }
   function sfClose() {
+    if (document.querySelector('#sfStory .sf-share:not([hidden])')) sfShareClose();
     const ov = document.getElementById('sfStory');
     if (ov) ov.hidden = true;
     document.body.classList.remove('sf-open');
@@ -1131,9 +1149,354 @@
     sync(); syncPaused();
   }
 
+
+  /* ════════════════════════════════════════════════════════════════════
+     SHARE IT — pick your slides, Short / Normal, make the video (MP4,
+     1080 × 1920, under 60 s, for Instagram Stories), save one slide or
+     all of them as pictures. The panel opens over the story (✈ Share).
+     ════════════════════════════════════════════════════════════════════ */
+  const PER = { short: 2.5, normal: 4 };            // seconds a slide stays in the video
+  const INTRO_S = 2.4, END_S = 1.8, CREDITS_X = 1.6, MAX_S = 60, FPS = 30;
+  const MUXER_SRC = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js';
+  const S = { picks: [], speed: 'normal', job: null, file: null, slideFile: null, imgFiles: null };
+
+  // the closing frame the video always ends on
+  const END = { id: 'end', name: 'dankcharts.fm', draw: (g, tt) => {
+    g.fillStyle = '#07090f'; g.fillRect(0, 0, W, H);
+    const rg = g.createRadialGradient(540, 820, 0, 540, 820, 900); rg.addColorStop(0, '#1c2350'); rg.addColorStop(1, '#07090f00');
+    g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    drawLogo(g, 540 - 0.672 * 300 / 2, 600, 300, tt, { eq: RM ? 0 : 1 });
+    drawWordmark(g, 540, 1080, 96, ap(tt, 0.1));
+    T(g, t('sf_end_line'), 540, 1220, { size: 50, w: 500, f: F.s, align: 'center', a: ap(tt, 0.3), c: 'rgba(255,255,255,.8)', maxW: 900 });
+    grain(g, tt);
+  } };
+
+  const pickKeyLS = () => 'dc_sf_picks_' + (P ? P.D.id + '_' + P.D.label : '');
+  function loadPicks() {
+    let v = null; try { v = JSON.parse(localStorage.getItem(pickKeyLS()) || 'null'); } catch (e) {}
+    const ids = P.slides.map(s => s.id);
+    S.picks = (Array.isArray(v) ? v : P.slides.filter(s => s.best).map(s => s.id)).filter(id => ids.includes(id) && id !== 'intro');
+    try { S.speed = localStorage.getItem('dc_sf_speed') === 'short' ? 'short' : 'normal'; } catch (e) {}
+  }
+  function savePicks() { try { localStorage.setItem(pickKeyLS(), JSON.stringify(S.picks)); localStorage.setItem('dc_sf_speed', S.speed); } catch (e) {} }
+  const slideById = id => P.slides.find(s => s.id === id);
+  const secOf = id => PER[S.speed] * (id === 'credits' ? CREDITS_X : 1);
+  const totalLen = () => INTRO_S + S.picks.reduce((a, id) => a + secOf(id), 0) + END_S;
+  const fileBase = () => (P.D.film.title + ' - ' + P.D.label).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() || 'soundtrack';
+
+  // the panel
+  function panel() {
+    const ov = document.getElementById('sfStory');
+    let p = ov.querySelector('.sf-share');
+    if (p) return p;
+    p = document.createElement('div');
+    p.className = 'sf-share'; p.hidden = true;
+    p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
+    ov.appendChild(p);
+    p.addEventListener('click', onPanelClick);
+    p.addEventListener('dragstart', e => { const b = e.target.closest('.sf-th'); if (b) { S.drag = b.dataset.id; b.classList.add('is-drag'); } });
+    p.addEventListener('dragend', e => { const b = e.target.closest('.sf-th'); if (b) b.classList.remove('is-drag'); });
+    p.addEventListener('dragover', e => { if (S.drag) e.preventDefault(); });
+    p.addEventListener('drop', e => {
+      e.preventDefault(); const b = e.target.closest('.sf-th'); if (!b || !S.drag) return;
+      const to = S.picks.indexOf(b.dataset.id); if (to < 0 || b.dataset.id === S.drag) { S.drag = null; return; }
+      S.picks = S.picks.filter(x => x !== S.drag); S.picks.splice(to, 0, S.drag); S.drag = null; savePicks(); drawThumbs(); syncLen();
+    });
+    return p;
+  }
+  function sfShareOpen() {
+    if (!P) return;
+    P.playing = false; syncPaused();
+    loadPicks();
+    S.file = null; S.slideFile = null; S.imgFiles = null;
+    const p = panel(), D = P.D, cur = P.slides[P.i];
+    const song = D.topSongs[0];
+    p.innerHTML = `
+      <div class="sf-sh-in">
+        <div class="sf-sh-head">
+          <h2 class="sf-sh-title">${esc(t('sf_share_title'))}</h2>
+          <button type="button" class="sf-ib" data-sh="close" aria-label="${esc(t('set_close'))}">${ICO.close}</button>
+        </div>
+        <p class="sf-sh-hint">${esc(t('sf_share_hint'))}</p>
+        <div class="sf-sh-thumbs" role="list"></div>
+        <div class="sf-sh-box">
+          <div class="sf-sh-row"><span>${esc(t('sf_speed'))}</span>
+            <div class="sf-seg" role="group" aria-label="${esc(t('sf_speed'))}">
+              <button type="button" data-sh="speed" data-v="short">${esc(t('sf_speed_short'))}</button>
+              <button type="button" data-sh="speed" data-v="normal">${esc(t('sf_speed_normal'))}</button>
+            </div></div>
+          <div class="sf-sh-row"><span>${esc(t('sf_length'))}</span><b class="sf-sh-len"></b></div>
+          <div class="sf-meter"><b></b></div>
+          <p class="sf-sh-warn" hidden></p>
+          <button type="button" class="sf-btn sf-btn-main" data-sh="make">${esc(t('sf_make_video'))}</button>
+          <div class="sf-vid" hidden>
+            <canvas class="sf-vid-canvas" width="270" height="480"></canvas>
+            <video class="sf-vid-video" playsinline controls loop hidden></video>
+            <div class="sf-prog"><b></b></div>
+            <p class="sf-vid-note" aria-live="polite"></p>
+            <div class="sf-sh-row sf-vid-acts" hidden>
+              <button type="button" class="sf-btn sf-btn-main" data-sh="sharevid">${esc(t('sf_share_video'))}</button>
+            </div>
+            <button type="button" class="sf-btn" data-sh="cancel">${esc(t('sf_cancel'))}</button>
+          </div>
+          <div class="sf-music">
+            <b>${esc(t('sf_music_title'))}</b>
+            <span>${esc(t('sf_music_hint'))}</span>
+            <div class="sf-sh-row"><code class="sf-music-q">${esc(song[0] + ' ' + song[1])}</code><button type="button" class="sf-btn" data-sh="copy">${esc(t('sf_copy'))}</button></div>
+          </div>
+          <div class="sf-sh-row sf-sh-more">
+            <button type="button" class="sf-btn" data-sh="slide">${esc(t('sf_save_slide', { n: cur.name }))}</button>
+            <button type="button" class="sf-btn" data-sh="images">${esc(t('sf_save_images'))}</button>
+          </div>
+        </div>
+      </div>`;
+    p.hidden = false;
+    p.querySelector('[data-sh="close"]').focus();
+    drawThumbs(); syncLen();
+    prepSlide(cur);
+    // redraw the thumbnails as the pictures come in
+    let tries = 0; const iv = setInterval(() => { tries++; if (!P || p.hidden || tries > 20) { clearInterval(iv); return; } drawThumbs(); if (!_busy && !_queue.length) clearInterval(iv); }, 800);
+  }
+  function sfShareClose() {
+    const p = document.querySelector('#sfStory .sf-share');
+    if (S.job) S.job.cancel = true;
+    if (p) { p.hidden = true; const v = p.querySelector('.sf-vid-video'); if (v && v.src) { URL.revokeObjectURL(v.src); v.removeAttribute('src'); } }
+    document.querySelector('#sfStory [data-sf="share"]')?.focus();
+  }
+  function drawThumbs() {
+    const box = document.querySelector('#sfStory .sf-sh-thumbs'); if (!box || !P) return;
+    const order = [P.slides[0], ...S.picks.map(slideById), ...P.slides.filter(s => s.id !== 'intro' && !S.picks.includes(s.id))];
+    const off = drawThumbs.off || (drawThumbs.off = Object.assign(document.createElement('canvas'), { width: 270, height: 480 }));
+    box.innerHTML = '';
+    order.forEach(s => {
+      const on = s.id === 'intro' || S.picks.includes(s.id), idx = S.picks.indexOf(s.id);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sf-th' + (on ? ' is-on' : '') + (s.id === 'intro' ? ' is-fixed' : '');
+      b.dataset.id = s.id; b.draggable = on && s.id !== 'intro'; b.setAttribute('role', 'listitem');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', s.name);
+      const c = document.createElement('canvas'); c.width = 135; c.height = 240;
+      drawSlide(off.getContext('2d'), s, 99, off.width / W);
+      c.getContext('2d').drawImage(off, 0, 0, 135, 240);
+      b.appendChild(c);
+      b.insertAdjacentHTML('beforeend', `<span class="sf-th-tick">${s.id === 'intro' ? 1 : on ? idx + 2 : ''}</span><span class="sf-th-name">${esc(s.name)}</span>` +
+        (on && s.id !== 'intro' ? `<span class="sf-th-mv"><span data-mv="-1" role="button" aria-label="${esc(t('sf_earlier'))}">‹</span><span data-mv="1" role="button" aria-label="${esc(t('sf_later'))}">›</span></span>` : ''));
+      box.appendChild(b);
+    });
+  }
+  function syncLen() {
+    const p = document.querySelector('#sfStory .sf-share'); if (!p) return;
+    const len = totalLen(), over = len > MAX_S;
+    p.querySelector('.sf-sh-len').textContent = t('sf_len_of', { n: len.toFixed(1), max: MAX_S });
+    p.querySelector('.sf-meter b').style.transform = `scaleX(${Math.min(1, len / MAX_S)})`;
+    p.querySelector('.sf-meter').classList.toggle('is-over', over);
+    const w = p.querySelector('.sf-sh-warn');
+    w.hidden = !over && S.picks.length > 0;
+    w.textContent = !S.picks.length ? t('sf_warn_none') : S.speed === 'normal' ? t('sf_warn_over') : t('sf_warn_over_short');
+    p.querySelectorAll('[data-sh="speed"]').forEach(b => { b.classList.toggle('is-on', b.dataset.v === S.speed); b.setAttribute('aria-pressed', b.dataset.v === S.speed); });
+    p.querySelector('[data-sh="make"]').disabled = over || !S.picks.length || !!S.job;
+  }
+  function onPanelClick(e) {
+    const th = e.target.closest('.sf-th');
+    if (th) {
+      if (th.dataset.id === 'intro') return;
+      const id = th.dataset.id, mv = e.target.closest('[data-mv]');
+      if (mv) { const i = S.picks.indexOf(id), j = i + +mv.dataset.mv; if (j >= 0 && j < S.picks.length) [S.picks[i], S.picks[j]] = [S.picks[j], S.picks[i]]; }
+      else if (S.picks.includes(id)) S.picks = S.picks.filter(x => x !== id);
+      else S.picks.push(id);
+      savePicks(); drawThumbs(); syncLen();
+      document.querySelector(`#sfStory .sf-th[data-id="${CSS.escape(id)}"]`)?.focus();
+      return;
+    }
+    const b = e.target.closest('[data-sh]'); if (!b) return;
+    const k = b.dataset.sh;
+    if (k === 'close') sfShareClose();
+    else if (k === 'speed') { S.speed = b.dataset.v; savePicks(); syncLen(); }
+    else if (k === 'make') makeVideo();
+    else if (k === 'cancel') { if (S.job) S.job.cancel = true; }
+    else if (k === 'sharevid') shareFiles(S.file ? [S.file] : null, b);
+    else if (k === 'copy') {
+      const q = document.querySelector('#sfStory .sf-music-q').textContent;
+      const done = () => { b.textContent = t('sf_copied'); setTimeout(() => { b.textContent = t('sf_copy'); }, 1800); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(q).then(done, () => {});
+    }
+    else if (k === 'slide') {
+      if (S.slideFile) shareFiles([S.slideFile], b);
+      else { b.disabled = true; prepSlide(P.slides[P.i]).then(() => { b.disabled = false; if (canShareFiles()) b.textContent = t('sf_tap_to_share'); else shareFiles([S.slideFile], b); }); }
+    }
+    else if (k === 'images') {
+      if (S.imgFiles) { shareFiles(S.imgFiles, b, true); return; }
+      b.disabled = true; b.textContent = t('sf_working');
+      prepImages().then(files => { S.imgFiles = files; b.disabled = false;
+        if (canShareFiles(files)) b.textContent = t('sf_tap_to_share'); else { b.textContent = t('sf_save_images'); shareFiles(files, b, true); } });
+    }
+  }
+
+  // ── files: share sheet on phones (needs a fresh tap: files are made
+  // ahead), a download everywhere else ──
+  // phones and tablets only: on a computer a download is what people expect
+  function canShareFiles(files) {
+    if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return false;
+    try { return !!(navigator.canShare && navigator.share && navigator.canShare({ files: files || [new File([''], 'x.png', { type: 'image/png' })] })); } catch (e) { return false; }
+  }
+  function download(blob, name) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  async function shareFiles(files, btn, zipWhenDownload) {
+    if (!files || !files.length) return;
+    if (canShareFiles(files)) {
+      // files only: extra title / text can hide Instagram Stories in the share sheet
+      try { await navigator.share({ files }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    if (files.length === 1 || !zipWhenDownload) { files.forEach(f => download(f, f.name)); return; }
+    try {
+      await ensureLazyLib('JSZip');
+      const zip = new window.JSZip(); files.forEach(f => zip.file(f.name, f));
+      download(await zip.generateAsync({ type: 'blob' }), fileBase() + '.zip');
+    } catch (e) { files.forEach(f => download(f, f.name)); }
+  }
+  function slideCanvas(s) {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    drawSlide(c.getContext('2d'), s, 99, 1);
+    return c;
+  }
+  const toFile = (c, name) => new Promise(res => c.toBlob(b => res(b ? new File([b], name, { type: 'image/png' }) : null), 'image/png'));
+  async function prepSlide(s) {
+    await waitPics(3000);
+    const n = String(P.slides.indexOf(s) + 1).padStart(2, '0');
+    S.slideFile = await toFile(slideCanvas(s), `${fileBase()} - ${n}.png`);
+  }
+  async function prepImages() {
+    await waitPics(6000);
+    const out = [], list = [P.slides[0], ...S.picks.map(slideById)];
+    for (let i = 0; i < list.length; i++) {
+      const f = await toFile(slideCanvas(list[i]), `${fileBase()} - ${String(i + 1).padStart(2, '0')}.png`);
+      if (f) out.push(f);
+    }
+    return out;
+  }
+  // the pictures still loading, given up to ms to arrive (the video and images wait for them)
+  function waitPics(ms) {
+    const until = Date.now() + ms;
+    return new Promise(res => { const tick = () => { if ((!_busy && !_queue.length) || Date.now() > until) res(); else setTimeout(tick, 150); }; tick(); });
+  }
+
+  // ── the video ──
+  function sequence() {
+    const seq = [{ s: P.slides[0], d: INTRO_S, k: 1.25 }];
+    S.picks.forEach(id => {
+      const s = slideById(id); if (!s) return;
+      const d = secOf(id);
+      // the credits roll gets its own pace so it finishes; the others run a bit faster on Short
+      seq.push({ s, d, k: id === 'credits' ? 7 / d : S.speed === 'short' ? 1.35 : 1 });
+    });
+    seq.push({ s: END, d: END_S, k: 1 });
+    return seq;
+  }
+  function at(seq, sec) {
+    let acc = 0;
+    for (const x of seq) { if (sec < acc + x.d) return { x, lt: sec - acc }; acc += x.d; }
+    const x = seq[seq.length - 1]; return { x, lt: x.d };
+  }
+  async function makeVideo() {
+    const p = document.querySelector('#sfStory .sf-share'); if (!p || S.job) return;
+    const box = p.querySelector('.sf-vid'), prev = p.querySelector('.sf-vid-canvas'), vid = p.querySelector('.sf-vid-video');
+    const note = p.querySelector('.sf-vid-note'), bar = p.querySelector('.sf-prog b');
+    box.hidden = false; prev.hidden = false; vid.hidden = true; p.querySelector('.sf-vid-acts').hidden = true;
+    p.querySelector('[data-sh="cancel"]').hidden = false;
+    if (vid.src) { URL.revokeObjectURL(vid.src); vid.removeAttribute('src'); }
+    S.file = null;
+    const job = S.job = { cancel: false };
+    syncLen();
+    note.textContent = t('sf_vid_pics');
+    await waitPics(8000);
+    const seq = sequence(), total = seq.reduce((a, x) => a + x.d, 0), frames = Math.round(total * FPS);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), pg = prev.getContext('2d');
+    const progress = f => { bar.style.transform = `scaleX(${f})`; };
+    let blob = null, err = null;
+    try {
+      blob = await encodeWebCodecs(c, g, seq, frames, job, (i) => {
+        progress(i / frames); note.textContent = t('sf_vid_making', { p: Math.round(i / frames * 100) });
+        if (i % 3 === 0) pg.drawImage(c, 0, 0, prev.width, prev.height);
+      });
+    } catch (e) { err = e; }
+    if (!blob && !job.cancel) {
+      // no WebCodecs here: record the canvas as it plays (takes the video's own length)
+      try {
+        blob = await recordRealtime(c, g, seq, total, job, (sec) => {
+          progress(sec / total); note.textContent = t('sf_vid_recording', { s: Math.ceil(total - sec) });
+          pg.drawImage(c, 0, 0, prev.width, prev.height);
+        });
+      } catch (e) { err = e; }
+    }
+    S.job = null;
+    p.querySelector('[data-sh="cancel"]').hidden = true;
+    syncLen();
+    if (job.cancel) { note.textContent = t('sf_vid_cancelled'); progress(0); return; }
+    if (!blob) { note.textContent = t('sf_vid_failed'); if (err) console.warn('soundtrack video', err); return; }
+    const isMp4 = /mp4/.test(blob.type);
+    S.file = new File([blob], fileBase() + (isMp4 ? '.mp4' : '.webm'), { type: isMp4 ? 'video/mp4' : blob.type });
+    progress(1);
+    vid.src = URL.createObjectURL(blob); vid.hidden = false; prev.hidden = true;
+    note.textContent = isMp4 ? t('sf_vid_done', { s: Math.round(total), mb: (blob.size / 1e6).toFixed(1) }) : t('sf_vid_webm');
+    const acts = p.querySelector('.sf-vid-acts'); acts.hidden = false;
+    acts.querySelector('[data-sh="sharevid"]').textContent = canShareFiles([S.file]) ? t('sf_share_video') : t('sf_download_video');
+  }
+  // WebCodecs (Chrome, Edge, Safari 16.4+, Firefox 130+): frame by frame, faster than real time, always MP4
+  async function encodeWebCodecs(c, g, seq, frames, job, onFrame) {
+    if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
+    let codec = null;
+    for (const cand of ['avc1.640028', 'avc1.4d0028', 'avc1.42003e', 'avc1.42002a']) {
+      try { const r = await VideoEncoder.isConfigSupported({ codec: cand, width: W, height: H, bitrate: 8e6, framerate: FPS }); if (r && r.supported) { codec = cand; break; } } catch (e) {}
+    }
+    if (!codec) return null;
+    if (typeof LAZY_LIB_SRC !== 'undefined' && !LAZY_LIB_SRC.Mp4Muxer) LAZY_LIB_SRC.Mp4Muxer = MUXER_SRC;
+    const M = await ensureLazyLib('Mp4Muxer');
+    if (!M || !M.Muxer) return null;
+    const target = new M.ArrayBufferTarget();
+    const muxer = new M.Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
+    let fail = null;
+    const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { fail = e; } });
+    enc.configure({ codec, width: W, height: H, bitrate: 8e6, framerate: FPS, avc: { format: 'avc' } });
+    for (let i = 0; i < frames; i++) {
+      if (job.cancel || fail) break;
+      const { x, lt } = at(seq, i / FPS);
+      drawSlide(g, x.s, lt * x.k, 1);
+      const fr = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+      enc.encode(fr, { keyFrame: i % (FPS * 2) === 0 }); fr.close();
+      if (i % 6 === 0) { onFrame(i); await new Promise(r => setTimeout(r, 0)); }
+      while (enc.encodeQueueSize > 8 && !fail) await new Promise(r => setTimeout(r, 4));
+    }
+    if (job.cancel) { try { enc.close(); } catch (e) {} return null; }
+    if (fail) { try { enc.close(); } catch (e) {} throw fail; }
+    await enc.flush(); enc.close(); muxer.finalize();
+    return new Blob([target.buffer], { type: 'video/mp4' });
+  }
+  // MediaRecorder fallback: plays the video into the recorder in real time
+  function recordRealtime(c, g, seq, total, job, onTick) {
+    return new Promise((resolve, reject) => {
+      if (!window.MediaRecorder || !c.captureStream) { resolve(null); return; }
+      const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } });
+      let rec; const chunks = [];
+      try { rec = new MediaRecorder(c.captureStream(FPS), mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : undefined); } catch (e) { reject(e); return; }
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => resolve(job.cancel || !chunks.length ? null : new Blob(chunks, { type: (rec.mimeType || mime || 'video/webm').split(';')[0] }));
+      rec.start(250);
+      const t0 = performance.now();
+      const step = () => {
+        const sec = (performance.now() - t0) / 1000;
+        if (job.cancel || sec >= total) { if (rec.state !== 'inactive') rec.stop(); return; }
+        const { x, lt } = at(seq, sec); drawSlide(g, x.s, lt * x.k, 1); onTick(sec);
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
   window.sfOpen = sfOpen;
   window.sfClose = sfClose;
   window.sfOnLanguageChange = sfOnLanguageChange;
   // for later steps (picker, video) and for tests
-  window._sf = { buildData: sfBuildData, buildSlides: sfBuildSlides, drawSlide, wantPics: sfWantPics, W, H, state: () => P };
+  window._sf = { buildData: sfBuildData, buildSlides: sfBuildSlides, drawSlide, wantPics: sfWantPics, W, H, state: () => P, share: S, openShare: sfShareOpen };
 })();
