@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 552;
+const DC_CL_I18N_V = 553;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-01', t: 'change', a: 'soundtrack',
+    title: "Pick your soundtrack film's title",
+    detail: "Your soundtrack film is now named after its main theme, the way films are named after a song, instead of a song title joined to a mood word. In the Share panel, Film title lets you switch to \"The Year of\" your lead artist, a title from when you listen most (like After Dark), or type your own. The title shows on the title card, the soundtrack album, the credits, the video and the playlist, and your choice is remembered for each period." },
   { d: '2026-12-01', t: 'feature', a: 'soundtrack',
     title: "Soundtrack season: your year's film, front and center",
     detail: "From 1 December to 15 January the chart pages open with a banner for your year's soundtrack film (your year so far in December, the full year from 1 January), with a Play button that opens Your Soundtrack and starts the film. On days 1 to 5 of every month a smaller banner does the same for the month that just ended. Close a banner with × and it stays closed on this device. During the season Soundtrack also gets its own tab in the top bar and a dot in the More menu. The Play button now leads the Your Soundtrack toolbar and says what it plays (\"Play your 2026 soundtrack\", \"…so far\" while the year is still going). The \"Soundtrack is ready\" notifications now start the film, and in December a new one tells you your year so far is ready." },

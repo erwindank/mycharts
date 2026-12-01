@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Pick your soundtrack film's title":
+    ["Escolhe o título do filme da tua banda sonora",
+     "O filme da tua banda sonora tem agora o nome do tema principal, como os filmes que levam o nome de uma música, em vez de um título de música junto a uma palavra de ambiente. No painel Partilhar, Título do filme deixa-te mudar para \"O ano de\" o teu protagonista, um título de quando ouves mais (como Depois de escurecer) ou escrever o teu. O título aparece no cartaz, no álbum da banda sonora, nos créditos, no vídeo e na playlist, e a tua escolha fica guardada para cada período."],
   "Soundtrack season: your year's film, front and center":
     ["Temporada das bandas sonoras: o filme do teu ano em destaque",
      "De 1 de dezembro a 15 de janeiro, as páginas das tabelas abrem com um aviso do filme da banda sonora do teu ano (o teu ano até agora em dezembro, o ano completo a partir de 1 de janeiro), com um botão Reproduzir que abre Sua Trilha Sonora e começa o filme. Do dia 1 ao 5 de cada mês, um aviso mais pequeno faz o mesmo com o mês que acabou. Fecha um aviso com o × e fica fechado neste dispositivo. Durante a temporada, Trilha Sonora tem também o seu próprio separador na barra de cima e um ponto no menu Mais. O botão Reproduzir abre agora a barra de Sua Trilha Sonora e diz o que toca (\"Reproduzir a banda sonora de 2026\", \"…até agora\" enquanto o ano não acaba). As notificações de \"a tua Trilha Sonora está pronta\" começam agora o filme, e em dezembro uma nova avisa-te que o teu ano até agora está pronto."],

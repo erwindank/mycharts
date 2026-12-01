@@ -85,6 +85,8 @@
     return best ? [best, n] : null;
   }
 
+  // where a period's chosen film title is kept (this device)
+  const sfTitleKey = D => 'dc_sf_title_' + D.id + '_' + (D.id === 'all' ? 'all' : D.id === 'year' ? stYear : stYear + '-' + stMonth);
   function sfBuildData() {
     const per = stPeriodType === 'alltime' ? 'all' : stPeriodType;   // year | month | all
     const plays = stGetPeriodPlays().slice().sort((a, b) => a.date - b.date);
@@ -318,9 +320,20 @@
     const kind = (D.loyal && D.loyal.n === D.loyal.of) || topShare > 0.09 ? 'loyal' : per !== 'all' && discShare > 0.3 ? 'explorer' : (D.streak && D.streak.songDays >= 5) ? 'replay' : 'mixer';
     D.role = { title: t('sf_role', { a: t('sf_trait_' + time), b: t('sf_kind_' + kind) }),
       traits: [t('sf_tr_' + time), t('sf_tr_' + kind), D.disc ? t('sf_tr_finds', { n: fmt(D.disc.count) }) : t('sf_tr_artists', { n: fmt(D.artists) })] };
-    const main = cleanTitle(D.topSongs[0][0]);
+    // The film's title (2026-12-01: "song & mood word" read like a mash-up).
+    // Like a real film named after a song, it defaults to the main theme;
+    // the Share panel offers the lead artist, the time-of-day mood, or your
+    // own words, remembered per period (sfTitleKey).
+    D.titles = [
+      { k: 'song', text: cleanTitle(D.topSongs[0][0]) },
+      { k: 'artist', text: t('sf_title_of_' + per, { a: D.topArtists[0][0] }) },
+      { k: 'mood', text: t('sf_title_mood_' + time) },
+    ];
+    let pick = null; try { pick = JSON.parse(localStorage.getItem(sfTitleKey(D)) || 'null'); } catch (e) {}
+    D.titleKind = pick && (pick.k === 'custom' ? pick.text : D.titles.some(x => x.k === pick.k)) ? pick.k : 'song';
+    D.titleCustom = pick && pick.k === 'custom' ? String(pick.text || '').slice(0, 60) : '';
     D.film = {
-      title: main.length > 22 ? t('sf_film_title_artist', { a: D.topArtists[0][0], b: t('sf_mood_' + time) }) : t('sf_film_title', { a: main, b: t('sf_mood_' + time) }),
+      title: D.titleKind === 'custom' ? D.titleCustom : D.titles.find(x => x.k === D.titleKind).text,
       genre: D.genres ? t('sf_genre_g', { a: t('sf_gmood_' + time), g: D.genres[0][0].toLowerCase(), b: t('sf_gkind_' + kind) }) : t('sf_genre', { a: t('sf_gmood_' + time), b: t('sf_gkind_' + kind) }),
       tagline: t('sf_tagline_' + per, { n: fmt(plays.length) }),
     };
@@ -1218,6 +1231,14 @@
           <button type="button" class="sf-ib" data-sh="close" aria-label="${esc(t('set_close'))}">${ICO.close}</button>
         </div>
         <p class="sf-sh-hint">${esc(t('sf_share_hint'))}</p>
+        <div class="sf-sh-title-row">
+          <span class="sf-sh-lbl">${esc(t('sf_title_label'))}</span>
+          <div class="sf-chips" role="group" aria-label="${esc(t('sf_title_label'))}">
+            ${D.titles.map(x => `<button type="button" class="sf-chip" data-sh="title" data-k="${x.k}">${esc(x.text)}</button>`).join('')}
+            <button type="button" class="sf-chip" data-sh="title" data-k="custom">${esc(t('sf_title_own'))}</button>
+          </div>
+          <input type="text" class="sf-title-in" maxlength="60" placeholder="${esc(t('sf_title_own_ph'))}" value="${esc(D.titleCustom)}" aria-label="${esc(t('sf_title_own'))}" hidden>
+        </div>
         <div class="sf-sh-thumbs" role="list"></div>
         <div class="sf-sh-box">
           <div class="sf-sh-row"><span>${esc(t('sf_speed'))}</span>
@@ -1252,7 +1273,10 @@
       </div>`;
     p.hidden = false;
     p.querySelector('[data-sh="close"]').focus();
-    drawThumbs(); syncLen();
+    drawThumbs(); syncLen(); syncTitle();
+    const tin = p.querySelector('.sf-title-in');
+    tin.addEventListener('input', () => setTitle('custom', tin.value));
+    tin.addEventListener('keydown', e => e.stopPropagation());   // typing never moves the story
     prepSlide(cur);
     // redraw the thumbnails as the pictures come in
     let tries = 0; const iv = setInterval(() => { tries++; if (!P || p.hidden || tries > 20) { clearInterval(iv); return; } drawThumbs(); if (!_busy && !_queue.length) clearInterval(iv); }, 800);
@@ -1311,6 +1335,10 @@
     const k = b.dataset.sh;
     if (k === 'close') sfShareClose();
     else if (k === 'speed') { S.speed = b.dataset.v; savePicks(); syncLen(); }
+    else if (k === 'title') {
+      if (b.dataset.k === 'custom') { const tin = document.querySelector('#sfStory .sf-title-in'); tin.hidden = false; tin.focus(); setTitle('custom', tin.value); }
+      else setTitle(b.dataset.k);
+    }
     else if (k === 'make') makeVideo();
     else if (k === 'cancel') { if (S.job) S.job.cancel = true; }
     else if (k === 'sharevid') shareFiles(S.file ? [S.file] : null, b);
@@ -1329,6 +1357,25 @@
       prepImages().then(files => { S.imgFiles = files; b.disabled = false;
         if (canShareFiles(files)) b.textContent = t('sf_tap_to_share'); else { b.textContent = t('sf_save_images'); shareFiles(files, b, true); } });
     }
+  }
+
+  // A new film title: saved for the period, every track that shows it redrawn
+  function setTitle(k, text) {
+    const D = P.D;
+    D.titleKind = k;
+    if (k === 'custom') D.titleCustom = String(text || '').slice(0, 60);
+    const title = k === 'custom' ? (D.titleCustom.trim() || D.titles[0].text) : D.titles.find(x => x.k === k).text;
+    D.film.title = title;
+    try { localStorage.setItem(sfTitleKey(D), JSON.stringify(k === 'custom' ? { k, text: D.titleCustom } : { k })); } catch (e) {}
+    const i = P.i; P.slides = sfBuildSlides(D); P.i = Math.min(i, P.slides.length - 1);
+    S.file = null; S.slideFile = null; S.imgFiles = null;   // made with the old title
+    sync(); syncTitle();
+    clearTimeout(setTitle.tm); setTitle.tm = setTimeout(drawThumbs, 250);
+  }
+  function syncTitle() {
+    const p = document.querySelector('#sfStory .sf-share'); if (!p || !P) return;
+    p.querySelectorAll('[data-sh="title"]').forEach(b => { const on = b.dataset.k === P.D.titleKind; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+    const tin = p.querySelector('.sf-title-in'); if (tin && P.D.titleKind === 'custom') tin.hidden = false;
   }
 
   // ── files: share sheet on phones (needs a fresh tap: files are made

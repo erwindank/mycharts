@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Pick your soundtrack film's title":
+    ["Elige el título de la película de tu banda sonora",
+     "La película de tu banda sonora ahora se llama como su tema principal, como las películas que llevan el nombre de una canción, en lugar de un título de canción unido a una palabra de ambiente. En el panel Compartir, Título de la película te deja cambiar a \"El año de\" tu protagonista, un título según cuándo escuchas más (como Cuando cae la noche) o escribir el tuyo. El título aparece en el cartel, el álbum de la banda sonora, los créditos, el vídeo y la playlist, y tu elección se recuerda para cada periodo."],
   "Soundtrack season: your year's film, front and center":
     ["Temporada de bandas sonoras: la película de tu año, bien a la vista",
      "Del 1 de diciembre al 15 de enero, las páginas de rankings empiezan con un aviso de la película de la banda sonora de tu año (tu año hasta ahora en diciembre, el año completo desde el 1 de enero), con un botón Reproducir que abre Tu Banda Sonora y empieza la película. Del día 1 al 5 de cada mes, un aviso más pequeño hace lo mismo con el mes que acaba de terminar. Si cierras un aviso con la ×, se queda cerrado en este dispositivo. Durante la temporada, Banda Sonora también tiene su propia pestaña en la barra superior y un punto en el menú Más. El botón Reproducir ahora encabeza la barra de Tu Banda Sonora y dice qué reproduce (\"Reproduce la banda sonora de 2026\", \"…hasta ahora\" mientras el año sigue). Las notificaciones de \"tu Banda Sonora está lista\" ahora empiezan la película, y en diciembre una nueva te avisa de que tu año hasta ahora ya está listo."],

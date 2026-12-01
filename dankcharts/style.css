@@ -35661,6 +35661,15 @@ body.sf-open { overflow: hidden; }
 .sf-music b { color: #fff; }
 .sf-music code { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; background: #1a2638; color: #fff; font-family: var(--font-mono, monospace); overflow-wrap: anywhere; user-select: all; }
 .sf-sh-more .sf-btn { flex: 1 1 200px; }
+/* the film title choice (story.js setTitle) */
+.sf-sh-title-row { display: grid; gap: 8px; }
+.sf-sh-lbl { color: #a9b6c9; font-size: 0.9rem; }
+.sf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sf-chip { border: 1px solid #2a3c57; background: #1a2638; color: #e8eef7; border-radius: 999px; padding: 7px 14px; font: 600 0.85rem var(--font-sans, sans-serif); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-chip.is-on { background: #ffbb33; border-color: #ffbb33; color: #1a1203; }
+.sf-chip:focus-visible, .sf-title-in:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sf-title-in { max-width: 420px; padding: 9px 12px; border-radius: 10px; border: 1px solid #2a3c57; background: #0c1320; color: #fff; font: 600 0.95rem var(--font-sans, sans-serif); }
+.sf-title-in[hidden] { display: none; }
 
 /* Soundtrack season (story.js sfSeasonRender): the banner on the chart
    tabs, the season tab in the top bar, the dot on More. */
