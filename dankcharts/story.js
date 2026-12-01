@@ -105,7 +105,11 @@
     D.songs = songMap.size; D.artists = artMap.size;
     D.minutes = Math.round(plays.length * 3.5);   // no song lengths in plays: ~3.5 min a play, shown as "about"
     D.topArtists = [...artMap].sort((a, b) => b[1] - a[1]).slice(0, 5);
-    D.topSongs = [...songMap.values()].sort((a, b) => b.n - a.n).slice(0, 5).map(s => [s.title, s.artist, s.n, s.album]);
+    const songsRanked = [...songMap.values()].sort((a, b) => b.n - a.n);
+    D.topSongs = songsRanked.slice(0, 5).map(s => [s.title, s.artist, s.n, s.album]);
+    // the soundtrack album's tracklist: your 12 most-played songs (2026-12-01; the
+    // month-by-month themes already have their own track)
+    D.albumTracks = songsRanked.slice(0, 12).map(s => [s.title, s.artist, s.album]);
 
     // albums, counted the way the albums chart does (roll-up, separated types left out)
     try {
@@ -967,13 +971,13 @@
       T(g, D.film.title, sx + 30, sy + ss - 90, { size: fit(g, D.film.title, 50, ss - 60), w: 800, maxW: ss - 60, lines: 1 });
       T(g, t('sf_ost', { p: D.label }).toUpperCase(), sx + 30, sy + ss - 40, { size: 20, w: 600, f: F.m, ls: '3px', c: '#ffbb33', maxW: ss - 60, lines: 1 });
       g.restore();
-      const n = D.scenes.length, two = n > 7, rows = two ? Math.ceil(n / 2) : n, step = Math.min(90, 640 / rows);
-      D.scenes.forEach((r, i) => {
+      const n = D.albumTracks.length, two = n > 7, rows = two ? Math.ceil(n / 2) : n, step = Math.min(90, 640 / rows);
+      D.albumTracks.forEach((r, i) => {
         const col = two && i >= rows ? 1 : 0, row = col ? i - rows : i;
         const x = 90 + col * 460, y = 1010 + row * step, a2 = ap(tt, 0.8 + i * 0.07, 0.3);
         T(g, String(i + 1).padStart(2, '0'), x, y, { size: 28, w: 600, f: F.m, c: '#ffbb33', a: a2 });
-        T(g, r[1], x + 60, y, { size: 34, w: 700, a: a2, maxW: two ? 380 : 840, lines: 1 });
-        T(g, r[2], x + 60, y + 34, { size: 24, w: 400, f: F.s, c: 'rgba(255,255,255,.65)', a: a2, maxW: two ? 380 : 840, lines: 1 });
+        T(g, r[0], x + 60, y, { size: 34, w: 700, a: a2, maxW: two ? 380 : 840, lines: 1 });
+        T(g, r[1], x + 60, y + 34, { size: 24, w: 400, f: F.s, c: 'rgba(255,255,255,.65)', a: a2, maxW: two ? 380 : 840, lines: 1 });
       });
     }, { best: true, long: true, action: { label: t('sf_save_playlist'), run: () => sfSaveAlbum(D) } });
 
@@ -1011,10 +1015,10 @@
     return S;
   }
 
-  // The soundtrack album → a playlist: one song per scene, in order (no repeats)
+  // The soundtrack album → a playlist: its tracklist, your top 12 songs
   function sfSaveAlbum(D) {
     const seen = new Set(), tracks = [];
-    D.scenes.forEach(r => { const k = (r[1] + '|' + r[2]).toLowerCase(); if (seen.has(k)) return; seen.add(k); tracks.push({ title: r[1], artist: r[2], album: r[3] || '' }); });
+    D.albumTracks.forEach(r => { const k = (r[0] + '|' + r[1]).toLowerCase(); if (seen.has(k)) return; seen.add(k); tracks.push({ title: r[0], artist: r[1], album: r[2] || '' }); });
     const name = t('sf_playlist_name', { t: D.film.title });
     if (typeof dcOpenPlaylistPicker !== 'function') return;
     dcOpenPlaylistPicker(tracks, name, name);
