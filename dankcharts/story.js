@@ -615,6 +615,13 @@
     const ta = D.topArtists[0], ts = D.topSongs[0];
     const kTs = picKey('s', ts[0], ts[1]);
     const tsSong = [ts[0], ts[1], ts[3]];   // the song of the period, for the music
+    // a screen about an artist plays that artist's most-played song of the period
+    // (2026-12-01, the user's ask); credits like "A & B" count for both
+    const artistSong = name => {
+      const want = String(name || '').toLowerCase();
+      const hit = D.allSongs.find(x => x.artist.toLowerCase() === want || splitArtists(x.artist).some(a => a.toLowerCase() === want));
+      return hit ? [hit.title, hit.artist, hit.album] : null;
+    };
 
     // Studio intro: the logo draws itself, the bars bounce, "presents"
     add('intro', t('sf_n_intro'), (g, tt) => {
@@ -710,7 +717,7 @@
       g.beginPath(); g.arc(540, 1070, 250, 0, 7); g.fillStyle = 'rgba(10,6,20,.88)'; g.fill();
       T(g, '?', 540, 1150, { size: 260, w: 800, align: 'center' }); g.restore();
       T(g, t('sf_who_q'), 540, 1480, { size: 58, w: 500, f: F.s, align: 'center', a: ap(tt, 1.5), maxW: 900 });
-    });
+    }, { song: artistSong(ta[0]) });
 
     add('star', nm('sf_n_star'), (g, tt) => {
       bg(g, tt, PALS[6]); rays(g, 540, 820, tt, '#fff');
@@ -721,9 +728,9 @@
       T(g, t('sf_lead').toUpperCase(), 540, 1250, { size: 40, w: 600, f: F.m, ls: '14px', align: 'center', a: ap(tt, 0.6), c: 'rgba(255,255,255,.8)' });
       const y1 = T(g, ta[0], 540, 1390, { size: fit(g, ta[0], 130, 900), w: 800, align: 'center', a: ap(tt, 0.7), maxW: 940, lines: 2 });
       T(g, t('sf_star_line', { n: fmt(ta[1]), p: Math.max(1, Math.round(ta[1] / D.plays * 100)) }), 540, y1 + 60, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), maxW: 860, c: 'rgba(255,255,255,.8)' });
-    }, { best: true, long: true });
+    }, { best: true, long: true, song: artistSong(ta[0]) });
 
-    if (D.topArtists.length >= 3) add('cast', nm('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true });
+    if (D.topArtists.length >= 3) add('cast', nm('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true, song: artistSong(ta[0]) });
 
     // Scene by scene: the heart of it — one theme song per month / week / year
     if (D.scenes.length >= 2) add('scenes', nm('sf_n_scenes'), (g, tt) => {
@@ -790,7 +797,7 @@
       g.save(); g.globalAlpha = ap(tt, 0.6, 0.6); cover(g, picKey('r', D.disc.best), 290, 760, 500, { round: true }); g.restore();
       const ys = T(g, t('sf_twist_since', { n: fmt(D.disc.plays) }), 540, 1400, { size: 58, w: 800, align: 'center', a: ap(tt, 1.0), maxW: 940, lines: 2 });
       T(g, D.id === 'all' ? t('sf_twist_of_all', { n: fmt(D.disc.count) }) : t('sf_twist_of', { n: fmt(D.disc.count), p: D.inP }), 540, ys + 60, { size: 42, w: 400, f: F.s, align: 'center', a: ap(tt, 1.2), c: 'rgba(255,255,255,.8)', maxW: 900 });
-    }, { best: true });
+    }, { best: true, song: artistSong(D.disc.best) });
 
     if (D.loyal) add('motif', t('sf_n_motif'), (g, tt) => {
       bg(g, tt, PALS[6]);
@@ -804,7 +811,7 @@
         g.beginPath(); g.arc(0, 0, sz / 2, 0, 7); g.fillStyle = D.loyal.on[i] ? '#ff6ad5' : 'rgba(255,255,255,.15)'; g.fill();
         T(g, l, 0, 12, { size: sz * 0.36, w: 700, f: F.m, align: 'center' }); g.restore();
       });
-    });
+    }, { song: artistSong(D.loyal.artist) });
 
     if (D.streak) add('replay', t('sf_n_replay'), (g, tt) => {
       bg(g, tt, PALS[7]);
