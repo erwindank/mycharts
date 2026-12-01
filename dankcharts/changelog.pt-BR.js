@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Play your year speaks about your life":
+    ["Reproduzir seu ano fala da sua vida",
+     "Reproduzir seu ano agora é a trilha sonora da sua vida, não um filme: onde seu ano começou, a música do seu ano, a voz do seu ano e as vozes que te fizeram companhia, como soou cada mês, o som do seu verão, suas madrugadas, o dia em que você não conseguiu parar, alguém novo, a música que você não conseguia largar, seu ano em música, quem você foi este ano, a trilha sonora do seu 2026 e um obrigado por ouvir no final. O nome da sua trilha sonora é escolhido pelo jeito que você ouviu (como Reincidente, Turno da noite ou \"Quase sempre Slayyyter\"), e em Compartilhar você pode escolher outro, seu álbum número 1 ou digitar o seu."],
   "Pick your soundtrack film's title":
     ["Escolha o título do filme da sua trilha sonora",
      "O filme da sua trilha sonora agora tem o nome do tema principal, como filmes que levam o nome de uma música, em vez de um título de música junto com uma palavra de clima. No painel Compartilhar, Título do filme deixa você trocar para \"O ano de\" seu protagonista, um título de quando você mais ouve (como Depois que escurece) ou digitar o seu. O título aparece no cartaz, no álbum da trilha sonora, nos créditos, no vídeo e na playlist, e sua escolha fica guardada para cada período."],
@@ -5007,11 +5010,11 @@ window.DC_CHANGELOG_I18N['pt-BR'] = {
 window.DC_CL_HIGHLIGHTS_I18N = window.DC_CL_HIGHLIGHTS_I18N || {};
 window.DC_CL_HIGHLIGHTS_I18N["pt-BR"] = {
   "soundtrack-film": {
-    title: "A trilha sonora do seu ano, como um filme para compartilhar",
-    intro: "Reproduzir seu ano em Sua Trilha Sonora agora é a trilha sonora de um filme estrelando você: seu ano, seu mês ou tudo, faixa por faixa.",
+    title: "Reproduza seu ano como a trilha sonora da sua vida",
+    intro: "Reproduzir seu ano em Sua Trilha Sonora agora percorre seu ano, seu mês ou toda a sua história como a trilha sonora da sua vida, faixa por faixa.",
     points: [
-      "Um cartaz com o título do seu ano, depois seu tema de abertura, seu tema principal, o elenco e seu ano cena a cena, uma música por mês.",
-      "Ele avança sozinho: toque para pular, segure para pausar. O álbum da trilha sonora pode ser salvo como playlist.",
+      "Onde seu ano começou, a música do seu ano, as vozes que te fizeram companhia e como soou cada mês.",
+      "Ele avança sozinho: toque para pular, segure para pausar. A trilha sonora do seu ano pode ser salva como playlist.",
       "Compartilhar transforma os slides que você escolher num vídeo para os stories do Instagram, com a abertura do dankcharts.fm primeiro.",
       "Até 15 de janeiro, um aviso nas paradas leva você direto ao seu 2026."
     ] },

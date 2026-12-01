@@ -1990,12 +1990,12 @@ window.GL_TEXT['pt-BR'] = {
     },
     soundtrack: {
       title: '{{t:nav_soundtrack}}',
-      promise: 'Um ano, um mês ou tudo o que você ouviu contado como uma história em capítulos, assistido como um filme e compartilhado como vídeo.',
+      promise: 'Um ano, um mês ou tudo o que você ouviu contado como uma história em capítulos, tocado faixa por faixa e compartilhado como vídeo.',
       scenes: {
         top: { title: 'Capítulo 1: o período', spots: {
           period: ['{{t:st_period_year}} / {{t:st_period_month}} / {{t:st_period_alltime}}', 'Qual história contar.'],
           nav: ['Qual', 'Vá para o ano ou mês anterior ou seguinte, ou clique no nome para escolher um.'],
-          story: ['{{t:st_story_play_all}}', 'Seu período contado como um filme, faixa por faixa, para assistir e compartilhar.'],
+          story: ['{{t:st_story_play_all}}', 'Seu período como a trilha sonora da sua vida, faixa por faixa, para assistir e compartilhar.'],
           replay: ['{{t:st_replay_title}}', 'Leva ao replay dos seus artistas top, semana a semana.'],
           share: ['{{t:st_share_btn}}', 'Cria uma imagem da sua trilha sonora.'],
           hero: ['O período', 'O nome, sobre um mural das capas que você ouviu.'],
@@ -2089,7 +2089,7 @@ window.GL_TEXT['pt-BR'] = {
           stop: ['{{t:st_replay_stop}}', 'Encerra o replay.']
         } },
         story: { title: '{{t:st_story_play_all}}', spots: {
-          bars: ['Faixas', 'Uma linha por faixa; elas enchem enquanto o filme avança sozinho.'],
+          bars: ['Faixas', 'Uma linha por faixa; elas enchem enquanto ele avança sozinho.'],
           pause: ['Pausar', 'Ou segure a tela. Espaço também.'],
           close: ['Fechar', 'Volta à página. Esc ou deslizar para baixo também.'],
           share: ['{{t:sf_share}}', 'Escolha slides e crie um vídeo para os stories do Instagram.']
@@ -2115,7 +2115,7 @@ window.GL_TEXT['pt-BR'] = {
         ] },
         story: { title: '{{t:st_story_play_all}}', slides: [
           'Aperte o botão de tocar no topo.',
-          'O filme avança sozinho, faixa por faixa.',
+          'Ele avança sozinho, faixa por faixa.',
           'Toque à direita para avançar e à esquerda para voltar; segure para pausar.',
           '{{t:sf_share}} cria um vídeo com os slides que você escolher. Feche quando quiser.'
         ] },
@@ -2204,7 +2204,7 @@ window.GL_TEXT['pt-BR'] = {
         q1: ['O que muda quando você clica num dos cinco números?',
           ['O período', 'A faixa embaixo deles', 'Seu tema'],
           'Cada número enche a faixa com o que ele conta: cada play, cada dia, cada artista e assim por diante.'],
-        q2: ['Como você assiste ao seu ano como um filme?',
+        q2: ['Como você toca seu ano faixa por faixa?',
           ['Rolando rápido', 'Abrindo {{t:st_card_title}}', 'Apertando o botão de tocar no topo'],
           '{{t:st_story_play_all}} toca em tela cheia, faixa por faixa.'],
         q3: ['Onde você vê como é um artista que acabou de encontrar?',
@@ -2212,7 +2212,7 @@ window.GL_TEXT['pt-BR'] = {
           'Cada bolha abre a história daquele artista: como você o encontrou, os plays e sua próxima meta.']
       },
       tips: [
-        '{{t:st_story_play_all}} transforma seu ano num filme, faixa por faixa, e {{t:sf_share}} faz dele um vídeo para os stories do Instagram.',
+        '{{t:st_story_play_all}} toca seu ano como a trilha sonora da sua vida, faixa por faixa, e {{t:sf_share}} faz dele um vídeo para os stories do Instagram.',
         'Em {{t:st_discoveries_title}}, clique numa bolha para ver como você encontrou aquele artista: a música, o dia e o que tocava logo antes.',
         'Clique em {{t:st_stat_peak_day}} no capítulo 1 e a faixa mostra cada música do seu dia mais ouvido.',
         '{{t:st_replay_title}} põe seus 5 artistas top para correr pelo ano, semana a semana.',

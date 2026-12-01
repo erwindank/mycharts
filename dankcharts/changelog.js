@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 553;
+const DC_CL_I18N_V = 555;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -107,11 +107,11 @@ const DC_CL_AREAS = {
    ------------------------------------------------------------------------- */
 const DC_CL_HIGHLIGHTS = [
   { id: "soundtrack-film", d: "2026-12-01", a: "soundtrack", img: "whatsnew/soundtrack-film.webp", go: "soundtrack", then: [["stStoryOpen", null]],
-    title: "Your year's soundtrack, as a film you can share",
-    intro: "Play your year in Your Soundtrack is now the soundtrack of a film starring you: your year, month or all of it, told track by track.",
+    title: "Play your year as the soundtrack of your life",
+    intro: "Play your year in Your Soundtrack now walks you through your year, month or whole history as the soundtrack of your life, one track at a time.",
     points: [
-      "A title card named after your year, then your opening theme, main theme, the cast and your year scene by scene, one song per month.",
-      "It plays by itself: tap to skip, hold to pause. The soundtrack album saves as a playlist.",
+      "Where your year began, the song of your year, the voices that kept you company, and what each month sounded like.",
+      "It plays by itself: tap to skip, hold to pause. The soundtrack of your year saves as a playlist.",
       "Share turns the slides you pick into a video for Instagram Stories, with the dankcharts.fm intro first.",
       "Until 15 January a banner on the charts takes you straight to your 2026.",
     ],
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-01', t: 'change', a: 'soundtrack',
+    title: "Play your year speaks about your life",
+    detail: "Play your year now reads as the soundtrack of your life, not a film: where your year began, the song of your year, the voice of your year and the voices that kept you company, what each month sounded like, the sound of your summer, your late nights, the day you couldn't stop, someone new, the song you couldn't let go, your year in music, who you were this year, the soundtrack of your 2026 and a thank-you for listening at the end. The name of your soundtrack is picked for you from how you listened (like Repeat Offender, Night Shift or \"Slayyyter, Mostly\"), and in Share you can pick another one, your #1 album, or type your own." },
   { d: '2026-12-01', t: 'change', a: 'soundtrack',
     title: "Pick your soundtrack film's title",
     detail: "Your soundtrack film is now named after its main theme, the way films are named after a song, instead of a song title joined to a mood word. In the Share panel, Film title lets you switch to \"The Year of\" your lead artist, a title from when you listen most (like After Dark), or type your own. The title shows on the title card, the soundtrack album, the credits, the video and the playlist, and your choice is remembered for each period." },

@@ -3225,12 +3225,12 @@ window.GL_TEXT.en = {
     },
     soundtrack: {
       title: '{{t:nav_soundtrack}}',
-      promise: 'A year, a month or all of your listening told as a story in chapters, played as a film and shared as a video.',
+      promise: 'A year, a month or all of your listening told as a story in chapters, played track by track and shared as a video.',
       scenes: {
         top: { title: 'Chapter 1: the period', spots: {
           period: ['{{t:st_period_year}} / {{t:st_period_month}} / {{t:st_period_alltime}}', 'Which story to tell.'],
           nav: ['Which one', 'Step to the year or month before or after, or click the name to pick one.'],
-          story: ['{{t:st_story_play_all}}', 'Your period told as a film, track by track, to watch and share.'],
+          story: ['{{t:st_story_play_all}}', 'Your period as the soundtrack of your life, track by track, to watch and share.'],
           replay: ['{{t:st_replay_title}}', 'Jumps to the replay of your top artists, week by week.'],
           share: ['{{t:st_share_btn}}', 'Makes a picture of your soundtrack.'],
           hero: ['The period', 'Its name, over a wall of the covers you played.'],
@@ -3324,7 +3324,7 @@ window.GL_TEXT.en = {
           stop: ['{{t:st_replay_stop}}', 'Ends the replay.']
         } },
         story: { title: '{{t:st_story_play_all}}', spots: {
-          bars: ['Tracks', 'One line per track; they fill as the film plays by itself.'],
+          bars: ['Tracks', 'One line per track; they fill as it plays by itself.'],
           pause: ['Pause', 'Or hold anywhere on the screen. Space too.'],
           close: ['Close', 'Back to the page. Esc or a swipe down too.'],
           share: ['{{t:sf_share}}', 'Pick slides and make a video for Instagram Stories.']
@@ -3350,7 +3350,7 @@ window.GL_TEXT.en = {
         ] },
         story: { title: '{{t:st_story_play_all}}', slides: [
           'Press the play button at the top.',
-          'The film plays by itself, track by track.',
+          'It plays by itself, track by track.',
           'Tap the right side to skip, the left to go back; hold to pause.',
           '{{t:sf_share}} makes a video of the slides you pick. Close whenever you like.'
         ] },
@@ -3439,7 +3439,7 @@ window.GL_TEXT.en = {
         q1: ['What changes when you click one of the five numbers?',
           ['The period', 'The reel under them', 'Your theme'],
           'Each number fills the reel with what it counts: every play, every day, every artist and so on.'],
-        q2: ['How do you watch your year as a film?',
+        q2: ['How do you play your year track by track?',
           ['Scroll fast', 'Open {{t:st_card_title}}', 'Press the play button at the top'],
           '{{t:st_story_play_all}} plays it full screen, track by track.'],
         q3: ['Where do you find what an artist you just found is like?',
@@ -3447,7 +3447,7 @@ window.GL_TEXT.en = {
           'Each bubble opens that artist’s story: how you found them, their plays and your next goal.']
       },
       tips: [
-        '{{t:st_story_play_all}} turns your year into a film, track by track, and {{t:sf_share}} makes it a video for Instagram Stories.',
+        '{{t:st_story_play_all}} plays your year as the soundtrack of your life, track by track, and {{t:sf_share}} makes it a video for Instagram Stories.',
         'In {{t:st_discoveries_title}}, click a bubble to see how you found that artist: the song, the day, what you played right before.',
         'Click {{t:st_stat_peak_day}} in chapter 1 and the reel shows every song from your busiest day.',
         '{{t:st_replay_title}} races your top 5 artists through the year, week by week.',

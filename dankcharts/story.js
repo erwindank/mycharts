@@ -91,7 +91,7 @@
     const per = stPeriodType === 'alltime' ? 'all' : stPeriodType;   // year | month | all
     const plays = stGetPeriodPlays().slice().sort((a, b) => a.date - b.date);
     if (!plays.length) return null;
-    const D = { id: per, label: stGetPeriodLabel(), plays: plays.length, name: sfName() };
+    const D = { id: per, label: per === 'month' ? cap(monthLong(stMonth - 1)) + ' ' + stYear : stGetPeriodLabel(), plays: plays.length, name: sfName() };
     D.inP = per === 'all' ? t('sf_in_all') : per === 'month' ? t('sf_in_month') : t('sf_in_year', { y: stYear });
     const td = plays.map(p => tzDateOf(p));
 
@@ -167,6 +167,7 @@
     const night = plays.filter((p, i) => { const h = td[i].getHours(); return h >= 22 || h < 3; });
     const ns = night.length >= 5 ? topSongOf(night) : null;
     D.night = ns ? { song: ns.title, artist: ns.artist } : null;
+    if (D.night) { const nh = [22, 23, 0, 1, 2].sort((a, b) => D.clock[b] - D.clock[a])[0]; D.night.hour = hourLabel(nh); }
     const nightShare = night.length / plays.length;
     const morningShare = plays.filter((p, i) => { const h = td[i].getHours(); return h >= 5 && h < 10; }).length / plays.length;
 
@@ -174,6 +175,7 @@
     const dayCount = new Map();
     td.forEach((d, i) => { const k = dayIdx(d); const e = dayCount.get(k); if (e) { e.n++; e.list.push(plays[i]); } else dayCount.set(k, { n: 1, d, list: [plays[i]] }); });
     let peak = null; for (const e of dayCount.values()) if (!peak || e.n > peak.n) peak = e;
+    D.days = dayCount.size;
     const pTop = topSongOf(peak.list);
     const first = dayIdx(td[0]), last = dayIdx(td[td.length - 1]);
     const span = per === 'year' ? [dayIdx(new Date(stYear, 0, 1)), Math.min(last, dayIdx(new Date(stYear, 11, 31)))]
@@ -237,7 +239,7 @@
       if (prev.length >= 20) {
         const prevTop = topArtistOf(prev);
         D.compare = { pct: Math.round((plays.length / prev.length - 1) * 100), prevPlays: prev.length,
-          prev: per === 'year' ? String(py) : t(ST_MONTH_KEYS[pm - 1]), prevTop: prevTop ? prevTop[0] : '', same: prevTop && prevTop[0] === D.topArtists[0][0] };
+          prev: per === 'year' ? String(py) : monthLong(pm - 1), prevTop: prevTop ? prevTop[0] : '', same: prevTop && prevTop[0] === D.topArtists[0][0] };
       }
     }
 
@@ -320,22 +322,31 @@
     const kind = (D.loyal && D.loyal.n === D.loyal.of) || topShare > 0.09 ? 'loyal' : per !== 'all' && discShare > 0.3 ? 'explorer' : (D.streak && D.streak.songDays >= 5) ? 'replay' : 'mixer';
     D.role = { title: t('sf_role', { a: t('sf_trait_' + time), b: t('sf_kind_' + kind) }),
       traits: [t('sf_tr_' + time), t('sf_tr_' + kind), D.disc ? t('sf_tr_finds', { n: fmt(D.disc.count) }) : t('sf_tr_artists', { n: fmt(D.artists) })] };
-    // The film's title (2026-12-01: "song & mood word" read like a mash-up).
-    // Like a real film named after a song, it defaults to the main theme;
-    // the Share panel offers the lead artist, the time-of-day mood, or your
-    // own words, remembered per period (sfTitleKey).
-    D.titles = [
-      { k: 'song', text: cleanTitle(D.topSongs[0][0]) },
-      { k: 'artist', text: t('sf_title_of_' + per, { a: D.topArtists[0][0] }) },
-      { k: 'mood', text: t('sf_title_mood_' + time) },
+    // The film's title (2026-12-01, the user's picks): short real-sounding film
+    // names from how you listened ("Repeat Offender", "Night Shift"…) and
+    // album / artist twists ("BRAT", "Slayyyter, Mostly", "Starring …").
+    // The best fit comes first and is the default (a smart pick); the Share
+    // panel offers the rest or your own words, remembered per period
+    // (sfTitleKey). Song-name and "song & mood word" titles were dropped.
+    const lead = D.topArtists[0][0];
+    const fits = { replay: 'replay', loyal: 'mostly', explorer: 'explorer' };
+    const smart = fits[kind] || (time !== 'day' ? time : D.topAlbums.length ? 'album' : 'mixer');
+    const all = [
+      { k: 'replay', text: t('sf_t_replay') }, { k: 'mostly', text: t('sf_t_mostly', { a: lead }) },
+      { k: 'explorer', text: t('sf_t_explorer') }, { k: 'loyal', text: t('sf_t_loyal') },
+      ...(time !== 'day' ? [{ k: time, text: t('sf_t_' + time) }] : []),
+      ...(D.topAlbums.length ? [{ k: 'album', text: D.topAlbums[0][0] }] : []),
+      { k: 'starring', text: t('sf_t_starring', { a: lead }) }, { k: 'mixer', text: t('sf_t_mixer') },
     ];
+    // the smart pick, then the ones that fit this listener, then the twists
+    const fitting = new Set([smart, kind === 'loyal' ? 'loyal' : kind, time, 'album', 'mostly', 'starring']);
+    D.titles = [all.find(x => x.k === smart) || all[all.length - 1], ...all.filter(x => x.k !== smart && fitting.has(x.k))].slice(0, 5);
     let pick = null; try { pick = JSON.parse(localStorage.getItem(sfTitleKey(D)) || 'null'); } catch (e) {}
-    D.titleKind = pick && (pick.k === 'custom' ? pick.text : D.titles.some(x => x.k === pick.k)) ? pick.k : 'song';
+    D.titleKind = pick && (pick.k === 'custom' ? pick.text : D.titles.some(x => x.k === pick.k)) ? pick.k : D.titles[0].k;
     D.titleCustom = pick && pick.k === 'custom' ? String(pick.text || '').slice(0, 60) : '';
     D.film = {
       title: D.titleKind === 'custom' ? D.titleCustom : D.titles.find(x => x.k === D.titleKind).text,
-      genre: D.genres ? t('sf_genre_g', { a: t('sf_gmood_' + time), g: D.genres[0][0].toLowerCase(), b: t('sf_gkind_' + kind) }) : t('sf_genre', { a: t('sf_gmood_' + time), b: t('sf_gkind_' + kind) }),
-      tagline: t('sf_tagline_' + per, { n: fmt(plays.length) }),
+      tagline: t('sf_tagline_' + per, { p: D.label }),
     };
     return D;
   }
@@ -575,6 +586,8 @@
     const S = [];
     let tn = 0;
     const star = D.name || t('sf_you');
+    // a word for this period when there is one (sf_n_main_month…), else the plain one
+    const nm = (k, v) => { const pk = k + '_' + D.id, w = t(pk, v); return w === pk ? t(k, v) : w; };
     const add = (id, name, draw, o = {}) => {
       const track = o.track === false ? null : ++tn;
       // every numbered screen: "TRACK 07 · NAME" label, vignette, grain, corner mark
@@ -613,7 +626,7 @@
       }
       const gr = g.createLinearGradient(0, 600, 0, H); gr.addColorStop(0, 'rgba(10,10,16,0)'); gr.addColorStop(0.45, 'rgba(10,10,16,.92)'); gr.addColorStop(1, '#0a0a10');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      T(g, (D.name ? t('sf_starring', { name: D.name }) : t('sf_starring_you')).toUpperCase(), 540, 1030, { size: 34, w: 600, f: F.m, ls: '12px', align: 'center', a: ap(tt, 0.4), c: 'rgba(255,255,255,.75)', maxW: 960, lines: 1 });
+      T(g, (D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })).toUpperCase(), 540, 1000, { size: 32, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 0.4), c: 'rgba(255,255,255,.75)', maxW: 960, lines: 2 });
       T(g, D.film.title, 540, 1210, { size: fit(g, D.film.title, 150, 940, 800), w: 800, align: 'center', a: ap(tt, 0.7, 0.7), maxW: 960 });
       T(g, t('sf_ost', { p: D.label }).toUpperCase(), 540, 1320, { size: 34, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.0), c: '#ffbb33', maxW: 960 });
       T(g, D.film.tagline, 540, 1460, { size: 46, w: 400, f: F.s, align: 'center', a: ap(tt, 1.3), c: 'rgba(255,255,255,.8)', maxW: 860 });
@@ -621,27 +634,27 @@
       vignette(g); grain(g, tt);
     }, { best: true, track: false });
 
-    add('opening', t('sf_n_opening'), (g, tt) => {
+    add('opening', nm('sf_n_opening'), (g, tt) => {
       bg(g, tt, PALS[4]);
-      T(g, D.id === 'all' ? t('sf_opening_all') : t('sf_opening', { p: D.label }), 90, 430, { size: 70, a: ap(tt, 0.15), maxW: 900 });
+      T(g, t('sf_opening_' + D.id), 90, 430, { size: 70, a: ap(tt, 0.15), maxW: 900 });
       cover(g, picKey('s', D.first.song, D.first.artist), 190, 560, 700, { a: ap(tt, 0.4, 0.6) });
       const y1 = T(g, D.first.song, 90, 1420, { size: fit(g, D.first.song, 110, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
       T(g, D.first.artist + ' · ' + D.first.date, 90, y1 + 50, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
     });
 
-    add('main', t('sf_n_main'), (g, tt) => {
+    add('main', nm('sf_n_main'), (g, tt) => {
       bg(g, tt, PALS[3]);
       record(g, 540 + 170 * ap(tt, 0.6, 0.8), 820, 330, tt, kTs);
       cover(g, kTs, 170 - (1 - ap(tt, 0.1, 0.6)) * 300, 470, 700, { a: ap(tt, 0.1, 0.6) });
       const y1 = T(g, ts[0], 90, 1340, { size: fit(g, ts[0], 140, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
       const y2 = T(g, ts[1], 90, y1 + 60, { size: 50, w: 400, f: F.s, a: ap(tt, 0.9), c: 'rgba(255,255,255,.8)', lines: 1 });
-      T(g, t('sf_main_line_' + D.id, { n: fmt(ts[2]) }), 90, y2 + 90, { size: 48, w: 600, a: ap(tt, 1.1), maxW: 900 });
+      T(g, t('sf_main_line_' + D.id, { n: fmt(ts[2]), p: D.label }), 90, y2 + 90, { size: 48, w: 600, a: ap(tt, 1.1), maxW: 900 });
     }, { best: true });
 
     add('who', t('sf_n_who'), (g, tt) => {
       bg(g, tt, PALS[2]);
-      T(g, t('sf_who_had'), 90, 440, { size: 76, a: ap(tt, 0.1), maxW: 880 });
-      T(g, t('sf_n_plays', { n: fmt(ta[1]) }), 90, 640, { size: fit(g, t('sf_n_plays', { n: fmt(ta[1]) }), 150, 900), w: 800, a: ap(tt, 0.6) });
+      const yw = T(g, t('sf_who_had'), 90, 440, { size: 70, a: ap(tt, 0.1), maxW: 880, lines: 3 });
+      T(g, t('sf_n_plays', { n: fmt(ta[1]) }), 90, Math.max(640, yw + 150), { size: fit(g, t('sf_n_plays', { n: fmt(ta[1]) }), 150, 900), w: 800, a: ap(tt, 0.6) });
       const a = ap(tt, 1.0, 0.6);
       g.save(); g.globalAlpha = a; cover(g, picKey('r', ta[0]), 290, 820, 500, { round: true });
       g.beginPath(); g.arc(540, 1070, 250, 0, 7); g.fillStyle = 'rgba(10,6,20,.88)'; g.fill();
@@ -649,7 +662,7 @@
       T(g, t('sf_who_q'), 540, 1480, { size: 58, w: 500, f: F.s, align: 'center', a: ap(tt, 1.5), maxW: 900 });
     });
 
-    add('star', t('sf_n_star'), (g, tt) => {
+    add('star', nm('sf_n_star'), (g, tt) => {
       bg(g, tt, PALS[6]); rays(g, 540, 820, tt, '#fff');
       const a = apb(tt, 0.15, 0.7);
       g.save(); g.translate(540, 820); g.scale(0.6 + 0.4 * a, 0.6 + 0.4 * a); g.globalAlpha = clamp(a);
@@ -663,12 +676,12 @@
     if (D.topArtists.length >= 3) add('cast', t('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true });
 
     // Scene by scene: the heart of it — one theme song per month / week / year
-    if (D.scenes.length >= 2) add('scenes', t('sf_n_scenes'), (g, tt) => {
+    if (D.scenes.length >= 2) add('scenes', nm('sf_n_scenes'), (g, tt) => {
       bg(g, tt, PALS[0]);
-      T(g, t('sf_scenes_' + D.id), 90, 420, { size: 74, w: 800, a: ap(tt, 0.1), maxW: 900 });
-      const n = D.scenes.length, step = Math.min(200, 1250 / n), cs = Math.min(150, step - 16);
+      const yh = T(g, t('sf_scenes_' + D.id), 90, 420, { size: 66, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 2 });
+      const top = Math.max(500, yh + 50), n = D.scenes.length, step = Math.min(200, (1750 - top) / n), cs = Math.min(150, step - 16);
       D.scenes.forEach((r, i) => {
-        const a = ap(tt, 0.35 + i * (1.6 / n), 0.35), y = 500 + i * step;
+        const a = ap(tt, 0.35 + i * (1.6 / n), 0.35), y = top + i * step;
         g.save(); g.globalAlpha = a; g.translate((1 - a) * 60, 0);
         T(g, r[0].toUpperCase(), 90, y + cs * 0.62, { size: Math.min(34, cs * 0.34), w: 700, f: F.m, c: '#ffbb33', maxW: 120, lines: 1 });
         cover(g, picKey('s', r[1], r[2]), 220, y, cs, { shadow: false });
@@ -690,7 +703,7 @@
 
     if (D.night) add('night', t('sf_n_night'), (g, tt) => {
       bg(g, tt, PALS[0]);
-      T(g, t('sf_night_title'), 90, 430, { size: 86, w: 800, a: ap(tt, 0.1), maxW: 900 });
+      T(g, t('sf_night_title'), 90, 420, { size: 66, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 3 });
       const cx = 540, cy = 990, r0 = 170, max = Math.max(...D.clock, 1);
       D.clock.forEach((v, h) => {
         const ang = (h / 24) * Math.PI * 2 - Math.PI / 2, len = 26 + (v / max) * 220 * ap(tt, 0.3 + h * 0.04, 0.5);
@@ -698,8 +711,8 @@
         g.fillStyle = h >= 22 || h <= 2 ? '#b146ff' : 'rgba(255,255,255,.35)';
         rr(g, r0, -12, len, 24, 12); g.fill(); g.restore();
       });
-      T(g, D.clockPeak, cx, cy + 30, { size: fit(g, D.clockPeak, 90, 280), w: 800, align: 'center', a: ap(tt, 1.0) });
-      const y1 = T(g, t('sf_night_line'), 90, 1330, { size: 44, w: 400, f: F.s, a: ap(tt, 1.3), c: 'rgba(255,255,255,.8)', maxW: 900 });
+      T(g, D.night.hour, cx, cy + 30, { size: fit(g, D.night.hour, 90, 280), w: 800, align: 'center', a: ap(tt, 1.0) });
+      const y1 = 1300;
       T(g, `${D.night.song} · ${D.night.artist}`, 90, y1 + 70, { size: 62, w: 800, a: ap(tt, 1.4), maxW: 900, lines: 2 });
     });
 
@@ -725,8 +738,8 @@
       g.globalAlpha = 1;
       T(g, D.id === 'all' ? t('sf_twist_all', { a: D.disc.best, d: D.disc.since }) : t('sf_twist', { a: D.disc.best, d: D.disc.since }), 90, 470, { size: 80, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 3 });
       g.save(); g.globalAlpha = ap(tt, 0.6, 0.6); cover(g, picKey('r', D.disc.best), 290, 760, 500, { round: true }); g.restore();
-      T(g, t('sf_twist_since', { n: fmt(D.disc.plays) }), 540, 1400, { size: 64, w: 800, align: 'center', a: ap(tt, 1.0), maxW: 900 });
-      T(g, D.id === 'all' ? t('sf_twist_of_all', { n: fmt(D.disc.count) }) : t('sf_twist_of', { n: fmt(D.disc.count), p: D.inP }), 540, 1480, { size: 42, w: 400, f: F.s, align: 'center', a: ap(tt, 1.2), c: 'rgba(255,255,255,.8)', maxW: 900 });
+      const ys = T(g, t('sf_twist_since', { n: fmt(D.disc.plays) }), 540, 1400, { size: 58, w: 800, align: 'center', a: ap(tt, 1.0), maxW: 940, lines: 2 });
+      T(g, D.id === 'all' ? t('sf_twist_of_all', { n: fmt(D.disc.count) }) : t('sf_twist_of', { n: fmt(D.disc.count), p: D.inP }), 540, ys + 60, { size: 42, w: 400, f: F.s, align: 'center', a: ap(tt, 1.2), c: 'rgba(255,255,255,.8)', maxW: 900 });
     }, { best: true });
 
     if (D.loyal) add('motif', t('sf_n_motif'), (g, tt) => {
@@ -751,20 +764,19 @@
       if (D.streak.days >= 2) T(g, t('sf_replay_artist', { n: D.streak.days, a: D.streak.dayArtist }) + ' 🔥', 90, 1560, { size: 46, w: 500, f: F.s, a: ap(tt, 1.0), maxW: 900, lines: 2 });
     });
 
-    add('runtime', t('sf_n_runtime'), (g, tt) => {
+    add('runtime', nm('sf_n_runtime'), (g, tt) => {
       bg(g, tt, PALS[0]);
       T(g, t('sf_about'), 90, 480, { size: 52, w: 400, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.8)' });
       const n = D.minutes * (RM ? 1 : eo(clamp((tt - 0.2) / 1.4)));
       T(g, fmt(n), 90, 680, { size: fit(g, fmt(D.minutes), 260, 900), w: 800 });
       T(g, t('sf_runtime_min'), 90, 780, { size: 70, w: 300, f: F.s, a: ap(tt, 0.3) });
-      const hrs = Math.round(D.minutes / 60), films = Math.max(1, Math.round(D.minutes / 120));
-      T(g, t('sf_runtime_line', { h: fmt(hrs), f: fmt(films) }), 90, 930, { size: 58, a: ap(tt, 1.4), maxW: 880 });
+      const hrs = Math.round(D.minutes / 60), days = Math.max(1, Math.round(D.minutes / 1440));
+      T(g, t('sf_runtime_line', { h: fmt(hrs), d: fmt(days) }), 90, 930, { size: 58, a: ap(tt, 1.4), maxW: 880 });
       const cols = 12, sz = 62, shown = Math.min(Math.max(1, Math.round(D.minutes / 1440)), 72);
       for (let i = 0; i < shown; i++) {
         const a = ap(tt, 1.5 + i * (0.9 / shown), 0.3); if (a <= 0) continue;
         g.globalAlpha = a; g.fillStyle = BRAND[i % 8]; g.beginPath(); g.arc(90 + (i % cols) * (sz + 12) + sz / 2, 1160 + Math.floor(i / cols) * (sz + 12) + sz / 2, sz / 2 * a, 0, 7); g.fill(); g.globalAlpha = 1;
       }
-      if (shown > 1) T(g, t('sf_runtime_days', { n: fmt(Math.round(D.minutes / 1440)) }), 90, 1160 + Math.ceil(shown / cols) * (sz + 12) + 60, { size: 34, w: 500, f: F.s, c: 'rgba(255,255,255,.7)', a: ap(tt, 2.2) });
     }, { best: true });
 
     if (D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true });
@@ -800,8 +812,9 @@
 
     if (D.genres) add('genre', t('sf_n_genre'), (g, tt) => {
       bg(g, tt, PALS[6]);
-      T(g, t('sf_genre_label'), 90, 440, { size: 60, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.8)' });
-      const y1 = T(g, cap(D.film.genre), 90, 560, { size: 88, w: 800, a: ap(tt, 0.2), maxW: 900, lines: 3 });
+      T(g, t('sf_genre_head'), 90, 440, { size: 60, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.8)' });
+      let y1 = T(g, D.genres[0][0], 90, 580, { size: fit(g, D.genres[0][0], 150, 900), w: 800, a: ap(tt, 0.2), maxW: 900, lines: 1 });
+      if (D.genres.length >= 3) y1 = T(g, t('sf_genre_more', { a: D.genres[1][0], b: D.genres[2][0] }), 90, y1 + 70, { size: 50, w: 600, a: ap(tt, 0.4), maxW: 900, lines: 2 });
       const cols = ['#ff6ad5', '#ffbb33', '#4da5eb', '#9be15d', '#ff8a3c'], k = ap(tt, 0.6, 1.0), by = Math.max(820, y1 + 80);
       const sum = D.genres.reduce((a, r) => a + r[1], 0); let x = 90;
       D.genres.forEach(([n, pc], i) => { const w = 900 * pc / sum * k; g.fillStyle = cols[i]; rr(g, x, by, Math.max(0, w - 6), 130, 18); g.fill(); x += w; });
@@ -875,7 +888,7 @@
       });
     });
 
-    if (D.compare) add('sequel', t('sf_n_sequel'), (g, tt) => {
+    if (D.compare) add('sequel', t('sf_n_sequel', { p: D.compare.prev }), (g, tt) => {
       bg(g, tt, PALS[5]);
       const up = D.compare.pct >= 0, pct = Math.abs(D.compare.pct);
       T(g, (up ? '+' : '−') + Math.round(pct * (RM ? 1 : clamp((tt - 0.2) / 1))) + '%', 90, 640, { size: 260, w: 800 });
@@ -889,9 +902,9 @@
       if (D.compare.prevTop) T(g, D.compare.same ? t('sf_seq_same', { a: ta[0] }) : t('sf_seq_new', { a: ta[0], b: D.compare.prevTop, p: D.compare.prev }), 90, 1360, { size: 54, w: 700, a: ap(tt, 1.4), maxW: 900, lines: 3 });
     });
 
-    add('role', t('sf_n_role'), (g, tt) => {
+    add('role', nm('sf_n_role'), (g, tt) => {
       bg(g, tt, PALS[0]);
-      T(g, (D.name ? t('sf_role_intro', { name: D.name }) : t('sf_role_intro_you')), 90, 470, { size: 60, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.85)', maxW: 900 });
+      T(g, (D.name ? t('sf_role_name_' + D.id, { name: D.name }) : t('sf_role_you_' + D.id)), 90, 470, { size: 60, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.85)', maxW: 900 });
       const words = D.role.title.split(' ');
       words.forEach((w, i) => {
         const a = apb(tt, 0.3 + i * 0.35, 0.6), txt = w.toUpperCase();
@@ -908,7 +921,7 @@
     }, { best: true });
 
     // The soundtrack album: a record sleeve + the scene tracklist; saves as a playlist
-    add('album', t('sf_n_album'), (g, tt) => {
+    add('album', nm('sf_n_album', { p: D.label }), (g, tt) => {
       bg(g, tt, PALS[4]);
       g.save(); g.globalAlpha = ap(tt, 0.1, 0.7);
       record(g, 360 + 260 * ap(tt, 0.5, 0.8), 640, 250, tt, kTs);
@@ -937,11 +950,12 @@
       g.fillStyle = '#050608'; g.fillRect(0, 0, W, H);
       const feat = [...new Set([...D.topArtists.map(r => r[0]), ...D.scenes.map(r => splitArtists(r[2])[0])])].slice(0, 14);
       const L = [
-        ['h', D.film.title], ['s', t('sf_ost', { p: D.label })], ['gap'],
+        ['h', D.film.title], ['s', D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })], ['gap'],
         ['k', t('sf_cr_starring'), star], ['k', t('sf_cr_lead'), ta[0]], ['k', t('sf_cr_main'), ts[0]], ['k', t('sf_cr_opening'), D.first.song],
         ...(D.disc && D.id !== 'all' ? [['k', t('sf_cr_twist'), D.disc.best]] : []), ['gap'],
         ['t', t('sf_cr_featuring')], ...feat.map(a => ['c', a]), ['gap'],
-        ['k', t('sf_cr_plays'), fmt(D.plays)], ['k', t('sf_cr_songs'), fmt(D.songs)], ['k', t('sf_cr_super'), star], ['k', t('sf_cr_filmed'), D.label], ['gap'], ['brand'],
+        ['k', t('sf_cr_plays'), fmt(D.plays)], ['k', t('sf_cr_songs'), fmt(D.songs)], ['k', t('sf_cr_days'), fmt(D.days)], ['gap'],
+        ['t', t('sf_n_credits')], ['gap'], ['brand'],
       ];
       const lh = 92, total = L.length * lh;
       const off = RM ? Math.max(0, total - 1500) : Math.min(clamp((tt - 0.2) / 6.5) * (total + 400), Math.max(0, total - 1100));
