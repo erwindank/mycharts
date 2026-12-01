@@ -331,34 +331,29 @@
     const kind = (D.loyal && D.loyal.n === D.loyal.of) || topShare > 0.09 ? 'loyal' : per !== 'all' && discShare > 0.3 ? 'explorer' : (D.streak && D.streak.songDays >= 5) ? 'replay' : 'mixer';
     D.role = { title: t('sf_role', { a: t('sf_trait_' + time), b: t('sf_kind_' + kind) }),
       traits: [t('sf_tr_' + time), t('sf_tr_' + kind), D.disc ? t('sf_tr_finds', { n: fmt(D.disc.count) }) : t('sf_tr_artists', { n: fmt(D.artists) })] };
-    // The film's title (2026-12-01, the user's picks): short real-sounding film
-    // names from how you listened ("Repeat Offender", "Night Shift"…) and
-    // album / artist twists ("BRAT", "Slayyyter, Mostly", "Starring …").
-    // The best fit comes first and is the default (a smart pick); the Share
-    // panel offers the rest or your own words, remembered per period
-    // (sfTitleKey). Song-name and "song & mood word" titles were dropped.
-    // 2026-12-01 redo: the user found the first set ("Ride or Die", "<artist>,
-    // Mostly", the album name …) flat. Now: short, punchy poster names, some
-    // built from the period's own numbers ("212 Hours", "The Becky Hill Era").
-    // Album / song names and "Starring …" are gone on purpose.
-    const lead = D.topArtists[0][0];
-    const hours = Math.round(D.minutes / 60);
-    const loud = D.days && plays.length / D.days >= 40;          // 40+ plays a day on average
-    const fits = { replay: 'replay', loyal: 'era', explorer: 'explorer' };
-    const smart = fits[kind] || (time !== 'day' ? time : loud ? 'loud' : hours >= 10 ? 'hours' : 'mixer');
-    const all = [
-      { k: 'era', text: t('sf_t_era', { a: lead }) },
-      ...(hours >= 10 ? [{ k: 'hours', text: t('sf_t_hours', { n: fmt(hours) }) }] : []),
-      { k: 'main', text: t('sf_t_main') },
-      { k: 'replay', text: t('sf_t_replay') }, { k: 'loyal', text: t('sf_t_loyal') },
-      { k: 'explorer', text: t('sf_t_explorer') },
-      ...(time !== 'day' ? [{ k: time, text: t('sf_t_' + time) }] : []),
-      ...(loud ? [{ k: 'loud', text: t('sf_t_loud') }] : []),
-      { k: 'mixer', text: t('sf_t_mixer') },
+    // The soundtrack's name: the Share panel offers these chips or your own
+    // words, remembered per period (sfTitleKey).
+    // 2026-12-01, second redo — the user's own picks after rejecting two sets.
+    // Only "The <artist> Era" survived, so almost every name is built from the
+    // top artist; plus two number names and two others. "The … Era" is always
+    // the default. Personality names (Ride or Die, Night Shift, Obsessed,
+    // Uncharted, Main Character …) were all turned down: don't bring them back.
+    const lead = D.topArtists[0][0], A = { a: lead };
+    // month soundtracks get the season of that month (flipped for Brazil)
+    let season = null;
+    if (per === 'month') {
+      const s = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'][stMonth - 1];
+      season = loc() === 'pt-BR' ? { winter: 'summer', summer: 'winter', spring: 'autumn', autumn: 'spring' }[s] : s;
+    }
+    D.titles = [
+      { k: 'era', text: t('sf_t_era', A) },
+      ...(season ? [{ k: 'season-name', text: t('sf_t_' + season, A) }] : []),
+      ...['season', 'takeover', 'fever', 'mode', 'overload', 'stan', 'roads', 'ahours', 'supremacy', 'always'].map(k => ({ k, text: t('sf_t_' + k, A) })),
+      { k: 'plays', text: t('sf_t_plays', { n: fmt(plays.length) }) },
+      { k: 'songs', text: t('sf_t_songs', { n: fmt(D.songs) }) },
+      { k: 'nothoughts', text: t('sf_t_nothoughts') },
+      ...(time === 'night' ? [{ k: 'am3', text: t('sf_t_am3') }] : []),   // night listeners only
     ];
-    // the smart pick, then the ones built from this period, then what fits this listener
-    const fitting = new Set([smart, 'era', 'hours', 'main', kind, time, 'loud']);
-    D.titles = [all.find(x => x.k === smart) || all[all.length - 1], ...all.filter(x => x.k !== smart && fitting.has(x.k))].slice(0, 6);
     let pick = null; try { pick = JSON.parse(localStorage.getItem(sfTitleKey(D)) || 'null'); } catch (e) {}
     D.titleKind = pick && (pick.k === 'custom' ? pick.text : D.titles.some(x => x.k === pick.k)) ? pick.k : D.titles[0].k;
     D.titleCustom = pick && pick.k === 'custom' ? String(pick.text || '').slice(0, 60) : '';
