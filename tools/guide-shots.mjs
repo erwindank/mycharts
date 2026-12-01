@@ -1476,11 +1476,12 @@ const SHOTS = [
     spots: { canvas: '#stReplayCanvas', speed: '#stReplaySpeedBtn', prev: '#stReplayPrevBtn', pause: '#stReplayPauseBtn',
       next: '#stReplayNextBtn', stop: '#stReplayStopBtn' } },
   // Play your year: full screen, a shorter window
+  // The soundtrack film (story.js): opened on the Starring track, still playing
   { id: 'st-story', lesson: 'soundtrack', vp: { width: 1280, height: 860 },
-    setup: async pg => { await stView(pg); await pg.evaluate(() => stStoryOpen()); await wait(pg, 2000);
-      await pg.evaluate(() => stStoryGo(1)); await wait(pg, 2500); },
-    clip: { from: '#stStory', to: '#stStory', narrow: true },
-    spots: { bars: '#stStory .st-story-bars', close: '#stStory .st-story-close', prev: '#stStory .st-story-prev', next: '#stStory .st-story-next' } },
+    setup: async pg => { await stView(pg); await pg.evaluate(() => stStoryOpen()); await wait(pg, 2500);
+      await pg.evaluate(() => { const P = _sf.state(); P.i = Math.max(0, P.slides.findIndex(s => s.id === 'star')); P.t = 3; P.playing = true; }); await wait(pg, 1800); },
+    clip: { from: '#sfStory .sf-frame', to: '#sfStory .sf-frame', narrow: true },
+    spots: { bars: '#sfStory .sf-bars', pause: '#sfStory [data-sf="pause"]', close: '#sfStory [data-sf="close"]', share: '#sfStory [data-sf="share"]' } },
   { id: 'st-card', lesson: 'soundtrack',
     setup: async pg => { await stView(pg); await pg.evaluate(() => stOpenCard()); await wait(pg, 4500); },
     clip: { from: '#stCardModal .dc-modal', to: '#stCardModal .dc-modal', pad: 10, narrow: true },
