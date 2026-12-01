@@ -1,0 +1,988 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   PLAY YOUR SOUNDTRACK — the Your Soundtrack story as a film (2026-11-30)
+   Plan: PLAY-YEAR-PLAN.md (Part E adopted). Prototype the user approved:
+   https://claude.ai/artifact/9DfJwcphBDyrTiJAiXP6vH (Part E section).
+
+   The period on screen in Your Soundtrack (a year, a month or All-Time) is
+   told as the soundtrack of a film starring the user: a studio intro, a
+   title card, then every screen is a numbered track (opening theme, main
+   theme, starring, the cast, scene by scene …), then the soundtrack album
+   and the closing credits.
+
+   How it is built:
+     sfBuildData()      every number, read from the period's plays
+                        (stGetPeriodPlays — works the same for Last.fm,
+                        Google Sheets and uploaded files)
+     sfBuildSlides(D)   the tracks; each has draw(g, t) that paints one frame
+                        at time t (seconds) on a canvas in a 1080 × 1920
+                        design space. The player draws them every frame; the
+                        stills and the video (later steps) call the same
+                        draw, so what you see is what gets shared.
+     sfOpen() / sfClose()  the full-screen player (stStoryOpen in app.js
+                        calls sfOpen; the Soundtrack button is unchanged)
+   Pictures come from the same lookup the share cards use
+   (_igFetchArtWithFallback) and are inlined as data URLs, so the canvas
+   never taints. Until a picture arrives a coloured tile with initials
+   stands in.
+   ═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  const W = 1080, H = 1920;
+  const F = {
+    d: "'Bricolage Grotesque', 'IBM Plex Sans', system-ui, sans-serif",
+    s: "'IBM Plex Sans', system-ui, sans-serif",
+    m: "'JetBrains Mono', ui-monospace, monospace",
+  };
+  const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let RM = reduced();
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const eo = x => 1 - Math.pow(1 - x, 3);
+  const eb = x => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }; // a small overshoot
+  // ap = how far an element's entrance is (0..1): starts at time a, takes d seconds
+  const ap = (t, a, d = 0.5) => RM ? 1 : eo(clamp((t - a) / d));
+  const apb = (t, a, d = 0.55) => RM ? 1 : (t <= a ? 0 : t >= a + d ? 1 : eb((t - a) / d));
+  const loc = () => (typeof currentLang !== 'undefined' ? currentLang : 'en');
+  const fmt = n => Math.round(n).toLocaleString(loc());
+  const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const DAY = 86400000;
+
+  /* ── The user's name (Settings → display name) ───────────────────── */
+  function sfName() {
+    try { return (localStorage.getItem('dc_display_name') || '').trim().slice(0, 40); } catch (e) { return ''; }
+  }
+
+  /* ── Southern hemisphere? (seasons swap) — read from the time zone ── */
+  function sfSouth() {
+    let tz = '';
+    try { tz = (localStorage.getItem('dc_timezone') || '') || Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    return /^(Australia\/|Antarctica\/|Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Apia)|Africa\/(Johannesburg|Maputo|Harare|Lusaka|Windhoek|Gaborone|Maseru|Mbabane|Luanda|Lubumbashi|Blantyre)|America\/(Sao_Paulo|Argentina|Buenos_Aires|Santiago|Montevideo|Asuncion|La_Paz|Lima|Bahia|Recife|Fortaleza|Belem|Maceio|Cuiaba|Campo_Grande|Porto_Velho|Manaus|Rio_Branco|Araguaina|Noronha|Punta_Arenas)|Indian\/(Mauritius|Reunion|Antananarivo))/.test(tz);
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+     DATA — everything the tracks show, from the period's plays
+     ════════════════════════════════════════════════════════════════════ */
+  const artistsOf = p => (p.artists && p.artists.length) ? p.artists : splitArtists(p.artist);
+  const dayIdx = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
+  const cap = s => s ? s.charAt(0).toLocaleUpperCase(loc()) + s.slice(1) : s;   // "outubro foi…" → "Outubro foi…"
+  const monthLong = m => { try { return new Date(2000, m, 1).toLocaleDateString(loc(), { month: 'long' }); } catch (e) { return t(ST_MONTH_KEYS[m]); } };
+  const monthShort = m => t(ST_MONTH_KEYS[m]).slice(0, 3);
+  const dateLong = d => { try { return cap(d.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })); } catch (e) { return d.toDateString(); } };
+  const dateShort = d => { try { return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }); } catch (e) { return d.toDateString(); } };
+  const dateYear = d => { try { return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d.toDateString(); } };
+  const hourLabel = h => { try { return new Date(2000, 0, 1, h).toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' }); } catch (e) { return h + ':00'; } };
+  // a song title without "(feat. …)" / " - Remastered" tails, for the film title
+  const cleanTitle = s => String(s || '').replace(/\s*[\(\[].*?[\)\]]\s*/g, ' ').replace(/\s+-\s+.*$/, '').trim() || String(s || '');
+
+  function topSongOf(list) {
+    const m = new Map();
+    for (const p of list) { const k = songKey(p); const e = m.get(k); if (e) e.n++; else m.set(k, { title: p.title, artist: p.artist, album: p.album || '', n: 1 }); }
+    let best = null; for (const e of m.values()) if (!best || e.n > best.n) best = e;
+    return best;
+  }
+  function topArtistOf(list) {
+    const m = new Map();
+    for (const p of list) for (const a of artistsOf(p)) m.set(a, (m.get(a) || 0) + 1);
+    let best = null, n = 0; for (const [a, c] of m) if (c > n) { best = a; n = c; }
+    return best ? [best, n] : null;
+  }
+
+  function sfBuildData() {
+    const per = stPeriodType === 'alltime' ? 'all' : stPeriodType;   // year | month | all
+    const plays = stGetPeriodPlays().slice().sort((a, b) => a.date - b.date);
+    if (!plays.length) return null;
+    const D = { id: per, label: stGetPeriodLabel(), plays: plays.length, name: sfName() };
+    D.inP = per === 'all' ? t('sf_in_all') : per === 'month' ? t('sf_in_month') : t('sf_in_year', { y: stYear });
+    const td = plays.map(p => tzDateOf(p));
+
+    // counts
+    const songMap = new Map(), artMap = new Map();
+    plays.forEach(p => {
+      const k = songKey(p); const e = songMap.get(k);
+      if (e) e.n++; else songMap.set(k, { title: p.title, artist: p.artist, album: p.album || '', n: 1 });
+      for (const a of artistsOf(p)) artMap.set(a, (artMap.get(a) || 0) + 1);
+    });
+    D.songs = songMap.size; D.artists = artMap.size;
+    D.minutes = Math.round(plays.length * 3.5);   // no song lengths in plays: ~3.5 min a play, shown as "about"
+    D.topArtists = [...artMap].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    D.topSongs = [...songMap.values()].sort((a, b) => b.n - a.n).slice(0, 5).map(s => [s.title, s.artist, s.n, s.album]);
+
+    // albums, counted the way the albums chart does (roll-up, separated types left out)
+    try {
+      const roll = rollupOn(RU_PERIOD), albumMap = {};
+      for (const p of plays) tallyAlbumPlay(albumMap, p, roll, k => { const [album, artist] = k.split('|||'); return { album, artist, count: 0 }; });
+      // same rule as stRenderTopCharts: hidden releases and separated singles / EPs stay out
+      const sep = new Set(separatedTypes());
+      D.topAlbums = Object.values(albumMap).filter(e => { const b = albumBucketOf(e.album, e.artist); return b !== HIDDEN_BUCKET && !sep.has(b); })
+        .sort((a, b) => b.count - a.count).slice(0, 5).map(e => [e.album, e.artist, e.count]);
+    } catch (e) { D.topAlbums = []; }
+
+    // opening theme: the first play of the period
+    D.first = { song: plays[0].title, artist: plays[0].artist, album: plays[0].album || '', date: per === 'all' ? dateYear(td[0]) : dateLong(td[0]) };
+
+    // scene by scene: one theme per month (year) / week (month) / year (All-Time)
+    const groups = new Map();
+    plays.forEach((p, i) => {
+      const d = td[i];
+      const g = per === 'year' ? d.getMonth() : per === 'month' ? Math.floor((d.getDate() - 1) / 7) : d.getFullYear();
+      (groups.get(g) || groups.set(g, []).get(g)).push(p);
+    });
+    D.scenes = [...groups.keys()].sort((a, b) => a - b).map(g => {
+      const s = topSongOf(groups.get(g));
+      const lab = per === 'year' ? monthShort(g) : per === 'month' ? t('sf_week_short', { n: g + 1 }) : String(g);
+      return [lab, s.title, s.artist, s.album, groups.get(g).length];
+    });
+    if (per === 'all' && D.scenes.length > 15) D.scenes = D.scenes.slice(-15);
+
+    // loudest stretch: plays per month / week / year
+    const gKeys = [...groups.keys()].sort((a, b) => a - b);
+    const vals = gKeys.map(g => groups.get(g).length);
+    const pk = vals.indexOf(Math.max(...vals));
+    D.bars = {
+      labels: gKeys.map(g => per === 'year' ? monthShort(g).slice(0, 1) : per === 'month' ? t('sf_week_short', { n: g + 1 }) : String(g).slice(2)),
+      values: vals, peak: pk,
+      title: cap(per === 'year' ? t('sf_loud_month', { m: monthLong(gKeys[pk]) }) : per === 'month' ? t('sf_loud_week', { n: gKeys[pk] + 1 }) : t('sf_loud_year', { y: gKeys[pk] })),
+    };
+
+    // the season theme (year: the busiest season; month: weekends; All-Time: every summer)
+    if (per === 'year' || per === 'all') {
+      const south = sfSouth();
+      const seasonOf = m => { const n = [11, 0, 1].includes(m) ? 'winter' : [2, 3, 4].includes(m) ? 'spring' : [5, 6, 7].includes(m) ? 'summer' : 'autumn';
+        return south ? { winter: 'summer', summer: 'winter', spring: 'autumn', autumn: 'spring' }[n] : n; };
+      const by = {}; plays.forEach((p, i) => { const s = seasonOf(td[i].getMonth()); (by[s] || (by[s] = [])).push(p); });
+      let name = per === 'all' ? 'summer' : null;
+      if (!name || !by[name]) name = Object.keys(by).sort((a, b) => by[b].length - by[a].length)[0];
+      const s = topSongOf(by[name]);
+      D.season = { name: t('sf_season_' + name + (per === 'all' ? '_all' : '')), when: t('sf_when_' + name + (per === 'all' ? '_all' : '')), song: s.title, artist: s.artist, plays: s.n };
+    } else {
+      const wk = plays.filter((p, i) => { const g = td[i].getDay(); return g === 0 || g === 6; });
+      const s = wk.length ? topSongOf(wk) : null;
+      D.season = s ? { name: t('sf_season_weekend'), when: t('sf_when_weekend'), song: s.title, artist: s.artist, plays: s.n } : null;
+    }
+
+    // listening clock + the after-hours score (10 pm – 3 am)
+    D.clock = new Array(24).fill(0); td.forEach(d => D.clock[d.getHours()]++);
+    const ph = D.clock.indexOf(Math.max(...D.clock));
+    D.clockPeak = hourLabel(ph);
+    const night = plays.filter((p, i) => { const h = td[i].getHours(); return h >= 22 || h < 3; });
+    const ns = night.length >= 5 ? topSongOf(night) : null;
+    D.night = ns ? { song: ns.title, artist: ns.artist } : null;
+    const nightShare = night.length / plays.length;
+    const morningShare = plays.filter((p, i) => { const h = td[i].getHours(); return h >= 5 && h < 10; }).length / plays.length;
+
+    // the busiest day
+    const dayCount = new Map();
+    td.forEach((d, i) => { const k = dayIdx(d); const e = dayCount.get(k); if (e) { e.n++; e.list.push(plays[i]); } else dayCount.set(k, { n: 1, d, list: [plays[i]] }); });
+    let peak = null; for (const e of dayCount.values()) if (!peak || e.n > peak.n) peak = e;
+    const pTop = topSongOf(peak.list);
+    const first = dayIdx(td[0]), last = dayIdx(td[td.length - 1]);
+    const span = per === 'year' ? [dayIdx(new Date(stYear, 0, 1)), Math.min(last, dayIdx(new Date(stYear, 11, 31)))]
+      : per === 'month' ? [dayIdx(new Date(stYear, stMonth - 1, 1)), dayIdx(new Date(stYear, stMonth, 0))] : [first, last];
+    const nDays = span[1] - span[0] + 1, bins = Math.min(365, nDays), cells = new Array(bins).fill(0);
+    for (const [k, e] of dayCount) { const b = Math.min(bins - 1, Math.floor((k - span[0]) / nDays * bins)); if (b >= 0) cells[b] = Math.max(cells[b], e.n); }
+    D.peak = { date: per === 'all' ? dateYear(peak.d) : dateLong(peak.d), plays: peak.n, what: pTop.title, whatPlays: pTop.n, cells, idx: Math.min(bins - 1, Math.floor((dayIdx(peak.d) - span[0]) / nDays * bins)) };
+
+    // discoveries: artists whose first play ever falls in the period
+    const fs = stGetFirstSeenArtists();
+    const inPer = d => { const z = tzDate(d); return per === 'all' || (z.getFullYear() === stYear && (per === 'year' || z.getMonth() + 1 === stMonth)); };
+    const fresh = [...artMap].filter(([a]) => fs[a] && inPer(fs[a])).sort((a, b) => b[1] - a[1]);
+    D.disc = fresh.length && per !== 'all' ? { count: fresh.length, best: fresh[0][0], plays: fresh[0][1], since: dateShort(tzDate(fs[fresh[0][0]])) } : null;
+    if (per === 'all' && fresh.length) D.disc = { count: fresh.length, best: D.topArtists[0][0], plays: D.topArtists[0][1], since: dateYear(tzDate(fs[D.topArtists[0][0]] || plays[0].date)) };
+
+    // loyalty: the artist found in the most months (year) / years (All-Time)
+    D.loyal = null;
+    if (per !== 'month' && gKeys.length >= 3) {
+      const pres = new Map();
+      for (const g of gKeys) for (const a of new Set(groups.get(g).flatMap(artistsOf))) { if (artMap.get(a) >= 5) (pres.get(a) || pres.set(a, new Set()).get(a)).add(g); }
+      let best = null; for (const [a, set] of pres) if (!best || set.size > best[1].size || (set.size === best[1].size && artMap.get(a) > artMap.get(best[0]))) best = [a, set];
+      if (best && best[1].size >= Math.min(6, gKeys.length)) {
+        D.loyal = { artist: best[0], n: best[1].size, of: gKeys.length, unit: per === 'year' ? 'month' : 'year',
+          labels: gKeys.map(g => per === 'year' ? monthShort(g).slice(0, 1) : String(g).slice(2)), on: gKeys.map(g => best[1].has(g)) };
+      }
+    }
+
+    // the scene you replayed: longest run of days in a row for one song / artist
+    const runOf = days => { const a = [...days].sort((x, y) => x - y); let bestN = 1, cur = 1; for (let i = 1; i < a.length; i++) { cur = a[i] === a[i - 1] + 1 ? cur + 1 : 1; if (cur > bestN) bestN = cur; } return bestN; };
+    const songDays = new Map(), artDays = new Map();
+    const topSongKeys = new Set([...songMap].sort((a, b) => b[1].n - a[1].n).slice(0, 40).map(e => e[0]));
+    const topArtKeys = new Set([...artMap].sort((a, b) => b[1] - a[1]).slice(0, 40).map(e => e[0]));
+    plays.forEach((p, i) => {
+      const di = dayIdx(td[i]), sk = songKey(p);
+      if (topSongKeys.has(sk)) (songDays.get(sk) || songDays.set(sk, new Set()).get(sk)).add(di);
+      for (const a of artistsOf(p)) if (topArtKeys.has(a)) (artDays.get(a) || artDays.set(a, new Set()).get(a)).add(di);
+    });
+    let bs = null; for (const [k, set] of songDays) { const n = runOf(set); if (!bs || n > bs.n) bs = { k, n }; }
+    let ba = null; for (const [k, set] of artDays) { const n = runOf(set); if (!ba || n > ba.n) ba = { k, n }; }
+    const bsSong = bs && songMap.get(bs.k);
+    D.streak = bs && bs.n >= 2 ? { song: bsSong.title, artist: bsSong.artist, songDays: bs.n, days: ba ? ba.n : 0, dayArtist: ba ? ba.k : '' } : null;
+
+    // #1 on the user's own weekly chart (year / month; needs the chart history)
+    D.no1 = null;
+    if (per !== 'all' && typeof stNo1Reigns === 'function') {
+      let reigns = []; try { reigns = stNo1Reigns('songs', 'week'); } catch (e) {}
+      if (reigns.length) {
+        const best = reigns.slice().sort((a, b) => b.weeks.length - a.weeks.length)[0];
+        const weeks = [...new Set(reigns.flatMap(r => r.weeks))].sort();
+        const owner = {}; reigns.forEach(r => r.weeks.forEach(w => { owner[w] = r.k; }));
+        D.no1 = { song: best.name, artist: best.artist, n: best.weeks.length, count: new Set(reigns.map(r => r.k)).size,
+          cells: weeks.map(w => ({ mine: owner[w] === best.k, k: owner[w] })) };
+      }
+    }
+
+    // the sequel: the same stretch one period earlier
+    D.compare = null;
+    if (per !== 'all') {
+      const py = per === 'year' ? stYear - 1 : (stMonth === 1 ? stYear - 1 : stYear), pm = per === 'year' ? 0 : (stMonth === 1 ? 12 : stMonth - 1);
+      const prev = allPlays.filter(p => { const d = tzDateOf(p); return d.getFullYear() === py && (per === 'year' || d.getMonth() + 1 === pm); });
+      if (prev.length >= 20) {
+        const prevTop = topArtistOf(prev);
+        D.compare = { pct: Math.round((plays.length / prev.length - 1) * 100), prevPlays: prev.length,
+          prev: per === 'year' ? String(py) : t(ST_MONTH_KEYS[pm - 1]), prevTop: prevTop ? prevTop[0] : '', same: prevTop && prevTop[0] === D.topArtists[0][0] };
+      }
+    }
+
+    // who you were: time-of-day trait + listening kind → role, film genre and title
+    const time = nightShare > 0.22 ? 'night' : morningShare > 0.25 ? 'morning' : 'day';
+    const topShare = D.topArtists[0][1] / plays.length;
+    const discShare = fresh.length / Math.max(1, artMap.size);
+    const kind = (D.loyal && D.loyal.n === D.loyal.of) || topShare > 0.09 ? 'loyal' : per !== 'all' && discShare > 0.3 ? 'explorer' : (D.streak && D.streak.songDays >= 5) ? 'replay' : 'mixer';
+    D.role = { title: t('sf_role', { a: t('sf_trait_' + time), b: t('sf_kind_' + kind) }),
+      traits: [t('sf_tr_' + time), t('sf_tr_' + kind), D.disc ? t('sf_tr_finds', { n: fmt(D.disc.count) }) : t('sf_tr_artists', { n: fmt(D.artists) })] };
+    const main = cleanTitle(D.topSongs[0][0]);
+    D.film = {
+      title: main.length > 22 ? t('sf_film_title_artist', { a: D.topArtists[0][0], b: t('sf_mood_' + time) }) : t('sf_film_title', { a: main, b: t('sf_mood_' + time) }),
+      genre: t('sf_genre', { a: t('sf_gmood_' + time), b: t('sf_gkind_' + kind) }),
+      tagline: t('sf_tagline_' + per, { n: fmt(plays.length) }),
+    };
+    return D;
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+     PICTURES — real artwork as data URLs, a drawn tile until it arrives
+     ════════════════════════════════════════════════════════════════════ */
+  // keys: 's|title|artist' (song), 'a|album|artist' (album), 'r|name' (artist)
+  const _pics = new Map();     // key → { img: HTMLImageElement|null, done }
+  const _tiles = new Map();    // key → drawn placeholder canvas
+  let _queue = [], _busy = 0;
+  function picKey(type, a, b) { return type + '|' + a + (b != null ? '|' + b : ''); }
+  function wantPic(key) {
+    if (_pics.has(key)) return;
+    _pics.set(key, { img: null, done: false });
+    _queue.push(key); pump();
+  }
+  function pump() {
+    while (_busy < 4 && _queue.length) {
+      const key = _queue.shift(); _busy++;
+      loadPic(key).finally(() => { _busy--; pump(); });
+    }
+  }
+  async function loadPic(key) {
+    const e = _pics.get(key), [type, a, b] = key.split('|');
+    try {
+      const src = (typeof igOptions !== 'undefined' && igOptions.artSource) || undefined;
+      const url = type === 's' ? await _igFetchArtWithFallback('songs', { title: a, artist: b }, src)
+        : type === 'a' ? await _igFetchArtWithFallback('albums', { album: a, artist: b }, src)
+        : await _igFetchArtWithFallback('artists', { name: a }, src);
+      if (url) {
+        const du = url.startsWith('data:') ? url : await _igToDataUrl(url);
+        if (du) await new Promise(res => { const im = new Image(); im.onload = () => { e.img = im; res(); }; im.onerror = res; im.src = du; });
+      }
+    } catch (err) {}
+    e.done = true;
+  }
+  // every picture the tracks of D will draw — asked for up front
+  function sfWantPics(D) {
+    D.topArtists.forEach(r => wantPic(picKey('r', r[0])));
+    D.topSongs.forEach(r => wantPic(picKey('s', r[0], r[1])));
+    D.topAlbums.forEach(r => wantPic(picKey('a', r[0], r[1])));
+    D.scenes.forEach(r => wantPic(picKey('s', r[1], r[2])));
+    wantPic(picKey('s', D.first.song, D.first.artist));
+    if (D.season) wantPic(picKey('s', D.season.song, D.season.artist));
+    if (D.disc) wantPic(picKey('r', D.disc.best));
+    if (D.loyal) wantPic(picKey('r', D.loyal.artist));
+    if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
+  }
+  function tile(key) {
+    if (_tiles.has(key)) return _tiles.get(key);
+    const c = document.createElement('canvas'); c.width = c.height = 360;
+    const g = c.getContext('2d'), h = hash(key);
+    const h1 = h % 360, h2 = (h1 + 40 + (h >>> 9) % 120) % 360;
+    const gr = g.createLinearGradient(0, 0, 360, 360);
+    gr.addColorStop(0, `hsl(${h1} 60% 46%)`); gr.addColorStop(1, `hsl(${h2} 60% 20%)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 360, 360);
+    const name = key.split('|')[1] || '';
+    const ini = name.replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.font = `800 120px ${F.d}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(ini || '♪', 180, 186);
+    _tiles.set(key, c); return c;
+  }
+  function picOf(key) { const e = _pics.get(key); return (e && e.img) || tile(key); }
+  // draws a picture into a square (or circle), cropping non-square art to fit
+  function cover(g, key, x, y, s, o = {}) {
+    if (s <= 0) return;
+    const im = picOf(key);
+    const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, m = Math.min(iw, ih);
+    g.save(); g.globalAlpha *= (o.a == null ? 1 : o.a);
+    if (o.shadow !== false) { g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = s * 0.12; g.shadowOffsetY = s * 0.04; }
+    g.beginPath();
+    if (o.round) g.arc(x + s / 2, y + s / 2, s / 2, 0, 7); else rr(g, x, y, s, s, s * 0.04);
+    g.fillStyle = '#000'; g.fill(); g.shadowColor = 'transparent'; g.clip();
+    g.drawImage(im, (iw - m) / 2, (ih - m) / 2, m, m, x, y, s, s);
+    g.restore();
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+     DRAWING HELPERS
+     ════════════════════════════════════════════════════════════════════ */
+  function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, Math.max(0, h), Math.max(0, Math.min(r, w / 2, h / 2))); else g.rect(x, y, w, h); }
+  // The logo, drawn as logo.js draws it (same pieces), so it can draw itself
+  // in piece by piece and its bars can bounce like an equalizer
+  const LCX = 244, LCY = 341;
+  const LOGO = [
+    { c: '#643992', r: 72, a: [150, 295] }, { c: '#d8323f', r: 72, a: [116, 14] },
+    { c: '#8252a4', r: 112.5, a: [171, 285] }, { c: '#623a93', r: 112.5, a: [153, 99] },
+    { c: '#e9444b', r: 112.5, a: [77.5, 0], tail: 215 }, { c: '#326a9f', r: 154, a: [168.5, 144] },
+    { c: '#4da5eb', r: 154, a: [218, 184.5] }, { c: '#4ba4ea', r: 154, a: [234.5, 281.5] },
+    { c: '#fbb738', r: 154, a: [127, 75.5] }, { c: '#fcb638', r: 154, a: [59.5, 1.5] },
+    { c: '#ae3473', x: 316, y: [321, 281] }, { c: '#4ca4eb', x: 316, y: [237, 85], bar: 0 },
+    { c: '#623995', x: 356.5, y: [171, 53], bar: 1 }, { c: '#f6962c', x: 398, y: [304, 176], bar: 2 },
+    { c: '#b9a247', x: 398, y: [132, 24], bar: 3 },
+  ];
+  const BRAND = ['#4da5eb', '#8252a4', '#e9444b', '#fbb738', '#f6962c', '#ae3473', '#b9a247', '#326a9f'];
+  function drawLogo(g, x, y, h, t, o = {}) {
+    const s = h / 500;
+    g.save(); g.translate(x, y); g.scale(s, s); g.translate(-76, -10);
+    g.lineWidth = o.lw || 26; g.lineCap = 'round'; g.lineJoin = 'round';
+    LOGO.forEach((p, i) => {
+      const f = o.draw ? ap(t, i * 0.055, 0.45) : 1;
+      if (f <= 0.001) return;
+      g.strokeStyle = p.c; g.beginPath();
+      if (p.r) {
+        const a0 = p.a[0] * Math.PI / 180, a1 = p.a[1] * Math.PI / 180, L1 = p.r * Math.abs(a1 - a0);
+        const ex = LCX + p.r * Math.cos(a1), ey = LCY + p.r * Math.sin(a1), L2 = p.tail != null ? Math.abs(ey - p.tail) : 0;
+        const dl = f * (L1 + L2);
+        if (dl <= L1) g.arc(LCX, LCY, p.r, a0, a0 + (a1 - a0) * (dl / L1), a1 < a0);
+        else { g.arc(LCX, LCY, p.r, a0, a1, a1 < a0); g.lineTo(ex, ey + Math.sign(p.tail - ey) * (dl - L1)); }
+      } else {
+        let top = p.y[1];
+        if (p.bar != null && o.eq) top += (Math.sin(t * 7.5 + p.bar * 1.9) * 0.5 + 0.5) * o.eq * (p.y[0] - p.y[1]) * 0.55;
+        g.moveTo(p.x, p.y[0]); g.lineTo(p.x, p.y[0] + (top - p.y[0]) * f);
+      }
+      g.stroke();
+    });
+    g.restore();
+  }
+  // "dankcharts" + ".fm" badge centred on x; withLogo = the logo stands in for the "d"
+  function drawWordmark(g, x, y, size, a = 1, withLogo = false, t = 99) {
+    g.save(); g.globalAlpha *= a; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
+    g.font = `700 ${size}px ${F.s}`; const w1 = g.measureText(withLogo ? 'ank' : 'dank').width;
+    g.font = `300 ${size}px ${F.s}`; const w2 = g.measureText('charts').width;
+    const fs = Math.round(size * 0.42); g.font = `500 ${fs}px ${F.m}`; const w3 = g.measureText('.fm').width + fs * 0.8;
+    const lw = withLogo ? size * 1.1 * 336 / 500 + size * 0.04 : 0;
+    let cx = x - (lw + w1 + w2 + size * 0.12 + w3) / 2;
+    if (withLogo) { drawLogo(g, cx, y + size * 0.08 - size * 1.1, size * 1.1, t, { lw: 30 }); cx += lw; }
+    g.fillStyle = '#fff'; g.font = `700 ${size}px ${F.s}`; g.fillText(withLogo ? 'ank' : 'dank', cx, y); cx += w1;
+    g.fillStyle = 'rgba(255,255,255,.82)'; g.font = `300 ${size}px ${F.s}`; g.fillText('charts', cx, y); cx += w2 + size * 0.12;
+    const bh = fs * 1.45, by = y - size * 0.36 - bh / 2;
+    rr(g, cx, by, w3, bh, fs * 0.22); g.fillStyle = 'rgba(114,187,255,.16)'; g.fill(); g.strokeStyle = 'rgba(114,187,255,.45)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#72bbff'; g.font = `500 ${fs}px ${F.m}`; g.textBaseline = 'middle'; g.fillText('.fm', cx + fs * 0.4, by + bh / 2 + 1);
+    g.restore();
+  }
+  const PALS = [
+    ['#120c2e', '#3a1b6e', '#b146ff'], ['#071f2b', '#0f5866', '#28d2c4'], ['#2a0b16', '#7a1638', '#ff5a7a'],
+    ['#1c1405', '#6b4708', '#ffbb33'], ['#06162e', '#123e8a', '#4da5eb'], ['#0f1d0c', '#2f5d1c', '#9be15d'],
+    ['#25081f', '#6c1a5a', '#ff6ad5'], ['#1e0e05', '#7a3410', '#ff8a3c'],
+  ];
+  // background: deep gradient + three soft colour blobs drifting with time
+  function bg(g, t, pal) {
+    const gr = g.createLinearGradient(0, 0, W * 0.4, H);
+    gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[1]);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const m = RM ? 0 : 1;
+    [[0.15, 0.2, 520, 0], [0.9, 0.55, 600, 2], [0.3, 0.95, 560, 4]].forEach(([px, py, r, ph]) => {
+      const cx = px * W + Math.sin(t * 0.5 + ph) * 60 * m, cy = py * H + Math.cos(t * 0.4 + ph) * 80 * m;
+      const rg = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      rg.addColorStop(0, pal[2] + '55'); rg.addColorStop(1, pal[2] + '00');
+      g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    });
+  }
+  function vignette(g) {
+    const v = g.createRadialGradient(540, 960, 500, 540, 960, 1250);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
+    g.fillStyle = v; g.fillRect(0, 0, W, H);
+  }
+  // light film grain, so every screen feels like a frame of film
+  function grain(g, t) {
+    if (RM) return;
+    g.save(); g.fillStyle = '#fff';
+    let seed = Math.floor(t * 24) * 9301 + 49297;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 260; i++) { g.globalAlpha = 0.03 + rnd() * 0.05; g.fillRect(rnd() * W, rnd() * H, 3, 3); }
+    g.restore();
+  }
+  // text with word wrap; returns the y under the last line
+  function T(g, s, x, y, o = {}) {
+    const size = o.size || 64, lh = (o.lh || 1.08) * size;
+    g.save();
+    g.font = `${o.w || 700} ${size}px ${o.f || F.d}`;
+    g.fillStyle = o.c || '#fff'; g.globalAlpha *= (o.a == null ? 1 : o.a);
+    g.textAlign = o.align || 'left'; g.textBaseline = 'alphabetic';
+    if ('letterSpacing' in g) g.letterSpacing = o.ls || '0px';
+    const maxW = o.maxW || W - 180, lines = []; let cur = '';
+    String(s).split(' ').forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (g.measureText(tr).width > maxW && cur) { lines.push(cur); cur = wd; } else cur = tr; });
+    if (cur) lines.push(cur);
+    const shown = o.lines ? lines.slice(0, o.lines) : lines;
+    if (o.lines && lines.length > o.lines) { let l = shown[shown.length - 1]; while (l.length > 1 && g.measureText(l + '…').width > maxW) l = l.slice(0, -1); shown[shown.length - 1] = l + '…'; }
+    shown.forEach((ln, i) => g.fillText(ln, x, y + i * lh));
+    g.restore();
+    return y + (shown.length - 1) * lh + size * 0.35;
+  }
+  // biggest size (up to max) where s fits maxW on one line
+  function fit(g, s, max, maxW, w = 800, f = F.d) { let z = max; g.save(); while (z > 30) { g.font = `${w} ${z}px ${f}`; if (g.measureText(s).width <= maxW) break; z -= 4; } g.restore(); return z; }
+  function label(g, s, y, a = 1) { T(g, String(s).toUpperCase(), 90, y, { size: 30, w: 600, f: F.m, c: 'rgba(255,255,255,.78)', a, ls: '5px', maxW: 900, lines: 1 }); }
+  function stamp(g) {
+    g.save(); g.globalAlpha = 0.75; drawLogo(g, 90, 1800 - 46, 46, 99, { lw: 30 });
+    g.font = `600 24px ${F.m}`; g.fillStyle = 'rgba(255,255,255,.7)'; g.textBaseline = 'alphabetic';
+    if ('letterSpacing' in g) g.letterSpacing = '2px';
+    g.fillText('dankcharts.fm', 132, 1794); g.restore();
+  }
+  function rays(g, cx, cy, t, col) {
+    g.save(); g.translate(cx, cy); g.rotate(RM ? 0 : t * 0.15); g.fillStyle = col;
+    for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); g.beginPath(); g.moveTo(0, 0); g.lineTo(1400, -70); g.lineTo(1400, 70); g.closePath(); g.globalAlpha = 0.06; g.fill(); }
+    g.restore();
+  }
+  function record(g, cx, cy, r, t, key) {
+    if (r <= 2) return;
+    g.save(); g.translate(cx, cy); g.rotate(RM ? 0 : t * 2.2);
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = '#0b0b0e'; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2;
+    for (let q = r * 0.45; q < r; q += 10) { g.beginPath(); g.arc(0, 0, q, 0, 7); g.stroke(); }
+    const im = picOf(key), iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, m = Math.min(iw, ih);
+    g.beginPath(); g.arc(0, 0, r * 0.34, 0, 7); g.clip(); g.drawImage(im, (iw - m) / 2, (ih - m) / 2, m, m, -r * 0.34, -r * 0.34, r * 0.68, r * 0.68);
+    g.restore();
+  }
+  // top-5 lists, built from #5 up to #1
+  function rankRows(g, rows, tt, y0, kind) {
+    const max = rows[0][kind === 'artist' ? 1 : 2];
+    rows.forEach((r, i) => {
+      const a = ap(tt, 0.35 + (rows.length - 1 - i) * 0.32, 0.45); if (a <= 0) return;
+      const y = y0 + i * 230;
+      g.save(); g.globalAlpha = a; g.translate((1 - a) * 140, 0);
+      T(g, String(i + 1), 90, y + 120, { size: i === 0 ? 120 : 92, w: 800, c: i === 0 ? '#fff' : 'rgba(255,255,255,.55)' });
+      const key = kind === 'artist' ? picKey('r', r[0]) : kind === 'album' ? picKey('a', r[0], r[1]) : picKey('s', r[0], r[1]);
+      cover(g, key, 210, y + 20, 150, { round: kind === 'artist' });
+      const val = kind === 'artist' ? r[1] : r[2];
+      T(g, r[0], 400, y + 82, { size: fit(g, r[0], 62, 600, 700), w: 700, maxW: 600, lines: 1 });
+      T(g, kind === 'artist' ? t('sf_n_plays', { n: fmt(val) }) : r[1], 400, y + 132, { size: 34, w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: 600, lines: 1 });
+      g.fillStyle = 'rgba(255,255,255,.14)'; rr(g, 400, y + 160, 590, 12, 6); g.fill();
+      g.fillStyle = '#fff'; rr(g, 400, y + 160, 590 * (val / max) * ap(tt, 0.5 + (rows.length - 1 - i) * 0.32, 0.7), 12, 6); g.fill();
+      g.restore();
+    });
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+     THE TRACKS
+     Each: id, name, draw(g, t), track (its number on the label, or null),
+     best (ticked for the video by default), long (more time), action
+     (an on-screen button in the player).
+     ════════════════════════════════════════════════════════════════════ */
+  function sfBuildSlides(D) {
+    const S = [];
+    let tn = 0;
+    const star = D.name || t('sf_you');
+    const add = (id, name, draw, o = {}) => {
+      const track = o.track === false ? null : ++tn;
+      // every numbered screen: "TRACK 07 · NAME" label, vignette, grain, corner mark
+      const full = track ? (g, tt) => { draw(g, tt); vignette(g); grain(g, tt); label(g, t('sf_track', { n: String(track).padStart(2, '0') }) + ' · ' + name, 300, ap(tt, 0)); stamp(g); } : draw;
+      S.push({ id, name, draw: full, track, best: !!o.best, long: !!o.long, action: o.action || null });
+    };
+    const ta = D.topArtists[0], ts = D.topSongs[0];
+    const kTs = picKey('s', ts[0], ts[1]);
+
+    // Studio intro: the logo draws itself, the bars bounce, "presents"
+    add('intro', t('sf_n_intro'), (g, tt) => {
+      g.fillStyle = '#07090f'; g.fillRect(0, 0, W, H);
+      const rg = g.createRadialGradient(540, 820, 0, 540, 820, 900); rg.addColorStop(0, '#1c2350'); rg.addColorStop(1, '#07090f00');
+      g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      const n = 18, bw = W / n;
+      for (let i = 0; i < n; i++) {
+        const lv = RM ? 0.5 : (Math.sin(tt * 6 + i * 0.9) * 0.5 + 0.5) * (Math.sin(tt * 2.3 + i * 0.4) * 0.3 + 0.7);
+        const h = (120 + lv * 420) * ap(tt, 0.2 + i * 0.03, 0.6);
+        const gr = g.createLinearGradient(0, H - h, 0, H); gr.addColorStop(0, BRAND[i % 8] + 'cc'); gr.addColorStop(1, BRAND[i % 8] + '10');
+        g.fillStyle = gr; rr(g, i * bw + 6, H - h, bw - 12, h + 20, 14); g.fill();
+      }
+      drawLogo(g, 540 - 480 * 336 / 500 / 2, 520, 480, tt, { draw: true, eq: RM ? 0 : clamp((tt - 1.0) / 0.4) });
+      drawWordmark(g, 540, 1180, 104, ap(tt, 0.95, 0.5));
+      T(g, t('sf_presents').toUpperCase(), 540, 1300 + (1 - ap(tt, 1.4, 0.5)) * 30, { size: 40, w: 600, f: F.m, ls: '14px', align: 'center', a: ap(tt, 1.4, 0.5), c: 'rgba(255,255,255,.8)' });
+      grain(g, tt);
+    }, { track: false });
+
+    // Title card: a film poster made of the period's covers
+    const posterKeys = [...D.topAlbums.map(r => picKey('a', r[0], r[1])), ...D.scenes.map(r => picKey('s', r[1], r[2])), ...D.topSongs.map(r => picKey('s', r[0], r[1]))];
+    add('poster', t('sf_n_poster'), (g, tt) => {
+      g.fillStyle = '#0a0a10'; g.fillRect(0, 0, W, H);
+      const cols = 4, sz = W / cols;
+      for (let i = 0; i < 28; i++) {
+        const a = ap(tt, (i % 7) * 0.05 + Math.floor(i / 7) * 0.08, 0.6);
+        cover(g, posterKeys[i % posterKeys.length], (i % cols) * sz, Math.floor(i / cols) * sz - 40 + (RM ? 0 : -tt * 12), sz, { a: a * 0.55, shadow: false });
+      }
+      const gr = g.createLinearGradient(0, 600, 0, H); gr.addColorStop(0, 'rgba(10,10,16,0)'); gr.addColorStop(0.45, 'rgba(10,10,16,.92)'); gr.addColorStop(1, '#0a0a10');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      T(g, (D.name ? t('sf_starring', { name: D.name }) : t('sf_starring_you')).toUpperCase(), 540, 1030, { size: 34, w: 600, f: F.m, ls: '12px', align: 'center', a: ap(tt, 0.4), c: 'rgba(255,255,255,.75)', maxW: 960, lines: 1 });
+      T(g, D.film.title, 540, 1210, { size: fit(g, D.film.title, 150, 940, 800), w: 800, align: 'center', a: ap(tt, 0.7, 0.7), maxW: 960 });
+      T(g, t('sf_ost', { p: D.label }).toUpperCase(), 540, 1320, { size: 34, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.0), c: '#ffbb33', maxW: 960 });
+      T(g, D.film.tagline, 540, 1460, { size: 46, w: 400, f: F.s, align: 'center', a: ap(tt, 1.3), c: 'rgba(255,255,255,.8)', maxW: 860 });
+      g.save(); g.globalAlpha = ap(tt, 1.5) * 0.7; drawWordmark(g, 540, 1720, 44, 1, true); g.restore();
+      vignette(g); grain(g, tt);
+    }, { best: true, track: false });
+
+    add('opening', t('sf_n_opening'), (g, tt) => {
+      bg(g, tt, PALS[4]);
+      T(g, D.id === 'all' ? t('sf_opening_all') : t('sf_opening', { p: D.label }), 90, 430, { size: 70, a: ap(tt, 0.15), maxW: 900 });
+      cover(g, picKey('s', D.first.song, D.first.artist), 190, 560, 700, { a: ap(tt, 0.4, 0.6) });
+      const y1 = T(g, D.first.song, 90, 1420, { size: fit(g, D.first.song, 110, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
+      T(g, D.first.artist + ' · ' + D.first.date, 90, y1 + 50, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
+    });
+
+    add('main', t('sf_n_main'), (g, tt) => {
+      bg(g, tt, PALS[3]);
+      record(g, 540 + 170 * ap(tt, 0.6, 0.8), 820, 330, tt, kTs);
+      cover(g, kTs, 170 - (1 - ap(tt, 0.1, 0.6)) * 300, 470, 700, { a: ap(tt, 0.1, 0.6) });
+      const y1 = T(g, ts[0], 90, 1340, { size: fit(g, ts[0], 140, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
+      const y2 = T(g, ts[1], 90, y1 + 60, { size: 50, w: 400, f: F.s, a: ap(tt, 0.9), c: 'rgba(255,255,255,.8)', lines: 1 });
+      T(g, t('sf_main_line_' + D.id, { n: fmt(ts[2]) }), 90, y2 + 90, { size: 48, w: 600, a: ap(tt, 1.1), maxW: 900 });
+    }, { best: true });
+
+    add('who', t('sf_n_who'), (g, tt) => {
+      bg(g, tt, PALS[2]);
+      T(g, t('sf_who_had'), 90, 440, { size: 76, a: ap(tt, 0.1), maxW: 880 });
+      T(g, t('sf_n_plays', { n: fmt(ta[1]) }), 90, 640, { size: fit(g, t('sf_n_plays', { n: fmt(ta[1]) }), 150, 900), w: 800, a: ap(tt, 0.6) });
+      const a = ap(tt, 1.0, 0.6);
+      g.save(); g.globalAlpha = a; cover(g, picKey('r', ta[0]), 290, 820, 500, { round: true });
+      g.beginPath(); g.arc(540, 1070, 250, 0, 7); g.fillStyle = 'rgba(10,6,20,.88)'; g.fill();
+      T(g, '?', 540, 1150, { size: 260, w: 800, align: 'center' }); g.restore();
+      T(g, t('sf_who_q'), 540, 1480, { size: 58, w: 500, f: F.s, align: 'center', a: ap(tt, 1.5), maxW: 900 });
+    });
+
+    add('star', t('sf_n_star'), (g, tt) => {
+      bg(g, tt, PALS[6]); rays(g, 540, 820, tt, '#fff');
+      const a = apb(tt, 0.15, 0.7);
+      g.save(); g.translate(540, 820); g.scale(0.6 + 0.4 * a, 0.6 + 0.4 * a); g.globalAlpha = clamp(a);
+      g.beginPath(); g.arc(0, 0, 330, 0, 7); g.strokeStyle = '#ff6ad5'; g.lineWidth = 14; g.stroke();
+      cover(g, picKey('r', ta[0]), -310, -310, 620, { round: true }); g.restore();
+      T(g, t('sf_lead').toUpperCase(), 540, 1250, { size: 40, w: 600, f: F.m, ls: '14px', align: 'center', a: ap(tt, 0.6), c: 'rgba(255,255,255,.8)' });
+      const y1 = T(g, ta[0], 540, 1390, { size: fit(g, ta[0], 130, 900), w: 800, align: 'center', a: ap(tt, 0.7), maxW: 940, lines: 2 });
+      T(g, t('sf_star_line', { n: fmt(ta[1]), p: Math.max(1, Math.round(ta[1] / D.plays * 100)) }), 540, y1 + 60, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), maxW: 860, c: 'rgba(255,255,255,.8)' });
+    }, { best: true, long: true });
+
+    if (D.topArtists.length >= 3) add('cast', t('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true });
+
+    // Scene by scene: the heart of it — one theme song per month / week / year
+    if (D.scenes.length >= 2) add('scenes', t('sf_n_scenes'), (g, tt) => {
+      bg(g, tt, PALS[0]);
+      T(g, t('sf_scenes_' + D.id), 90, 420, { size: 74, w: 800, a: ap(tt, 0.1), maxW: 900 });
+      const n = D.scenes.length, step = Math.min(200, 1250 / n), cs = Math.min(150, step - 16);
+      D.scenes.forEach((r, i) => {
+        const a = ap(tt, 0.35 + i * (1.6 / n), 0.35), y = 500 + i * step;
+        g.save(); g.globalAlpha = a; g.translate((1 - a) * 60, 0);
+        T(g, r[0].toUpperCase(), 90, y + cs * 0.62, { size: Math.min(34, cs * 0.34), w: 700, f: F.m, c: '#ffbb33', maxW: 120, lines: 1 });
+        cover(g, picKey('s', r[1], r[2]), 220, y, cs, { shadow: false });
+        T(g, r[1], 220 + cs + 30, y + cs * 0.48, { size: Math.min(52, cs * 0.46), w: 700, maxW: 760 - cs, lines: 1 });
+        T(g, r[2], 220 + cs + 30, y + cs * 0.86, { size: Math.min(34, cs * 0.3), w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: 760 - cs, lines: 1 });
+        g.restore();
+      });
+    }, { best: true, long: true });
+
+    if (D.season) add('season', D.season.name, (g, tt) => {
+      bg(g, tt, PALS[7]);
+      T(g, t('sf_season_line', { when: D.season.when }), 90, 430, { size: 80, w: 800, a: ap(tt, 0.1), maxW: 900 });
+      const a = ap(tt, 0.3, 0.7);
+      g.save(); g.translate(540, 900); g.rotate((1 - a) * 0.3 - 0.04); g.globalAlpha = a;
+      cover(g, picKey('s', D.season.song, D.season.artist), -320, -320, 640); g.restore();
+      const y1 = T(g, D.season.song, 90, 1400, { size: fit(g, D.season.song, 110, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
+      T(g, `${D.season.artist} · ${t('sf_n_plays', { n: fmt(D.season.plays) })}`, 90, y1 + 50, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
+    }, { best: true });
+
+    if (D.night) add('night', t('sf_n_night'), (g, tt) => {
+      bg(g, tt, PALS[0]);
+      T(g, t('sf_night_title'), 90, 430, { size: 86, w: 800, a: ap(tt, 0.1), maxW: 900 });
+      const cx = 540, cy = 990, r0 = 170, max = Math.max(...D.clock, 1);
+      D.clock.forEach((v, h) => {
+        const ang = (h / 24) * Math.PI * 2 - Math.PI / 2, len = 26 + (v / max) * 220 * ap(tt, 0.3 + h * 0.04, 0.5);
+        g.save(); g.translate(cx, cy); g.rotate(ang);
+        g.fillStyle = h >= 22 || h <= 2 ? '#b146ff' : 'rgba(255,255,255,.35)';
+        rr(g, r0, -12, len, 24, 12); g.fill(); g.restore();
+      });
+      T(g, D.clockPeak, cx, cy + 30, { size: fit(g, D.clockPeak, 90, 280), w: 800, align: 'center', a: ap(tt, 1.0) });
+      const y1 = T(g, t('sf_night_line'), 90, 1330, { size: 44, w: 400, f: F.s, a: ap(tt, 1.3), c: 'rgba(255,255,255,.8)', maxW: 900 });
+      T(g, `${D.night.song} · ${D.night.artist}`, 90, y1 + 70, { size: 62, w: 800, a: ap(tt, 1.4), maxW: 900, lines: 2 });
+    });
+
+    add('peak', t('sf_n_peak'), (g, tt) => {
+      bg(g, tt, PALS[1]);
+      T(g, D.peak.date, 90, 470, { size: fit(g, D.peak.date, 150, 900), w: 800, a: ap(tt, 0.1) });
+      T(g, t('sf_peak_line', { n: fmt(D.peak.plays) }), 90, 590, { size: 56, w: 600, a: ap(tt, 0.3), maxW: 900 });
+      const n = D.peak.cells.length, bw = 900 / n, mx = Math.max(...D.peak.cells, 1);
+      for (let i = 0; i < n; i++) {
+        const h = 520 * (D.peak.cells[i] / mx) * ap(tt, 0.4 + (i / n) * 0.8, 0.4);
+        g.fillStyle = i === D.peak.idx ? '#28d2c4' : 'rgba(255,255,255,.28)';
+        g.fillRect(90 + i * bw, 1300 - h, Math.max(1.5, bw - (n > 60 ? 0.6 : 6)), h);
+      }
+      T(g, t('sf_peak_what', { s: D.peak.what, n: fmt(D.peak.whatPlays) }), 90, 1460, { size: 50, w: 700, a: ap(tt, 1.4), maxW: 900, lines: 3 });
+    }, { best: true });
+
+    if (D.disc) add('twist', t('sf_n_twist'), (g, tt) => {
+      bg(g, tt, PALS[5]);
+      for (let i = 0; i < 70; i++) {
+        const hh = hash('d' + i), x = 90 + hh % 900, y = 380 + (hh >>> 10) % 640, a = ap(tt, 0.2 + (i / 70) * 1.2, 0.4);
+        g.globalAlpha = a * 0.6; g.fillStyle = BRAND[i % 8]; g.beginPath(); g.arc(x, y, (8 + (hh >>> 4) % 22) * a, 0, 7); g.fill();
+      }
+      g.globalAlpha = 1;
+      T(g, D.id === 'all' ? t('sf_twist_all', { a: D.disc.best, d: D.disc.since }) : t('sf_twist', { a: D.disc.best, d: D.disc.since }), 90, 470, { size: 80, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 3 });
+      g.save(); g.globalAlpha = ap(tt, 0.6, 0.6); cover(g, picKey('r', D.disc.best), 290, 760, 500, { round: true }); g.restore();
+      T(g, t('sf_twist_since', { n: fmt(D.disc.plays) }), 540, 1400, { size: 64, w: 800, align: 'center', a: ap(tt, 1.0), maxW: 900 });
+      T(g, D.id === 'all' ? t('sf_twist_of_all', { n: fmt(D.disc.count) }) : t('sf_twist_of', { n: fmt(D.disc.count), p: D.inP }), 540, 1480, { size: 42, w: 400, f: F.s, align: 'center', a: ap(tt, 1.2), c: 'rgba(255,255,255,.8)', maxW: 900 });
+    }, { best: true });
+
+    if (D.loyal) add('motif', t('sf_n_motif'), (g, tt) => {
+      bg(g, tt, PALS[6]);
+      cover(g, picKey('r', D.loyal.artist), 340, 400, 400, { round: true, a: ap(tt, 0.1, 0.6) });
+      T(g, D.loyal.artist, 540, 960, { size: fit(g, D.loyal.artist, 110, 900), w: 800, align: 'center', a: ap(tt, 0.4), maxW: 940, lines: 1 });
+      T(g, D.loyal.n === D.loyal.of ? t('sf_motif_every_' + D.loyal.unit) : t('sf_motif_most_' + D.loyal.unit, { n: D.loyal.n, of: D.loyal.of }), 540, 1040, { size: 48, w: 500, f: F.s, align: 'center', a: ap(tt, 0.6), maxW: 900 });
+      const n = D.loyal.labels.length, sz = Math.min(110, (900 - (n - 1) * 10) / n), x0 = 540 - (n * sz + (n - 1) * 10) / 2;
+      D.loyal.labels.forEach((l, i) => {
+        const a = apb(tt, 0.8 + i * 0.08, 0.4);
+        g.save(); g.translate(x0 + i * (sz + 10) + sz / 2, 1260); g.scale(Math.max(0, a), Math.max(0, a));
+        g.beginPath(); g.arc(0, 0, sz / 2, 0, 7); g.fillStyle = D.loyal.on[i] ? '#ff6ad5' : 'rgba(255,255,255,.15)'; g.fill();
+        T(g, l, 0, 12, { size: sz * 0.36, w: 700, f: F.m, align: 'center' }); g.restore();
+      });
+    });
+
+    if (D.streak) add('replay', t('sf_n_replay'), (g, tt) => {
+      bg(g, tt, PALS[7]);
+      T(g, t('sf_replay_title'), 90, 430, { size: 74, w: 800, a: ap(tt, 0.1), maxW: 900 });
+      record(g, 540, 820, 300 * ap(tt, 0.2, 0.6), tt * 1.5, picKey('s', D.streak.song, D.streak.artist));
+      T(g, t('sf_replay_song', { s: D.streak.song, n: D.streak.songDays }), 90, 1300, { size: 76, w: 800, a: ap(tt, 0.7), maxW: 900, lines: 3 });
+      if (D.streak.days >= 2) T(g, t('sf_replay_artist', { n: D.streak.days, a: D.streak.dayArtist }) + ' 🔥', 90, 1560, { size: 46, w: 500, f: F.s, a: ap(tt, 1.0), maxW: 900, lines: 2 });
+    });
+
+    add('runtime', t('sf_n_runtime'), (g, tt) => {
+      bg(g, tt, PALS[0]);
+      T(g, t('sf_about'), 90, 480, { size: 52, w: 400, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.8)' });
+      const n = D.minutes * (RM ? 1 : eo(clamp((tt - 0.2) / 1.4)));
+      T(g, fmt(n), 90, 680, { size: fit(g, fmt(D.minutes), 260, 900), w: 800 });
+      T(g, t('sf_runtime_min'), 90, 780, { size: 70, w: 300, f: F.s, a: ap(tt, 0.3) });
+      const hrs = Math.round(D.minutes / 60), films = Math.max(1, Math.round(D.minutes / 120));
+      T(g, t('sf_runtime_line', { h: fmt(hrs), f: fmt(films) }), 90, 930, { size: 58, a: ap(tt, 1.4), maxW: 880 });
+      const cols = 12, sz = 62, shown = Math.min(Math.max(1, Math.round(D.minutes / 1440)), 72);
+      for (let i = 0; i < shown; i++) {
+        const a = ap(tt, 1.5 + i * (0.9 / shown), 0.3); if (a <= 0) continue;
+        g.globalAlpha = a; g.fillStyle = BRAND[i % 8]; g.beginPath(); g.arc(90 + (i % cols) * (sz + 12) + sz / 2, 1160 + Math.floor(i / cols) * (sz + 12) + sz / 2, sz / 2 * a, 0, 7); g.fill(); g.globalAlpha = 1;
+      }
+      if (shown > 1) T(g, t('sf_runtime_days', { n: fmt(Math.round(D.minutes / 1440)) }), 90, 1160 + Math.ceil(shown / cols) * (sz + 12) + 60, { size: 34, w: 500, f: F.s, c: 'rgba(255,255,255,.7)', a: ap(tt, 2.2) });
+    }, { best: true });
+
+    if (D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true });
+    if (D.topAlbums.length >= 3) add('records', t('sf_n_records'), (g, tt) => { bg(g, tt, PALS[1]); rankRows(g, D.topAlbums, tt, 400, 'album'); }, { long: true });
+
+    if (D.no1) add('topper', t('sf_n_topper'), (g, tt) => {
+      bg(g, tt, PALS[2]);
+      const y1 = T(g, D.no1.song, 90, 470, { size: fit(g, D.no1.song, 130, 900), w: 800, a: ap(tt, 0.1), maxW: 900, lines: 2 });
+      const y2 = T(g, t(D.no1.n === 1 ? 'sf_topper_one' : 'sf_topper_line', { n: D.no1.n }), 90, y1 + 70, { size: 54, w: 600, a: ap(tt, 0.3), maxW: 900 });
+      const n = D.no1.cells.length, cols = n > 30 ? 13 : n > 10 ? 10 : 5, sz = (900 - (cols - 1) * 10) / cols;
+      D.no1.cells.forEach((c, i) => {
+        const a = ap(tt, 0.5 + i * (1 / n), 0.25); if (a <= 0) return;
+        g.globalAlpha = a; g.fillStyle = c.mine ? '#ff5a7a' : `hsla(${hash(c.k) % 360} 50% 60% / .35)`;
+        rr(g, 90 + (i % cols) * (sz + 10), Math.max(760, y2 + 70) + Math.floor(i / cols) * (sz + 10), sz, sz, 10); g.fill(); g.globalAlpha = 1;
+      });
+      T(g, t(D.no1.count === 1 ? 'sf_topper_count_one' : 'sf_topper_count', { n: D.no1.count, p: D.inP }), 90, 1560, { size: 46, w: 500, f: F.s, a: ap(tt, 1.6), maxW: 900 });
+    });
+
+    if (D.bars.values.length >= 2) add('loudest', t('sf_n_loudest'), (g, tt) => {
+      bg(g, tt, PALS[3]);
+      T(g, D.bars.title, 90, 430, { size: 86, w: 800, a: ap(tt, 0.1), maxW: 900 });
+      const n = D.bars.values.length, max = Math.max(...D.bars.values), gap = 14, bw = (900 - gap * (n - 1)) / n;
+      D.bars.values.forEach((v, i) => {
+        const h = 720 * (v / max) * ap(tt, 0.4 + i * 0.07, 0.5);
+        g.fillStyle = i === D.bars.peak ? '#ffbb33' : 'rgba(255,255,255,.3)';
+        rr(g, 90 + i * (bw + gap), 1500 - h, bw, h, Math.min(18, bw / 3)); g.fill();
+        T(g, D.bars.labels[i], 90 + i * (bw + gap) + bw / 2, 1560, { size: n > 10 ? 26 : 34, w: 600, f: F.m, align: 'center', c: 'rgba(255,255,255,.7)' });
+      });
+      const px = 90 + D.bars.peak * (bw + gap) + bw / 2;
+      T(g, t('sf_n_plays', { n: fmt(D.bars.values[D.bars.peak]) }), Math.min(Math.max(px, 200), 880), 1500 - 720 - 26, { size: 34, w: 700, f: F.m, align: 'center', a: ap(tt, 1.3) });
+    });
+
+    if (D.compare) add('sequel', t('sf_n_sequel'), (g, tt) => {
+      bg(g, tt, PALS[5]);
+      const up = D.compare.pct >= 0, pct = Math.abs(D.compare.pct);
+      T(g, (up ? '+' : '−') + Math.round(pct * (RM ? 1 : clamp((tt - 0.2) / 1))) + '%', 90, 640, { size: 260, w: 800 });
+      T(g, t(up ? 'sf_seq_more' : 'sf_seq_less', { p: D.compare.prev }), 90, 740, { size: 60, w: 600, a: ap(tt, 0.3), maxW: 900 });
+      const mx = Math.max(D.plays, D.compare.prevPlays);
+      [[D.compare.prev, D.compare.prevPlays, 'rgba(255,255,255,.35)', '#fff'], [D.label, D.plays, '#9be15d', '#0f1d0c']].forEach(([l, v, c, tc], i) => {
+        const y = 900 + i * 180, w = 820 * (v / mx) * ap(tt, 0.5 + i * 0.3, 0.8);
+        g.fillStyle = c; rr(g, 90, y, Math.max(w, 1), 110, 24); g.fill();
+        T(g, l + '  ' + fmt(v), 120, y + 72, { size: 40, w: 700, f: F.m, c: w > 500 ? tc : '#fff', a: ap(tt, 0.9 + i * 0.3) });
+      });
+      if (D.compare.prevTop) T(g, D.compare.same ? t('sf_seq_same', { a: ta[0] }) : t('sf_seq_new', { a: ta[0], b: D.compare.prevTop, p: D.compare.prev }), 90, 1360, { size: 54, w: 700, a: ap(tt, 1.4), maxW: 900, lines: 3 });
+    });
+
+    add('role', t('sf_n_role'), (g, tt) => {
+      bg(g, tt, PALS[0]);
+      T(g, (D.name ? t('sf_role_intro', { name: D.name }) : t('sf_role_intro_you')), 90, 470, { size: 60, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.85)', maxW: 900 });
+      const words = D.role.title.split(' ');
+      words.forEach((w, i) => {
+        const a = apb(tt, 0.3 + i * 0.35, 0.6), txt = w.toUpperCase();
+        g.save(); g.translate(90, 700 + i * 230); g.scale(1, clamp(a, 0, 1.3)); g.globalAlpha = clamp(a);
+        T(g, txt, 0, 0, { size: fit(g, txt, 220, 900, 800), w: 800, c: i % 2 ? '#b146ff' : '#fff' });
+        g.restore();
+      });
+      D.role.traits.forEach((tr, i) => {
+        const a = ap(tt, 1.3 + i * 0.2, 0.4), y = 700 + words.length * 230 - 80 + i * 120;
+        g.save(); g.globalAlpha = a; g.font = `600 44px ${F.s}`; const w = Math.min(900, g.measureText(tr).width + 70);
+        rr(g, 90, y, w, 90, 45); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; g.stroke();
+        T(g, tr, 125, y + 62, { size: 44, w: 600, f: F.s, maxW: 830, lines: 1 }); g.restore();
+      });
+    }, { best: true });
+
+    // The soundtrack album: a record sleeve + the scene tracklist; saves as a playlist
+    add('album', t('sf_n_album'), (g, tt) => {
+      bg(g, tt, PALS[4]);
+      g.save(); g.globalAlpha = ap(tt, 0.1, 0.7);
+      record(g, 360 + 260 * ap(tt, 0.5, 0.8), 640, 250, tt, kTs);
+      const sx = 110, sy = 390, ss = 500;
+      g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 50; rr(g, sx, sy, ss, ss, 12); g.fillStyle = '#111'; g.fill(); g.restore();
+      const four = (D.topAlbums.length >= 4 ? D.topAlbums.map(r => picKey('a', r[0], r[1])) : D.topSongs.map(r => picKey('s', r[0], r[1]))).slice(0, 4);
+      four.forEach((k, i) => cover(g, k, sx + (i % 2) * ss / 2, sy + Math.floor(i / 2) * ss / 2, ss / 2, { shadow: false }));
+      g.save(); rr(g, sx, sy, ss, ss, 12); g.clip();
+      const sg = g.createLinearGradient(0, sy + ss * 0.45, 0, sy + ss); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,.85)');
+      g.fillStyle = sg; g.fillRect(sx, sy, ss, ss); g.restore();
+      T(g, D.film.title, sx + 30, sy + ss - 90, { size: fit(g, D.film.title, 50, ss - 60), w: 800, maxW: ss - 60, lines: 1 });
+      T(g, t('sf_ost', { p: D.label }).toUpperCase(), sx + 30, sy + ss - 40, { size: 20, w: 600, f: F.m, ls: '3px', c: '#ffbb33', maxW: ss - 60, lines: 1 });
+      g.restore();
+      const n = D.scenes.length, two = n > 7, rows = two ? Math.ceil(n / 2) : n, step = Math.min(90, 640 / rows);
+      D.scenes.forEach((r, i) => {
+        const col = two && i >= rows ? 1 : 0, row = col ? i - rows : i;
+        const x = 90 + col * 460, y = 1010 + row * step, a2 = ap(tt, 0.8 + i * 0.07, 0.3);
+        T(g, String(i + 1).padStart(2, '0'), x, y, { size: 28, w: 600, f: F.m, c: '#ffbb33', a: a2 });
+        T(g, r[1], x + 60, y, { size: 34, w: 700, a: a2, maxW: two ? 380 : 840, lines: 1 });
+        T(g, r[2], x + 60, y + 34, { size: 24, w: 400, f: F.s, c: 'rgba(255,255,255,.65)', a: a2, maxW: two ? 380 : 840, lines: 1 });
+      });
+    }, { best: true, long: true, action: { label: t('sf_save_playlist'), run: () => sfSaveAlbum(D) } });
+
+    // Closing credits roll
+    add('credits', t('sf_n_credits'), (g, tt) => {
+      g.fillStyle = '#050608'; g.fillRect(0, 0, W, H);
+      const feat = [...new Set([...D.topArtists.map(r => r[0]), ...D.scenes.map(r => splitArtists(r[2])[0])])].slice(0, 14);
+      const L = [
+        ['h', D.film.title], ['s', t('sf_ost', { p: D.label })], ['gap'],
+        ['k', t('sf_cr_starring'), star], ['k', t('sf_cr_lead'), ta[0]], ['k', t('sf_cr_main'), ts[0]], ['k', t('sf_cr_opening'), D.first.song],
+        ...(D.disc && D.id !== 'all' ? [['k', t('sf_cr_twist'), D.disc.best]] : []), ['gap'],
+        ['t', t('sf_cr_featuring')], ...feat.map(a => ['c', a]), ['gap'],
+        ['k', t('sf_cr_plays'), fmt(D.plays)], ['k', t('sf_cr_songs'), fmt(D.songs)], ['k', t('sf_cr_super'), star], ['k', t('sf_cr_filmed'), D.label], ['gap'], ['brand'],
+      ];
+      const lh = 92, total = L.length * lh;
+      const off = RM ? Math.max(0, total - 1500) : Math.min(clamp((tt - 0.2) / 6.5) * (total + 400), Math.max(0, total - 1100));
+      let y = 1500 - off;
+      L.forEach(l => {
+        if (y > -100 && y < H + 400) {
+          if (l[0] === 'h') T(g, l[1], 540, y, { size: fit(g, l[1], 96, 940), w: 800, align: 'center', maxW: 960 });
+          else if (l[0] === 's') T(g, String(l[1]).toUpperCase(), 540, y, { size: 30, w: 600, f: F.m, ls: '5px', align: 'center', c: '#ffbb33', maxW: 960, lines: 1 });
+          else if (l[0] === 't') T(g, l[1].toUpperCase(), 540, y, { size: 32, w: 600, f: F.m, ls: '8px', align: 'center', c: 'rgba(255,255,255,.6)' });
+          else if (l[0] === 'c') T(g, l[1], 540, y, { size: 52, w: 600, align: 'center', maxW: 940, lines: 1 });
+          else if (l[0] === 'k') { T(g, l[1].toUpperCase(), 510, y, { size: 30, w: 600, f: F.m, align: 'right', c: 'rgba(255,255,255,.6)', ls: '3px', maxW: 420, lines: 1 }); T(g, l[2], 570, y, { size: 46, w: 700, maxW: 440, lines: 1 }); }
+          else if (l[0] === 'brand') { drawLogo(g, 540 - 0.672 * 220 / 2, y - 40, 220, tt, { eq: RM ? 0 : 1 }); drawWordmark(g, 540, y + 290, 76); }
+        }
+        y += l[0] === 'gap' ? lh * 0.8 : l[0] === 'h' ? lh * 1.3 : lh;
+      });
+      const fade = (y0, y1, up) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, up ? '#050608' : 'rgba(5,6,8,0)'); gr.addColorStop(1, up ? 'rgba(5,6,8,0)' : '#050608'); g.fillStyle = gr; g.fillRect(0, y0, W, y1 - y0); };
+      fade(0, 320, true); fade(1650, H, false);
+      grain(g, tt);
+    }, { best: true, long: true, track: false });
+
+    return S;
+  }
+
+  // The soundtrack album → a playlist: one song per scene, in order (no repeats)
+  function sfSaveAlbum(D) {
+    const seen = new Set(), tracks = [];
+    D.scenes.forEach(r => { const k = (r[1] + '|' + r[2]).toLowerCase(); if (seen.has(k)) return; seen.add(k); tracks.push({ title: r[1], artist: r[2], album: r[3] || '' }); });
+    const name = t('sf_playlist_name', { t: D.film.title });
+    if (typeof dcOpenPlaylistPicker !== 'function') return;
+    dcOpenPlaylistPicker(tracks, name, name);
+    // the picker shares the windows' z-index; lift it above the story while it is open
+    const m = document.getElementById('dcPlPickModal');
+    if (m) {
+      m.classList.add('modal-on-top');
+      const off = new MutationObserver(() => { if (!m.classList.contains('open')) { m.classList.remove('modal-on-top'); off.disconnect(); } });
+      off.observe(m, { attributes: true, attributeFilter: ['class'] });
+    }
+  }
+
+  function drawSlide(g, s, tt, scale) {
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    g.globalAlpha = 1; g.shadowColor = 'transparent';
+    s.draw(g, tt);
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+     THE PLAYER — full screen; autoplay, tap right/left, hold to pause,
+     swipe down or Esc to close, ← → Space on a keyboard
+     ════════════════════════════════════════════════════════════════════ */
+  const ICO = {
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  };
+  let P = null;   // { D, slides, i, t, playing, hold, last, raf, lastFocus }
+  const dur = s => s.id === 'intro' ? 3.2 : s.id === 'credits' ? 8 : s.long ? 6.5 : 5.2;
+
+  function el() {
+    let ov = document.getElementById('sfStory');
+    if (ov) return ov;
+    ov = document.createElement('div');
+    ov.id = 'sfStory'; ov.className = 'sf-story'; ov.hidden = true;
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML = `
+      <div class="sf-frame">
+        <canvas class="sf-canvas"></canvas>
+        <div class="sf-paused" hidden><span></span></div>
+        <div class="sf-top">
+          <div class="sf-bars" aria-hidden="true"></div>
+          <div class="sf-meta">
+            <span class="sf-meta-txt" aria-live="polite"></span>
+            <button type="button" class="sf-ib" data-sf="pause"></button>
+            <button type="button" class="sf-ib" data-sf="close"></button>
+          </div>
+        </div>
+        <div class="sf-bottom"><button type="button" class="sf-act" data-sf="act" hidden></button></div>
+      </div>`;
+    document.body.appendChild(ov);
+    const frame = ov.querySelector('.sf-frame');
+    let downY = 0, downX = 0, timer = null, downOnFrame = false;
+    frame.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      downOnFrame = true; downY = e.clientY; downX = e.clientX;
+      timer = setTimeout(() => { if (P) { P.hold = true; syncPaused(); } }, 230);
+    });
+    frame.addEventListener('pointerup', e => {
+      if (!downOnFrame || e.target.closest('button')) return;
+      downOnFrame = false; clearTimeout(timer);
+      if (!P) return;
+      const wasHold = P.hold; P.hold = false; syncPaused();
+      if (e.clientY - downY > 90 && Math.abs(e.clientX - downX) < 80) { sfClose(); return; }   // swipe down
+      if (wasHold) return;
+      const r = frame.getBoundingClientRect();
+      if (e.clientX < r.left + r.width / 3) prev(); else next();
+    });
+    frame.addEventListener('pointercancel', () => { downOnFrame = false; clearTimeout(timer); if (P) { P.hold = false; syncPaused(); } });
+    // a click on the dark area around the frame (desktop) closes
+    ov.addEventListener('click', e => { if (e.target === ov) sfClose(); });
+    ov.querySelector('[data-sf="pause"]').addEventListener('click', togglePlay);
+    ov.querySelector('[data-sf="close"]').addEventListener('click', sfClose);
+    ov.querySelector('[data-sf="act"]').addEventListener('click', () => { const s = P && P.slides[P.i]; if (s && s.action) { P.playing = false; syncPaused(); s.action.run(); } });
+    return ov;
+  }
+  function onKey(e) {
+    if (!P) return;
+    // let a pop-up opened on top (the playlist picker) keep its keys
+    if (e.target && e.target.closest && !e.target.closest('#sfStory') && e.target !== document.body) return;
+    if (e.key === 'Escape') { e.preventDefault(); sfClose(); }
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+    else if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'Tab') {
+      const f = [...document.querySelectorAll('#sfStory button:not([hidden])')];
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  }
+  function onVis() { if (document.hidden && P && P.playing) { P.playing = false; syncPaused(); } }
+  function go(i) { P.i = clamp(i, 0, P.slides.length - 1); P.t = 0; sync(); }
+  function next() { if (P.i < P.slides.length - 1) go(P.i + 1); else sfClose(); }   // past the credits: done
+  function prev() { if (P.t > 1.2 || P.i === 0) P.t = 0; else go(P.i - 1); }
+  function togglePlay() { if (!P) return; P.playing = !P.playing; syncPaused(); }
+  function syncPaused() {
+    const ov = document.getElementById('sfStory'); if (!ov || !P) return;
+    ov.querySelector('.sf-paused').hidden = P.playing && !P.hold;
+    ov.querySelector('.sf-paused span').textContent = t('sf_paused');
+    const b = ov.querySelector('[data-sf="pause"]');
+    b.innerHTML = P.playing ? ICO.pause : ICO.play;
+    b.setAttribute('aria-label', P.playing ? t('sf_pause') : t('sf_play'));
+  }
+  function sync() {
+    const ov = document.getElementById('sfStory'); if (!ov || !P) return;
+    const s = P.slides[P.i];
+    ov.querySelector('.sf-meta-txt').textContent = s.track ? `${P.D.film.title} · ${t('sf_track', { n: s.track })}` : `${P.D.film.title} · ${P.D.label}`;
+    ov.setAttribute('aria-label', `${P.D.film.title}: ${s.name}`);
+    const act = ov.querySelector('[data-sf="act"]');
+    act.hidden = !s.action; if (s.action) act.textContent = s.action.label;
+    const bars = ov.querySelector('.sf-bars');
+    if (bars.children.length !== P.slides.length) bars.innerHTML = P.slides.map(() => '<i><b></b></i>').join('');
+  }
+  function sizeCanvas() {
+    const ov = document.getElementById('sfStory'); if (!ov) return;
+    const c = ov.querySelector('.sf-canvas'), r = c.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // the frame is fitted whole (object-fit: contain), so its drawn height is the smaller of the two
+    const h = Math.round(Math.min(H, Math.max(320, Math.min(r.height, r.width * H / W) * dpr)));
+    if (c.height !== h) { c.height = h; c.width = Math.round(h * W / H); }
+  }
+  function frameLoop(now) {
+    if (!P) return;
+    const dt = P.last ? Math.min(0.1, (now - P.last) / 1000) : 0; P.last = now;
+    const s = P.slides[P.i];
+    if (P.playing && !P.hold) { P.t += dt; if (P.t >= dur(s)) next(); }
+    if (!P) return;
+    const ov = document.getElementById('sfStory'), c = ov.querySelector('.sf-canvas');
+    if (P.shown !== P.i) { P.shown = P.i; sync(); }   // the buttons and the line on top follow the track
+    drawSlide(c.getContext('2d'), P.slides[P.i], P.t, c.width / W);
+    ov.querySelectorAll('.sf-bars i b').forEach((b, k) => { b.style.transform = `scaleX(${k < P.i ? 1 : k > P.i ? 0 : clamp(P.t / dur(P.slides[P.i]))})`; });
+    P.raf = requestAnimationFrame(frameLoop);
+  }
+
+  function sfOpen() {
+    const D = sfBuildData();
+    if (!D) return;
+    RM = reduced();
+    sfWantPics(D);
+    const ov = el();
+    P = { D, slides: sfBuildSlides(D), i: 0, t: 0, playing: true, hold: false, last: 0, raf: 0, lastFocus: document.activeElement };
+    ov.querySelector('[data-sf="close"]').innerHTML = ICO.close;
+    ov.querySelector('[data-sf="close"]').setAttribute('aria-label', t('set_close'));
+    ov.hidden = false;
+    document.body.classList.add('sf-open');
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('resize', sizeCanvas);
+    sizeCanvas(); sync(); syncPaused();
+    ov.querySelector('[data-sf="close"]').focus();
+    P.raf = requestAnimationFrame(frameLoop);
+  }
+  function sfClose() {
+    const ov = document.getElementById('sfStory');
+    if (ov) ov.hidden = true;
+    document.body.classList.remove('sf-open');
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('visibilitychange', onVis);
+    window.removeEventListener('resize', sizeCanvas);
+    const back = P && P.lastFocus;
+    if (P) cancelAnimationFrame(P.raf);
+    P = null;
+    if (back && back.focus) back.focus();
+  }
+  // Language changed while the story is open: rebuild the words, keep the track
+  function sfOnLanguageChange() {
+    if (!P) return;
+    const i = P.i, tt = P.t, D = sfBuildData();
+    if (!D) { sfClose(); return; }
+    P.D = D; P.slides = sfBuildSlides(D); P.i = Math.min(i, P.slides.length - 1); P.t = tt;
+    sync(); syncPaused();
+  }
+
+  window.sfOpen = sfOpen;
+  window.sfClose = sfClose;
+  window.sfOnLanguageChange = sfOnLanguageChange;
+  // for later steps (picker, video) and for tests
+  window._sf = { buildData: sfBuildData, buildSlides: sfBuildSlides, drawSlide, wantPics: sfWantPics, W, H, state: () => P };
+})();

@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 547;
+const DC_CL_I18N_V = 548;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-30', t: 'feature', a: 'soundtrack',
+    title: "Play your year is now your year's soundtrack, told like a film",
+    detail: "The Play your year button in Your Soundtrack now plays your year, month or All-Time as the soundtrack of a film starring you (your display name, if you set one). It opens with a dankcharts.fm studio intro and a title card named after your year, then plays by itself, track by track: your opening theme, your main theme, who got top billing and the cast, your year scene by scene with one theme song per month, the song of your busiest season, your late-night songs, your busiest day, your plot twist, the artist who kept coming back, your longest streak, your #1s, your role, the soundtrack album and the closing credits. Tap the right side to skip, the left to go back, hold to pause, swipe down or press Esc to close. The soundtrack album saves as a playlist. Runtime is an estimate." },
   { d: '2026-11-30', t: 'feature', a: 'guide',
     title: "Today's tip comes to your notifications",
     detail: "Signed in, the Charts Guide's tip of the day now also shows up in your notifications, once a day when you open the site. Each day's tip stays in the list, but there's no catch-up: days you don't visit get no tip. Each tip names the feature it's about and says how to get there, step by step, and there are now 139 tips: one for every feature the guide teaches. Tapping it opens the tip's lesson, and leaving the lesson takes you to the tip in the guide. Don't want them? Turn them off with the switch under the tip in the Charts Guide, or with Turn off daily tips on the notification itself." },

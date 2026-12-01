@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Play your year is now your year's soundtrack, told like a film":
+    ["Reproduzir o teu ano é agora a banda sonora do teu ano, contada como um filme",
+     "O botão Reproduzir o teu ano de Sua Trilha Sonora conta agora o teu ano, o teu mês ou a tua história como a banda sonora de um filme protagonizado por ti (com o teu nome, se o definiste). Começa com uma abertura do estúdio dankcharts.fm e um cartaz com o título do teu ano, e depois avança sozinho, faixa a faixa: o teu tema de abertura, o teu tema principal, quem ficou no topo do cartaz e o elenco, o teu ano cena a cena com uma música por mês, a música da tua estação mais intensa, o que ouves de madrugada, o teu dia com mais música, a tua reviravolta, o artista que voltou sempre, a tua maior sequência, os teus números 1, o teu papel, o álbum da banda sonora e os créditos finais. Toca à direita para avançar, à esquerda para voltar, mantém premido para pausar e desliza para baixo ou carrega em Esc para fechar. O álbum da banda sonora pode ser guardado como playlist. A duração é uma estimativa."],
   "Today's tip comes to your notifications":
     ["A dica do dia chega às tuas notificações",
      "Com sessão iniciada, a dica do dia do Guia de Charts agora também aparece nas tuas notificações, uma vez por dia quando abres o site. A dica de cada dia fica na lista, mas não há recuperação: nos dias em que não entras, não chega dica. Cada dica diz de que funcionalidade fala e como lá chegar, passo a passo, e agora há 139 dicas: uma para cada funcionalidade que o guia ensina. Tocar nela abre a lição da dica, e sair da lição leva-te à dica no guia. Não queres? Desliga-as com o interruptor por baixo da dica no Guia de Charts, ou com Desligar as dicas diárias na própria notificação."],

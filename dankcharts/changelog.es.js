@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Play your year is now your year's soundtrack, told like a film":
+    ["Reproduce tu año ahora es la banda sonora de tu año, contada como una película",
+     "El botón Reproduce tu año de Tu Banda Sonora ahora cuenta tu año, tu mes o tu historia como la banda sonora de una película protagonizada por ti (con tu nombre, si lo has puesto). Empieza con una intro del estudio dankcharts.fm y un cartel con el título de tu año, y luego avanza sola, pista a pista: tu tema de apertura, tu tema principal, quién encabeza el cartel y el reparto, tu año escena a escena con una canción por mes, la canción de tu estación más intensa, lo que escuchas de madrugada, tu día con más música, tu giro de guion, el artista que siempre volvió, tu racha más larga, tus números 1, tu papel, el álbum de la banda sonora y los créditos finales. Toca la derecha para avanzar, la izquierda para volver, mantén pulsado para pausar y desliza hacia abajo o pulsa Esc para cerrar. El álbum de la banda sonora se guarda como playlist. La duración es una estimación."],
   "Today's tip comes to your notifications":
     ["El consejo del día llega a tus notificaciones",
      "Con la sesión iniciada, el consejo del día de la Guía de Charts ahora también aparece en tus notificaciones, una vez al día cuando abres el sitio. El consejo de cada día se queda en la lista, pero no hay recuperación: los días que no entras no recibes consejo. Cada consejo dice de qué función habla y cómo llegar a ella, paso a paso, y ya hay 139 consejos: uno para cada función que enseña la guía. Al tocarlo se abre la lección del consejo, y al salir de la lección vas al consejo en la guía. ¿No los quieres? Desactívalos con el interruptor bajo el consejo en la Guía de Charts, o con Desactivar los consejos diarios en la propia notificación."],
