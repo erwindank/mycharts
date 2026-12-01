@@ -239,6 +239,78 @@
       }
     }
 
+
+    // key scenes + plaques: one walk of the whole library in time order —
+    // play-count milestones (yours and each artist's) and the songs whose
+    // running total crossed a certification line inside the period
+    try {
+      const chron = allPlays.slice().sort((a, b) => a.date - b.date);
+      const OVER = [1000, 5000, 10000, 25000, 50000, 75000, 100000, 150000, 200000, 250000, 300000, 400000, 500000];
+      const ART = new Set([100, 250, 500, 1000, 2000, 3000, 5000, 10000]);
+      const cfg = (typeof CERT !== 'undefined' && CERT.song) || { gold: 50, plat: 100, diamond: 200 };
+      const over = [], art = [], certs = []; let total = 0, oi = 0;
+      const ac = new Map(), sc = new Map();
+      for (const p of chron) {
+        total++;
+        const d = tzDateOf(p), ip = per === 'all' || (d.getFullYear() === stYear && (per === 'year' || d.getMonth() + 1 === stMonth));
+        while (oi < OVER.length && total >= OVER[oi]) { if (ip) over.push({ n: OVER[oi], d, a: '' }); oi++; }
+        for (const a of artistsOf(p)) { const c = (ac.get(a) || 0) + 1; ac.set(a, c); if (ip && ART.has(c)) art.push({ n: c, d, a }); }
+        const k = songKey(p), c = (sc.get(k) || 0) + 1; sc.set(k, c);
+        if (ip) {
+          const tier = c === cfg.gold ? 'gold' : c === cfg.plat ? 'plat' : (c >= cfg.diamond && c % cfg.diamond === 0) ? 'diamond' : null;
+          if (tier) certs.push({ tier, mult: tier === 'diamond' ? c / cfg.diamond : 1, song: p.title, artist: p.artist, d });
+        }
+      }
+      // the biggest milestones: your largest overall one + the three largest artist ones, in date order
+      const pick = [...over.slice(-1), ...art.sort((x, y) => y.n - x.n).slice(0, 3)].sort((x, y) => x.d - y.d);
+      D.miles = pick.length >= 2 ? pick.map(m => ({ date: per === 'all' ? dateYear(m.d) : dateShort(m.d), text: m.a ? t('sf_ms_artist', { n: fmt(m.n), a: m.a }) : t('sf_ms_all', { n: fmt(m.n) }) })) : null;
+      if (certs.length) {
+        const w = x => x.tier === 'diamond' ? 2 + x.mult : x.tier === 'plat' ? 2 : 1;
+        const best = certs.slice().sort((x, y) => w(y) - w(x) || y.d - x.d)[0];
+        D.certs = { gold: certs.filter(x => x.tier === 'gold').length, plat: certs.filter(x => x.tier === 'plat').length,
+          diamond: certs.filter(x => x.tier === 'diamond').length, best: best.song, artist: best.artist,
+          level: best.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(best.mult) : t('sf_diamond')) : t(best.tier === 'plat' ? 'cert_plat' : 'cert_gold') };
+      } else D.certs = null;
+    } catch (e) { D.miles = null; D.certs = null; }
+
+    // critics' pick: the best-scored album (your own ratings) played in the period
+    D.rating = null;
+    if (typeof ratingAlbumScore === 'function' && typeof albumKeyOf === 'function') {
+      const akeys = new Map();
+      plays.forEach(p => { if (p.album && p.album !== '—') { const k = albumKeyOf(p); akeys.set(k, (akeys.get(k) || 0) + 1); } });
+      let best = null;
+      for (const [k, n] of akeys) {
+        let r = null; try { r = ratingAlbumScore(k); } catch (e) {}
+        if (r && r.score != null && (!best || r.score > best.score || (r.score === best.score && n > best.n))) best = { k, score: r.score, n };
+      }
+      if (best) { const i = best.k.lastIndexOf('|||'); D.rating = { album: best.k.slice(0, i), artist: best.k.slice(i + 3), score: best.score }; }
+    }
+
+    // award winners: what Your Soundtrack's award chapter found for this period
+    const gf = typeof _stFacts !== 'undefined' && _stFacts.grammys;
+    D.awards = gf && gf.n ? { n: gf.n, list: gf.list || [] } : null;
+
+    // genres: the song's genre through the app's shared genre flow (sheet / picks /
+    // MusicBrainz / Last.fm …), counted over up to 3,000 of the period's plays
+    D.genres = null;
+    if (typeof _awardsSongTags === 'function') {
+      const step = Math.max(1, Math.floor(plays.length / 3000)), tally = new Map(), shown = new Map(); let seen = 0, tagged = 0;
+      for (let i = 0; i < plays.length; i += step) {
+        seen++;
+        let tags; try { tags = _awardsSongTags(plays[i]); } catch (e) {}
+        if (!tags || !tags.length) continue;
+        tagged++;
+        const g = String(tags[0]), k = g.toLowerCase();
+        tally.set(k, (tally.get(k) || 0) + 1); if (!shown.has(k)) shown.set(k, g);
+      }
+      if (tagged >= 20 && tagged / seen >= 0.3) {
+        const top = [...tally].sort((a, b) => b[1] - a[1]).slice(0, 5);
+        D.genres = top.map(([k, n]) => [cap(shown.get(k)), Math.max(1, Math.round(n / tagged * 100))]);
+      }
+      // ask for the missing genres in the background, for the next time
+      if (typeof genreLookupArtists === 'function') { try { genreLookupArtists(D.topArtists.map(r => r[0])); } catch (e) {} }
+    }
+
     // who you were: time-of-day trait + listening kind → role, film genre and title
     const time = nightShare > 0.22 ? 'night' : morningShare > 0.25 ? 'morning' : 'day';
     const topShare = D.topArtists[0][1] / plays.length;
@@ -249,7 +321,7 @@
     const main = cleanTitle(D.topSongs[0][0]);
     D.film = {
       title: main.length > 22 ? t('sf_film_title_artist', { a: D.topArtists[0][0], b: t('sf_mood_' + time) }) : t('sf_film_title', { a: main, b: t('sf_mood_' + time) }),
-      genre: t('sf_genre', { a: t('sf_gmood_' + time), b: t('sf_gkind_' + kind) }),
+      genre: D.genres ? t('sf_genre_g', { a: t('sf_gmood_' + time), g: D.genres[0][0].toLowerCase(), b: t('sf_gkind_' + kind) }) : t('sf_genre', { a: t('sf_gmood_' + time), b: t('sf_gkind_' + kind) }),
       tagline: t('sf_tagline_' + per, { n: fmt(plays.length) }),
     };
     return D;
@@ -299,6 +371,7 @@
     if (D.disc) wantPic(picKey('r', D.disc.best));
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
+    if (D.rating) wantPic(picKey('a', D.rating.album, D.rating.artist));
   }
   function tile(key) {
     if (_tiles.has(key)) return _tiles.get(key);
@@ -709,6 +782,84 @@
       });
       const px = 90 + D.bars.peak * (bw + gap) + bw / 2;
       T(g, t('sf_n_plays', { n: fmt(D.bars.values[D.bars.peak]) }), Math.min(Math.max(px, 200), 880), 1500 - 720 - 26, { size: 34, w: 700, f: F.m, align: 'center', a: ap(tt, 1.3) });
+    });
+
+
+    if (D.genres) add('genre', t('sf_n_genre'), (g, tt) => {
+      bg(g, tt, PALS[6]);
+      T(g, t('sf_genre_label'), 90, 440, { size: 60, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.8)' });
+      const y1 = T(g, cap(D.film.genre), 90, 560, { size: 88, w: 800, a: ap(tt, 0.2), maxW: 900, lines: 3 });
+      const cols = ['#ff6ad5', '#ffbb33', '#4da5eb', '#9be15d', '#ff8a3c'], k = ap(tt, 0.6, 1.0), by = Math.max(820, y1 + 80);
+      const sum = D.genres.reduce((a, r) => a + r[1], 0); let x = 90;
+      D.genres.forEach(([n, pc], i) => { const w = 900 * pc / sum * k; g.fillStyle = cols[i]; rr(g, x, by, Math.max(0, w - 6), 130, 18); g.fill(); x += w; });
+      D.genres.forEach(([n, pc], i) => {
+        const a = ap(tt, 1.0 + i * 0.15, 0.4), y = by + 270 + i * 105;
+        g.globalAlpha = a; g.fillStyle = cols[i]; rr(g, 90, y - 50, 60, 60, 16); g.fill(); g.globalAlpha = 1;
+        T(g, n, 180, y, { size: 54, w: 700, a, maxW: 640, lines: 1 }); T(g, pc + '%', 990, y, { size: 54, w: 700, f: F.m, align: 'right', a });
+      });
+    });
+
+    if (D.miles) add('keyscenes', t('sf_n_keyscenes'), (g, tt) => {
+      bg(g, tt, PALS[4]);
+      T(g, t('sf_n_keyscenes'), 90, 430, { size: 96, w: 800, a: ap(tt, 0.1), maxW: 900 });
+      const gap = Math.min(330, 1000 / D.miles.length);
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(146, 640, 8, ap(tt, 0.3, 1.2) * (D.miles.length - 1) * gap);
+      D.miles.forEach((m, i) => {
+        const a = ap(tt, 0.4 + i * 0.4, 0.4), y = 640 + i * gap;
+        g.save(); g.globalAlpha = a;
+        g.beginPath(); g.arc(150, y, Math.max(0, 34 * apb(tt, 0.4 + i * 0.4)), 0, 7); g.fillStyle = '#4da5eb'; g.fill();
+        T(g, m.date, 230, y - 10, { size: 34, w: 600, f: F.m, c: 'rgba(255,255,255,.7)' });
+        T(g, m.text, 230, y + 60, { size: 54, w: 700, maxW: 760, lines: 2 }); g.restore();
+      });
+    });
+
+    if (D.certs) add('plaques', t('sf_n_plaques'), (g, tt) => {
+      bg(g, tt, PALS[3]);
+      const disc = (cx, cy, r, kind, a) => {
+        g.save(); g.globalAlpha = a; g.translate(cx, cy); g.rotate(RM ? 0 : tt * 0.4);
+        const gr = g.createLinearGradient(-r, -r, r, r);
+        if (kind === 'diamond') { gr.addColorStop(0, '#e8fbff'); gr.addColorStop(0.5, '#7fd3ef'); gr.addColorStop(1, '#d9f6ff'); }
+        else if (kind === 'plat') { gr.addColorStop(0, '#f4f6fa'); gr.addColorStop(0.5, '#9aa3b2'); gr.addColorStop(1, '#e6e9ef'); }
+        else { gr.addColorStop(0, '#ffe08a'); gr.addColorStop(0.5, '#b8860b'); gr.addColorStop(1, '#ffd25e'); }
+        g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = gr; g.fill();
+        g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 2; for (let q = r * 0.4; q < r; q += 9) { g.beginPath(); g.arc(0, 0, q, 0, 7); g.stroke(); }
+        g.beginPath(); g.arc(0, 0, r * 0.18, 0, 7); g.fillStyle = '#111'; g.fill(); g.restore();
+      };
+      const tiers = [['diamond', D.certs.diamond, t('sf_diamond')], ['plat', D.certs.plat, t('cert_plat')], ['gold', D.certs.gold, t('cert_gold')]].filter(x => x[1] > 0);
+      const n = tiers.length, r = n === 3 ? 150 : 200, sp = W / (n + 1);
+      tiers.forEach(([k, c, l], i) => {
+        const cx = sp * (i + 1);
+        disc(cx, 700, r, k, ap(tt, 0.1 + i * 0.2, 0.6));
+        T(g, fmt(c), cx, 700 + r + 150, { size: 120, w: 800, align: 'center', a: ap(tt, 0.6 + i * 0.1) });
+        T(g, l, cx, 700 + r + 210, { size: 38, w: 500, f: F.s, align: 'center', a: ap(tt, 0.7 + i * 0.1), maxW: sp - 20, lines: 1 });
+      });
+      T(g, t('sf_plaques_line'), 540, 1300, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), c: 'rgba(255,255,255,.75)', maxW: 900 });
+      T(g, t('sf_plaques_best', { s: D.certs.best, l: D.certs.level }), 540, 1420, { size: 60, w: 700, align: 'center', a: ap(tt, 1.2), maxW: 900, lines: 3 });
+    });
+
+    if (D.rating) add('critics', t('sf_n_critics'), (g, tt) => {
+      bg(g, tt, PALS[1]);
+      cover(g, picKey('a', D.rating.album, D.rating.artist), 90, 420, 420, { a: ap(tt, 0.1, 0.6) });
+      const pr = ap(tt, 0.4, 1.1) * D.rating.score / 10;
+      g.lineWidth = 34; g.lineCap = 'round';
+      g.beginPath(); g.arc(780, 630, 170, 0, 7); g.strokeStyle = 'rgba(255,255,255,.15)'; g.stroke();
+      g.beginPath(); g.arc(780, 630, 170, -Math.PI / 2, -Math.PI / 2 + pr * Math.PI * 2); g.strokeStyle = '#28d2c4'; g.stroke();
+      T(g, (D.rating.score * (RM ? 1 : clamp((tt - 0.4) / 1.1))).toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }), 780, 670, { size: 110, w: 800, align: 'center' });
+      const y1 = T(g, D.rating.album, 90, 1060, { size: fit(g, D.rating.album, 120, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
+      const y2 = T(g, D.rating.artist, 90, y1 + 60, { size: 48, w: 400, f: F.s, a: ap(tt, 0.9), c: 'rgba(255,255,255,.8)', lines: 1 });
+      T(g, t('sf_critics_line'), 90, y2 + 110, { size: 44, w: 500, f: F.s, a: ap(tt, 1.2), c: 'rgba(255,255,255,.7)', maxW: 900 });
+    });
+
+    if (D.awards) add('awards', t('sf_n_awards'), (g, tt) => {
+      bg(g, tt, PALS[3]);
+      T(g, '🏆', 90, 560, { size: 170, f: 'sans-serif', a: ap(tt, 0.1) });
+      const y1 = T(g, t(D.awards.n === 1 ? 'sf_awards_one' : 'sf_awards_line', { n: fmt(D.awards.n) }), 90, 760, { size: 86, w: 800, a: ap(tt, 0.3), maxW: 900, lines: 3 });
+      D.awards.list.forEach((l, i) => {
+        const a = ap(tt, 0.9 + i * 0.25, 0.4), y = Math.max(1180, y1 + 200) + i * 150;
+        g.save(); g.globalAlpha = a; g.fillStyle = 'rgba(0,0,0,.25)'; rr(g, 90, y - 90, 900, 130, 24); g.fill();
+        T(g, l.artist, 130, y - 30, { size: 42, w: 700, maxW: 830, lines: 1 });
+        T(g, `${l.category} · ${l.show} ${l.year}`, 130, y + 16, { size: 30, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: 830, lines: 1 }); g.restore();
+      });
     });
 
     if (D.compare) add('sequel', t('sf_n_sequel'), (g, tt) => {

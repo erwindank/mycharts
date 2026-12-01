@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 548;
+const DC_CL_I18N_V = 549;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-01', t: 'feature', a: 'soundtrack',
+    title: "Five more tracks in your soundtrack film",
+    detail: "The soundtrack film in Your Soundtrack gained five tracks, each shown only when there is something to say: your film's genre (from the genres of the songs you played, also used in the film's description), key scenes (your biggest play-count milestones of the period, yours and your artists'), gold & platinum (songs that earned a plaque in the period), critics' pick (your highest-rated album you played, from your own ratings) and the award winners on your soundtrack (the same ones the Award Winners chapter finds)." },
   { d: '2026-11-30', t: 'feature', a: 'soundtrack',
     title: "Play your year is now your year's soundtrack, told like a film",
     detail: "The Play your year button in Your Soundtrack now plays your year, month or All-Time as the soundtrack of a film starring you (your display name, if you set one). It opens with a dankcharts.fm studio intro and a title card named after your year, then plays by itself, track by track: your opening theme, your main theme, who got top billing and the cast, your year scene by scene with one theme song per month, the song of your busiest season, your late-night songs, your busiest day, your plot twist, the artist who kept coming back, your longest streak, your #1s, your role, the soundtrack album and the closing credits. Tap the right side to skip, the left to go back, hold to pause, swipe down or press Esc to close. The soundtrack album saves as a playlist. Runtime is an estimate." },

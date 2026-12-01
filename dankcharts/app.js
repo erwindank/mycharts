@@ -66008,7 +66008,9 @@ function stRenderGrammys(plays) {
 
   if (!withAwards.length) { quiet(checking); return; }
 
-  _stFacts.grammys = { n: withAwards.length, top: withAwards[0].artist };
+  // list: the first few winners with their newest win, for the soundtrack film's award track (story.js)
+  _stFacts.grammys = { n: withAwards.length, top: withAwards[0].artist,
+    list: withAwards.slice(0, 3).map(w => { const e = [...w.entries].sort((x, y) => y.year - x.year || (y.real ? 1 : 0) - (x.real ? 1 : 0))[0]; return { artist: w.artist, category: e.category, show: e.show, year: e.year }; }) };
   const shown = withAwards.slice(0, 8);
   el.innerHTML = `<div class="st-grammy-grid">${shown.map((item, i) => {
     // Real wins and your own My Grammys picks are told apart everywhere: the

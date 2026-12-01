@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Five more tracks in your soundtrack film":
+    ["Mais cinco faixas no filme da sua trilha sonora",
+     "O filme de Sua Trilha Sonora ganhou cinco faixas, cada uma só quando há algo a contar: o gênero do seu filme (pelos gêneros das músicas que você ouviu, também usados na descrição do filme), cenas-chave (seus maiores marcos de reproduções do período, seus e dos seus artistas), ouro e platina (músicas que ganharam um disco no período), a escolha da crítica (o álbum com sua nota mais alta que você ouviu, pelas suas próprias avaliações) e os vencedores de prêmios da sua trilha sonora (os mesmos que o capítulo de prêmios encontra)."],
   "Play your year is now your year's soundtrack, told like a film":
     ["Reproduzir seu ano agora é a trilha sonora do seu ano, contada como um filme",
      "O botão Reproduzir seu ano de Sua Trilha Sonora agora conta seu ano, seu mês ou sua história como a trilha sonora de um filme estrelando você (com seu nome, se você definiu um). Começa com uma abertura do estúdio dankcharts.fm e um cartaz com o título do seu ano, e depois avança sozinho, faixa por faixa: seu tema de abertura, seu tema principal, quem ficou no topo do cartaz e o elenco, seu ano cena a cena com uma música por mês, a música da sua estação mais intensa, o que você ouve de madrugada, seu dia com mais música, sua reviravolta, o artista que sempre voltou, sua maior sequência, seus números 1, seu papel, o álbum da trilha sonora e os créditos finais. Toque à direita para avançar, à esquerda para voltar, segure para pausar e deslize para baixo ou aperte Esc para fechar. O álbum da trilha sonora pode ser salvo como playlist. A duração é uma estimativa."],
