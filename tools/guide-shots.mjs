@@ -514,9 +514,14 @@ async function rdView(pg, { corrected = false } = {}) {
     stampPlays(allPlays);
   });
   await pg.evaluate(c => {
-    ['rawFilterSong', 'rawFilterArtist', 'rawFilterAlbum', 'rawFilterDate'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['rawFilterSong', 'rawFilterArtist', 'rawFilterAlbum'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     const cb = document.getElementById('rawFilterCorrected'); if (cb) cb.checked = c;
-    applyRawFilters(); window.scrollTo(0, 0);
+    // Raw Data upgrade (2026-11-20): no date range, no duplicates filter,
+    // nothing ticked, date pop-up and bulk window shut
+    document.getElementById('rawFilterDupes').checked = false;
+    rawDateFrom = ''; rawDateTo = ''; rawDateRender(); rawDateOpen(false);
+    _rawSel.clear(); try { rawBulkClose(); } catch (e) {}
+    applyRawFilters(); rawSelRender(); window.scrollTo(0, 0);
   }, corrected);
   await wait(pg, 2500);
 }
@@ -2050,10 +2055,47 @@ const SHOTS = [
   { id: 'rd-top', lesson: 'rawdata', phone: true,
     setup: async pg => { await rdView(pg); },
     clip: { from: '#rawDataView .raw-header', to: { js: "document.querySelectorAll('#rawBody tr')[9]" }, pad: 14 },
-    spots: { title: '#rawDataView .raw-header', song: '#rawFilterSong', artist: '#rawFilterArtist', album: '#rawFilterAlbum', date: '#rawFilterDate',
-      summary: '#rawSummary', corr: '#rawDataView .raw-corrected-toggle', rules: '#manageRulesBtn',
-      pager: '#rawPagerTop .raw-pager-nav', size: '#rawPagerTop .raw-pager-size', th: '#rawDataView .raw-th.sort-active',
-      row: '#rawBody tr', edit: '#rawBody .raw-edit-btn' } },
+    spots: { title: '#rawDataView .raw-header', song: '#rawFilterSong', artist: '#rawFilterArtist', album: '#rawFilterAlbum', date: '#rawDateBtn',
+      summary: '#rawSummary', corr: { js: "document.getElementById('rawFilterCorrected').closest('label')" },
+      dupes: { js: "document.getElementById('rawFilterDupes').closest('label')" }, export: '#rawExportBtn', rules: '#manageRulesBtn',
+      pager: '#rawPagerTop .raw-pager-nav', size: '#rawPagerTop .raw-pager-size', sel: { js: "document.getElementById('rawSelPage').closest('th')" },
+      th: '#rawDataView .raw-th.sort-active', day: '#rawBody tr.raw-day',
+      row: { js: "[...document.querySelectorAll('#rawBody tr')].find(r => r.querySelector('.raw-edit-btn'))" }, edit: '#rawBody .raw-edit-btn' } },
+  /* The date pop-up (2026-11-20 upgrade): quick picks + From / To */
+  { id: 'rd-date', lesson: 'rawdata',
+    setup: async pg => { await rdView(pg); await pg.click('#rawDateBtn'); await wait(pg, 600); },
+    clip: { from: '#rawDataView .raw-search', to: '#rawDatePop', pad: 14 },
+    spots: { btn: '#rawDateBtn', quick: '#rawDateQuick', from: '#rawDateFrom', to: '#rawDateTo', any: '#rawDateClear', done: '#rawDateDone' } },
+  /* Filtered: the most-played artist this year, with the "what they add up to" line */
+  { id: 'rd-find', lesson: 'rawdata',
+    setup: async pg => { await rdView(pg);
+      await pg.evaluate(() => {
+        const n = new Map(); for (const p of allPlays) n.set(p.artist, (n.get(p.artist) || 0) + 1);
+        const top = [...n].sort((a, b) => b[1] - a[1])[0][0];
+        document.getElementById('rawFilterArtist').value = top;
+        const last = allPlays.reduce((m, p) => p.date > m ? p.date : m, allPlays[0].date), y = tzDate(last).getFullYear();
+        rawDateSet(y + '-01-01', y + '-12-31');
+      });
+      await wait(pg, 1500); },
+    clip: { from: '#rawDataView .raw-filters', to: { js: "document.querySelectorAll('#rawBody tr')[4]" }, pad: 14 },
+    spots: { artist: '#rawFilterArtist', date: '#rawDateBtn', summary: '#rawSummary', clear: '#rawClearBtn', insights: '#rawInsights',
+      day: '#rawBody tr.raw-day' } },
+  /* Tick boxes + the bar along the bottom (rawSelRender) */
+  // a short window, so the bar (sticky to the window's bottom) sits under a few rows
+  { id: 'rd-sel', lesson: 'rawdata', vp: { width: 1400, height: 720 },
+    setup: async pg => { await rdView(pg);
+      await pg.evaluate(() => { [...document.querySelectorAll('#rawBody .raw-sel')].slice(1, 4).forEach(x => x.click());
+        const h = document.getElementById('rawSummary'); window.scrollTo(0, h.getBoundingClientRect().top + scrollY - 110); });
+      await wait(pg, 800); },
+    clip: { from: '#rawDataView .raw-table thead', to: '#rawSelBar', pad: 14 },
+    spots: { head: '#rawSelPage', ticked: '#rawBody tr.is-selected', count: '#rawSelCount', edit: '#rawSelEdit', all: '#rawSelAll', clear: '#rawSelClear' } },
+  { id: 'rd-bulk', lesson: 'rawdata',
+    setup: async pg => { await rdView(pg);
+      await pg.evaluate(() => { [...document.querySelectorAll('#rawBody .raw-sel')].slice(1, 4).forEach(x => x.click()); rawBulkOpen(); });
+      await wait(pg, 1200); },
+    clip: { from: '#rawBulkModal .dc-modal', to: '#rawBulkModal .dc-modal', pad: 10, narrow: true },
+    spots: { title: '#rawBulkModal .dc-frame-head', artist: '#rawBulkArtist', song: '#rawBulkTitle2', album: '#rawBulkAlbum',
+      rule: '#rawBulkModal .ed-rule', note: '#rawBulkNote', save: '#rawBulkSave', cancel: '#rawBulkModal .ed-actions .dc-btn-plain' } },
   { id: 'rd-corr', lesson: 'rawdata',
     setup: async pg => { await rdView(pg, { corrected: true }); },
     clip: { from: '#rawDataView .raw-bar', to: { js: "[...document.querySelectorAll('#rawBody tr')].slice(0, 6).pop()" }, pad: 14 },
@@ -2062,7 +2104,7 @@ const SHOTS = [
     setup: async pg => { await rdView(pg); await pg.evaluate(() => openEditScrobbleModal(2)); await wait(pg, 1200); },
     clip: { from: '#editScrobbleModal .dc-modal', to: '#editScrobbleModal .dc-modal', pad: 10, narrow: true },
     spots: { artist: '#editScrobbleArtist', track: '#editScrobbleTrack', album: '#editScrobbleAlbum', time: '#editScrobbleTime',
-      now: '#editScrobbleModal [onclick*="setEditScrobbleNow"]', all: { js: "document.getElementById('editApplyAll').closest('label')" },
+      now: '#editScrobbleModal [onclick*="setEditScrobbleNow"]', all: '#editScope',
       rule: { js: "document.getElementById('editSaveRule').closest('label')" }, save: '#editSaveBtn',
       cancel: '#editScrobbleModal .dc-btn[onclick*="closeEditScrobbleModal"]:not(.dc-modal-close)' } },
   { id: 'rd-rules', lesson: 'rawdata',

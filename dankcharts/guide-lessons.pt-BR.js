@@ -3493,15 +3493,53 @@ window.GL_TEXT['pt-BR'] = {
           song: ['Música', 'Digite parte de um título.'],
           artist: ['Artista', 'Digite parte de um nome.'],
           album: ['Álbum', 'Digite parte de um álbum.'],
-          date: ['Data', 'Qualquer parte da data como a tabela mostra: “Mar 2024”, “2023”.'],
+          date: ['{{t:raw_date_label}}', 'Escolha um período: um atalho como {{t:raw_date_last30}}, ou suas próprias datas De e Até.'],
           summary: ['Quantos', 'Todos os plays, ou quantos combinam.'],
           corr: ['{{t:raw_corrected_only}}', 'Só os plays que uma regra ou uma edição mudou.'],
+          dupes: ['{{t:raw_dupes_only}}', 'A mesma música registrada duas vezes em 30 segundos, quase sempre uma falha de scrobble.'],
+          export: ['{{t:raw_export}}', 'Os plays que você vê, com seus filtros e sua ordem, num arquivo.'],
           rules: ['{{t:modal_rules_open_btn}}', 'Todas as regras que você salvou.'],
           pager: ['Páginas', 'Primeira, voltar, um número de página, próxima, última.'],
           size: ['{{t:raw_rows_per_page}}', '50, 100, 200 ou 500.'],
+          sel: ['Caixas de seleção', 'Marque plays para corrigir vários de uma vez. Esta marca a página toda.'],
           th: ['Ordenar', 'Clique num cabeçalho para ordenar; de novo para inverter.'],
+          day: ['Um dia', 'Cada dia tem um título com seus plays. Uma pausa de 30 minutos ou mais aparece como um intervalo.'],
           row: ['Um play', 'Quando, o quê, quem e de qual álbum.'],
           edit: ['Editar', 'Corrija este play.']
+        } },
+        date: { title: '{{t:raw_date_label}}', spots: {
+          btn: ['{{t:raw_date_label}}', 'Mostra o que está escolhido. Clique para mudar.'],
+          quick: ['Atalhos', '{{t:raw_date_today}}, {{t:raw_date_last7}}, {{t:raw_date_this_month}}, {{t:raw_date_last_year}} e mais.'],
+          from: ['{{t:raw_date_from}}', 'O primeiro dia.'],
+          to: ['{{t:raw_date_to}}', 'O último dia.'],
+          any: ['{{t:raw_date_any}}', 'Tira as datas de novo.'],
+          done: ['{{t:raw_date_done}}', 'Fecha isto.']
+        } },
+        find: { title: 'Uma busca', spots: {
+          artist: ['Um artista', 'Digitado na caixa dele.'],
+          date: ['{{t:raw_date_this_year}}', 'Escolhido no botão de data.'],
+          summary: ['Quantos', 'Os plays que batem, do total.'],
+          clear: ['{{t:raw_clear}}', 'Esvazia todas as caixas e opções de uma vez.'],
+          insights: ['O que eles somam', '{{t:raw_ins_first}}, {{t:raw_ins_last}}, {{t:raw_ins_busiest}}, e quantos dias, músicas e artistas.'],
+          day: ['Um dia', 'Com quantos dos plays encontrados ele teve.']
+        } },
+        sel: { title: 'Vários plays de uma vez', spots: {
+          head: ['Marque a página', 'Marca todos os plays desta página.'],
+          ticked: ['Plays marcados', 'Shift + clique marca todos os que estão no meio.'],
+          count: ['Quantos', 'Marcados até agora.'],
+          edit: ['{{t:raw_sel_edit}}', 'Corrija todos numa janela só.'],
+          all: ['Todos os da lista', 'Marca todos os plays que batem, em todas as páginas.'],
+          clear: ['{{t:raw_sel_clear}}', 'Desmarca todos.']
+        } },
+        bulk: { title: '{{t:raw_sel_edit}}', spots: {
+          title: ['Quantos', '{{t:raw_bulk_sub}}'],
+          artist: ['{{t:ed_label_artist}}', 'Mostra o nome quando todos os marcados têm o mesmo.'],
+          song: ['{{t:ed_label_song}}', 'Se forem diferentes, deixe vazio e cada um mantém o seu.'],
+          album: ['{{t:modal_label_album}}', 'O mesmo.'],
+          rule: ['{{t:ed_rule}}', '{{t:ed_rule_note}}'],
+          note: ['Sem Planilha Google', 'As correções duram até a página recarregar, a não ser que você ligue {{t:ed_rule}}.'],
+          save: ['Salvar', 'Corrige todos os marcados.'],
+          cancel: ['Cancelar', 'Nada muda.']
         } },
         edit: { title: '{{t:ed_title}}', spots: {
           artist: ['{{t:ed_label_artist}}', 'Com sugestões da sua biblioteca enquanto você digita.'],
@@ -3509,8 +3547,8 @@ window.GL_TEXT['pt-BR'] = {
           album: ['{{t:modal_label_album}}', 'Pode ficar vazio.'],
           time: ['{{t:ed_label_played}}', 'Quando foi ouvida.'],
           now: ['{{t:modal_now_btn}}', 'Põe este minuto.'],
-          all: ['Todos iguais', 'Todas as reproduções desta música, não só esta.'],
-          rule: ['Lembrar', '{{t:ed_rule_note}}'],
+          all: ['{{t:ed_scope}}', '{{t:ed_scope_one}}, ou todos os plays desta música.'],
+          rule: ['{{t:ed_rule}}', '{{t:ed_rule_note}}'],
           save: ['{{t:ed_save}}', 'Muda aqui e nos lugares marcados em {{t:ed_save_to}}.'],
           cancel: ['Cancelar', 'Nada muda.']
         } },
@@ -3531,18 +3569,25 @@ window.GL_TEXT['pt-BR'] = {
       howto: {
         find: { title: 'Ache qualquer play', slides: [
           'Digite parte de uma música, artista ou álbum.',
-          'Ou uma data: um dia, um mês, um ano.',
-          'Quantos combinam.',
+          'Ou escolha datas: um atalho, ou suas próprias De e Até.',
+          'Quantos batem, e o que eles somam.',
           'Ordene por qualquer coluna.',
           'Passe as páginas.'
         ] },
         fix: { title: 'Corrija um nome errado', slides: [
           'Aperte Editar no play.',
           'Corrija o nome.',
-          'Corrija todos os iguais de uma vez…',
-          '…e salve como regra, para as próximas importações chegarem certas.',
+          'Escolha todos os plays da música…',
+          '…e ligue {{t:ed_rule}}, para os plays novos chegarem certos também.',
           '{{t:ed_save}}.',
           'Agora o play tem um ~.'
+        ] },
+        bulk: { title: 'Corrija vários de uma vez', slides: [
+          'Marque os plays. Shift + clique marca todos os que estão no meio.',
+          'Aperte {{t:raw_sel_edit}}.',
+          'Digite o nome certo. Uma caixa vazia mantém o de cada um.',
+          'Ligue {{t:ed_rule}} para a correção valer também para os novos.',
+          'Salve.'
         ] },
         rules: { title: 'Cuide das suas regras', slides: [
           'Abra {{t:modal_rules_open_btn}}.',
@@ -3555,14 +3600,15 @@ window.GL_TEXT['pt-BR'] = {
       options: {
         table: { title: 'A tabela', items: {
           filters: ['Música / artista / álbum', 'Digite para filtrar.'],
-          date: ['Data', 'Um dia, um mês ou um ano.'],
+          date: ['{{t:raw_date_label}}', 'Atalhos, ou suas próprias De e Até.'],
           corr: ['{{t:raw_corrected_only}}', 'Só os que mudaram.'],
+          dupes: ['{{t:raw_dupes_only}}', 'Plays registrados duas vezes em 30 segundos.'],
           size: ['{{t:raw_rows_per_page}}', '50, 100, 200, 500.'],
           sort: ['Ordenar', 'Qualquer coluna, nos dois sentidos.']
         } },
         edit: { title: '{{t:ed_title}}', items: {
-          all: ['Todos iguais', 'Mesma música, artista e álbum.'],
-          rule: ['Salvar como regra', 'Para próximas importações.'],
+          all: ['{{t:ed_scope}}', '{{t:ed_scope_one}}, ou todos os da música.'],
+          rule: ['{{t:ed_rule}}', 'Para os que chegarem depois.'],
           save: ['{{t:ed_save}}', 'E a planilha do Google ou o Last.fm em {{t:ed_save_to}} quando conectados.']
         } },
         rules: { title: '{{t:modal_rules_title}}', items: {
@@ -3576,23 +3622,25 @@ window.GL_TEXT['pt-BR'] = {
         'rd.page': ['Vá para outra página', 'Acima ou abaixo da tabela.'],
         'rd.size': ['Mude {{t:raw_rows_per_page}}', 'Acima da tabela.'],
         'rd.corr': ['Mostre só os corrigidos', '{{t:raw_corrected_only}}.'],
+        'rd.dupes': ['Procure duplicados', '{{t:raw_dupes_only}}.'],
+        'rd.bulk': ['Corrija vários de uma vez', 'Marque e aperte {{t:raw_sel_edit}}.'],
         'rd.edit': ['Abra um play para editar', 'O lápis no fim de uma linha.'],
         'rd.rules': ['Abra {{t:modal_rules_title}}', 'Acima da tabela.']
       },
       quiz: {
         q1: ['Uma música está escrita de dois jeitos na sua biblioteca. O que resolve de vez?',
-          ['Editar um play', 'Editar com “todos iguais” e “salvar como regra” marcados', 'Apagar a música'],
-          '“Todos iguais” corrige os que você já tem; a regra corrige os novos conforme chegam.'],
+          ['Editar um play', 'Editar escolhendo todos os plays da música e com “{{t:ed_rule}}” ligado', 'Apagar a música'],
+          'Todos os plays corrige os que você já tem; “{{t:ed_rule}}” corrige os novos conforme chegam.'],
         q2: ['Como achar tudo o que você ouviu em março de 2024?',
-          ['Ordenando por artista', 'Digitando “2024” na busca de música', 'Digitando “Mar 2024” na caixa de data'],
-          'A caixa de data aceita um dia, um mês ou um ano.'],
+          ['Ordenando por artista', 'Digitando “2024” na busca de música', 'Escolhendo de 1 a 31 de março de 2024 no botão de data'],
+          'O botão de data aceita atalhos ou suas próprias De e Até.'],
         q3: ['O que quer dizer o ~ ao lado de uma linha?',
           ['Uma regra ou uma edição mudou aquele play', 'Foi ouvido duas vezes', 'É uma versão ao vivo'],
           'Passe o mouse para ver o nome que ele tinha antes.']
       },
       tips: [
-        'Digite um mês, como “Mar 2024”, na caixa de data de {{t:nav_rawdata}} para ver tudo o que você ouviu naquela época.',
-        'Marque “salvar como regra” ao corrigir um nome, e as próximas importações chegam certas.',
+        'O botão de data de {{t:nav_rawdata}} tem atalhos como {{t:raw_date_last_month}}, ou escolha suas próprias De e Até.',
+        'Ligue “{{t:ed_rule}}” ao corrigir um nome, e os plays novos chegam certos.',
         'Faça backup das suas regras de correção com {{t:modal_rules_export}}.',
         'Ligue {{t:raw_corrected_only}} para ver tudo o que uma regra mudou.'
       ]

@@ -3493,15 +3493,53 @@ window.GL_TEXT.es = {
           song: ['Canción', 'Escribe parte de un título.'],
           artist: ['Artista', 'Escribe parte de un nombre.'],
           album: ['Álbum', 'Escribe parte de un álbum.'],
-          date: ['Fecha', 'Cualquier parte de la fecha tal como la muestra la tabla: «mar 2024», «2023».'],
+          date: ['{{t:raw_date_label}}', 'Elige un intervalo: una opción rápida como {{t:raw_date_last30}}, o tus propias fechas Desde y Hasta.'],
           summary: ['Cuántas', 'Todas, o cuántas coinciden.'],
           corr: ['{{t:raw_corrected_only}}', 'Solo las que cambió una regla o una edición.'],
+          dupes: ['{{t:raw_dupes_only}}', 'La misma canción registrada dos veces en 30 segundos, casi siempre un fallo del scrobble.'],
+          export: ['{{t:raw_export}}', 'Las reproducciones que ves, con tus filtros y tu orden, en un archivo.'],
           rules: ['{{t:modal_rules_open_btn}}', 'Todas las reglas que guardaste.'],
           pager: ['Páginas', 'Primera, atrás, un número de página, siguiente, última.'],
           size: ['{{t:raw_rows_per_page}}', '50, 100, 200 o 500.'],
+          sel: ['Casillas', 'Marca reproducciones para corregir varias a la vez. Esta marca toda la página.'],
           th: ['Ordenar', 'Haz clic en un encabezado para ordenar; otra vez para darle la vuelta.'],
+          day: ['Un día', 'Cada día tiene un encabezado con sus reproducciones. Un hueco de 30 minutos o más aparece como una pausa.'],
           row: ['Una reproducción', 'Cuándo, qué, quién y de qué álbum.'],
           edit: ['Editar', 'Corrige esta reproducción.']
+        } },
+        date: { title: '{{t:raw_date_label}}', spots: {
+          btn: ['{{t:raw_date_label}}', 'Dice lo que está elegido. Haz clic para cambiarlo.'],
+          quick: ['Opciones rápidas', '{{t:raw_date_today}}, {{t:raw_date_last7}}, {{t:raw_date_this_month}}, {{t:raw_date_last_year}} y más.'],
+          from: ['{{t:raw_date_from}}', 'El primer día.'],
+          to: ['{{t:raw_date_to}}', 'El último día.'],
+          any: ['{{t:raw_date_any}}', 'Quita las fechas otra vez.'],
+          done: ['{{t:raw_date_done}}', 'Lo cierra.']
+        } },
+        find: { title: 'Una búsqueda', spots: {
+          artist: ['Un artista', 'Escrito en su casilla.'],
+          date: ['{{t:raw_date_this_year}}', 'Elegido en el botón de fecha.'],
+          summary: ['Cuántas', 'Las reproducciones que coinciden, del total.'],
+          clear: ['{{t:raw_clear}}', 'Vacía todas las casillas y opciones de una vez.'],
+          insights: ['Lo que suman', '{{t:raw_ins_first}}, {{t:raw_ins_last}}, {{t:raw_ins_busiest}}, y cuántos días, canciones y artistas.'],
+          day: ['Un día', 'Con cuántas de las reproducciones encontradas tuvo.']
+        } },
+        sel: { title: 'Varias reproducciones a la vez', spots: {
+          head: ['Marca la página', 'Marca todas las reproducciones de esta página.'],
+          ticked: ['Reproducciones marcadas', 'Mayús + clic marca todas las que hay en medio.'],
+          count: ['Cuántas', 'Marcadas hasta ahora.'],
+          edit: ['{{t:raw_sel_edit}}', 'Corrígelas todas en una sola ventana.'],
+          all: ['Todas las de la lista', 'Marca todas las que coinciden, en todas las páginas.'],
+          clear: ['{{t:raw_sel_clear}}', 'Las desmarca todas.']
+        } },
+        bulk: { title: '{{t:raw_sel_edit}}', spots: {
+          title: ['Cuántas', '{{t:raw_bulk_sub}}'],
+          artist: ['{{t:ed_label_artist}}', 'Muestra el nombre cuando todas las marcadas tienen el mismo.'],
+          song: ['{{t:ed_label_song}}', 'Si son distintas, déjala vacía y cada una conserva el suyo.'],
+          album: ['{{t:modal_label_album}}', 'Lo mismo.'],
+          rule: ['{{t:ed_rule}}', '{{t:ed_rule_note}}'],
+          note: ['Sin Hoja de Google', 'Las correcciones duran hasta que recargas la página, salvo que actives {{t:ed_rule}}.'],
+          save: ['Guardar', 'Corrige todas las marcadas.'],
+          cancel: ['Cancelar', 'No cambia nada.']
         } },
         edit: { title: '{{t:ed_title}}', spots: {
           artist: ['{{t:ed_label_artist}}', 'Con sugerencias de tu biblioteca mientras escribes.'],
@@ -3509,8 +3547,8 @@ window.GL_TEXT.es = {
           album: ['{{t:modal_label_album}}', 'Puede quedar vacío.'],
           time: ['{{t:ed_label_played}}', 'Cuándo se escuchó.'],
           now: ['{{t:modal_now_btn}}', 'La pone en este minuto.'],
-          all: ['Todas las iguales', 'Todas las reproducciones de esta canción, no solo esta.'],
-          rule: ['Recordarlo', '{{t:ed_rule_note}}'],
+          all: ['{{t:ed_scope}}', '{{t:ed_scope_one}}, o todas las reproducciones de esta canción.'],
+          rule: ['{{t:ed_rule}}', '{{t:ed_rule_note}}'],
           save: ['{{t:ed_save}}', 'Lo cambia aquí y en los lugares marcados en {{t:ed_save_to}}.'],
           cancel: ['Cancelar', 'No cambia nada.']
         } },
@@ -3531,18 +3569,25 @@ window.GL_TEXT.es = {
       howto: {
         find: { title: 'Encuentra cualquier reproducción', slides: [
           'Escribe parte de una canción, un artista o un álbum.',
-          'O una fecha: un día, un mes, un año.',
-          'Cuántas coinciden.',
+          'O elige fechas: una opción rápida, o tus propias Desde y Hasta.',
+          'Cuántas coinciden y lo que suman.',
           'Ordena por cualquier columna.',
           'Pasa las páginas.'
         ] },
         fix: { title: 'Corrige un nombre mal escrito', slides: [
           'Pulsa Editar en la reproducción.',
           'Corrige el nombre.',
-          'Corrige todas las iguales a la vez…',
-          '…y guárdalo como regla, para que las próximas importaciones lleguen bien.',
+          'Elige todas las reproducciones de la canción…',
+          '…y activa {{t:ed_rule}}, para que las nuevas también lleguen bien.',
           '{{t:ed_save}}.',
           'Ahora la reproducción tiene un ~.'
+        ] },
+        bulk: { title: 'Corrige varias a la vez', slides: [
+          'Marca las reproducciones. Mayús + clic marca todas las que hay en medio.',
+          'Pulsa {{t:raw_sel_edit}}.',
+          'Escribe el nombre correcto. Una casilla vacía conserva el de cada una.',
+          'Activa {{t:ed_rule}} para que la corrección valga también para las nuevas.',
+          'Guarda.'
         ] },
         rules: { title: 'Cuida tus reglas', slides: [
           'Abre {{t:modal_rules_open_btn}}.',
@@ -3555,14 +3600,15 @@ window.GL_TEXT.es = {
       options: {
         table: { title: 'La tabla', items: {
           filters: ['Canción / artista / álbum', 'Escribe para filtrar.'],
-          date: ['Fecha', 'Un día, un mes o un año.'],
+          date: ['{{t:raw_date_label}}', 'Opciones rápidas, o tus propias Desde y Hasta.'],
           corr: ['{{t:raw_corrected_only}}', 'Solo las cambiadas.'],
+          dupes: ['{{t:raw_dupes_only}}', 'Reproducciones registradas dos veces en 30 segundos.'],
           size: ['{{t:raw_rows_per_page}}', '50, 100, 200, 500.'],
           sort: ['Ordenar', 'Cualquier columna, en los dos sentidos.']
         } },
         edit: { title: '{{t:ed_title}}', items: {
-          all: ['Todas las iguales', 'Misma canción, artista y álbum.'],
-          rule: ['Guardar como regla', 'Para futuras importaciones.'],
+          all: ['{{t:ed_scope}}', '{{t:ed_scope_one}}, o todas las de la canción.'],
+          rule: ['{{t:ed_rule}}', 'Para las que lleguen después.'],
           save: ['{{t:ed_save}}', 'Y la hoja de Google o Last.fm en {{t:ed_save_to}} si están conectados.']
         } },
         rules: { title: '{{t:modal_rules_title}}', items: {
@@ -3576,23 +3622,25 @@ window.GL_TEXT.es = {
         'rd.page': ['Ve a otra página', 'Encima o debajo de la tabla.'],
         'rd.size': ['Cambia {{t:raw_rows_per_page}}', 'Encima de la tabla.'],
         'rd.corr': ['Muestra solo las corregidas', '{{t:raw_corrected_only}}.'],
+        'rd.dupes': ['Busca duplicadas', '{{t:raw_dupes_only}}.'],
+        'rd.bulk': ['Corrige varias a la vez', 'Márcalas y pulsa {{t:raw_sel_edit}}.'],
         'rd.edit': ['Abre una reproducción para editarla', 'El lápiz al final de una fila.'],
         'rd.rules': ['Abre {{t:modal_rules_title}}', 'Encima de la tabla.']
       },
       quiz: {
         q1: ['Una canción está escrita de dos formas en tu biblioteca. ¿Qué lo arregla para siempre?',
-          ['Editar una reproducción', 'Editarla con «todas las iguales» y «guardar como regla» marcados', 'Borrar la canción'],
-          '«Todas las iguales» arregla las que ya tienes; la regla arregla las nuevas a medida que llegan.'],
+          ['Editar una reproducción', 'Editarla eligiendo todas las reproducciones de la canción y con «{{t:ed_rule}}» activado', 'Borrar la canción'],
+          'Todas las reproducciones arregla las que ya tienes; «{{t:ed_rule}}» arregla las nuevas a medida que llegan.'],
         q2: ['¿Cómo encuentras todo lo que escuchaste en marzo de 2024?',
-          ['Ordenando por artista', 'Escribiendo «2024» en la casilla de canción', 'Escribiendo «mar 2024» en la casilla de fecha'],
-          'La casilla de fecha acepta un día, un mes o un año.'],
+          ['Ordenando por artista', 'Escribiendo «2024» en la casilla de canción', 'Eligiendo del 1 al 31 de marzo de 2024 en el botón de fecha'],
+          'El botón de fecha acepta opciones rápidas o tus propias Desde y Hasta.'],
         q3: ['¿Qué significa el ~ junto a una fila?',
           ['Una regla o una edición cambió esa reproducción', 'Se escuchó dos veces', 'Es una versión en directo'],
           'Pasa el ratón por encima para ver el nombre que tenía antes.']
       },
       tips: [
-        'Escribe un mes, como «mar 2024», en la casilla de fecha de {{t:nav_rawdata}} para ver todo lo que escuchaste entonces.',
-        'Marca «guardar como regla» al corregir un nombre, y las próximas importaciones llegarán bien.',
+        'El botón de fecha de {{t:nav_rawdata}} tiene opciones rápidas como {{t:raw_date_last_month}}, o pon tus propias Desde y Hasta.',
+        'Activa «{{t:ed_rule}}» al corregir un nombre, y las nuevas reproducciones llegarán bien.',
         'Haz una copia de tus reglas de corrección con {{t:modal_rules_export}}.',
         'Activa {{t:raw_corrected_only}} para ver todo lo que ha cambiado una regla.'
       ]

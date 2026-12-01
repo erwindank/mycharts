@@ -1067,36 +1067,43 @@ window.GL = {
     { id: 'rawdata', area: 'more', nav: 'rawdata', mins: 5, cover: 'rd-top',
       scenes: [
         { id: 'top', shot: 'rd-top', phone: true,
-          spots: ['title', 'song', 'artist', 'album', 'date', 'summary', 'corr', 'rules', 'pager', 'size', 'th', 'row', 'edit'] },
+          spots: ['title', 'song', 'artist', 'album', 'date', 'summary', 'corr', 'dupes', 'export', 'rules', 'pager', 'size', 'sel', 'th', 'day', 'row', 'edit'] },
+        { id: 'date', shot: 'rd-date', spots: ['btn', 'quick', 'from', 'to', 'any', 'done'] },
+        { id: 'find', shot: 'rd-find', spots: ['artist', 'date', 'summary', 'clear', 'insights', 'day'] },
+        { id: 'sel', shot: 'rd-sel', spots: ['head', 'ticked', 'count', 'edit', 'all', 'clear'] },
+        { id: 'bulk', shot: 'rd-bulk', spots: ['title', 'artist', 'song', 'album', 'rule', 'note', 'save', 'cancel'] },
         { id: 'edit', shot: 'rd-edit', spots: ['artist', 'track', 'album', 'time', 'now', 'all', 'rule', 'save', 'cancel'] },
         { id: 'corr', shot: 'rd-corr', spots: ['corr', 'row', 'badge'] },
         { id: 'rules', shot: 'rd-rules', spots: ['count', 'search', 'list', 'rule', 'export', 'import'] }
       ],
       howto: [
         { id: 'find', challenge: 'rd.filter', slides: [
-          { shot: 'rd-top', spot: 'song' }, { shot: 'rd-top', spot: 'date' }, { shot: 'rd-top', spot: 'summary' },
+          { shot: 'rd-top', spot: 'song' }, { shot: 'rd-date', spot: 'quick' }, { shot: 'rd-find', spot: 'insights' },
           { shot: 'rd-top', spot: 'th' }, { shot: 'rd-top', spot: 'pager' } ] },
         { id: 'fix', challenge: 'rd.edit', slides: [
           { shot: 'rd-top', spot: 'edit' }, { shot: 'rd-edit', spot: 'artist' }, { shot: 'rd-edit', spot: 'all' },
           { shot: 'rd-edit', spot: 'rule' }, { shot: 'rd-edit', spot: 'save' }, { shot: 'rd-corr', spot: 'badge' } ] },
+        { id: 'bulk', challenge: 'rd.bulk', slides: [
+          { shot: 'rd-sel', spot: 'ticked' }, { shot: 'rd-sel', spot: 'edit' }, { shot: 'rd-bulk', spot: 'artist' },
+          { shot: 'rd-bulk', spot: 'rule' }, { shot: 'rd-bulk', spot: 'save' } ] },
         { id: 'rules', challenge: 'rd.rules', slides: [
           { shot: 'rd-top', spot: 'rules' }, { shot: 'rd-rules', spot: 'rule' }, { shot: 'rd-rules', spot: 'search' },
           { shot: 'rd-rules', spot: 'export' }, { shot: 'rd-rules', spot: 'import' } ] }
       ],
       options: [
         { id: 'table', items: [
-          { id: 'filters', shot: 'rd-top', spot: 'song' }, { id: 'date', shot: 'rd-top', spot: 'date' },
-          { id: 'corr', shot: 'rd-top', spot: 'corr', def: 'off' }, { id: 'size', shot: 'rd-top', spot: 'size', def: '200' },
+          { id: 'filters', shot: 'rd-top', spot: 'song' }, { id: 'date', shot: 'rd-date', spot: 'quick', def: '{{t:raw_date_any}}' },
+          { id: 'corr', shot: 'rd-top', spot: 'corr', def: 'off' }, { id: 'dupes', shot: 'rd-top', spot: 'dupes', def: 'off' }, { id: 'size', shot: 'rd-top', spot: 'size', def: '200' },
           { id: 'sort', shot: 'rd-top', spot: 'th', def: '{{t:raw_th_date_time}}' } ] },
         { id: 'edit', items: [
-          { id: 'all', shot: 'rd-edit', spot: 'all', def: 'off' }, { id: 'rule', shot: 'rd-edit', spot: 'rule', def: 'off' },
+          { id: 'all', shot: 'rd-edit', spot: 'all', def: '{{t:ed_scope_one}}' }, { id: 'rule', shot: 'rd-edit', spot: 'rule', def: 'off' },
           { id: 'save', shot: 'rd-edit', spot: 'save' } ] },
         { id: 'rules', items: [
           { id: 'export', shot: 'rd-rules', spot: 'export' }, { id: 'import', shot: 'rd-rules', spot: 'import' } ] }
       ],
-      challenges: ['rd.filter', 'rd.sort', 'rd.page', 'rd.size', 'rd.corr', 'rd.edit', 'rd.rules'],
+      challenges: ['rd.filter', 'rd.sort', 'rd.page', 'rd.size', 'rd.corr', 'rd.dupes', 'rd.edit', 'rd.bulk', 'rd.rules'],
       quiz: [ { id: 'q1', answer: 1 }, { id: 'q2', answer: 2 }, { id: 'q3', answer: 0 } ],
-      tips: [ ['rd-top', 'date', 'rd.filter'], ['rd-edit', 'rule', 'rd.edit'], ['rd-rules', 'export', 'rd.rules'], ['rd-corr', 'badge', 'rd.corr'] ]
+      tips: [ ['rd-date', 'quick', 'rd.filter'], ['rd-edit', 'rule', 'rd.edit'], ['rd-rules', 'export', 'rd.rules'], ['rd-corr', 'badge', 'rd.corr'] ]
     },
     /* ── Lesson 16: Board (suggestions, bugs, questions, talk) ── */
     { id: 'board', area: 'more', nav: 'board', mins: 4, cover: 'bd-top',
@@ -4710,15 +4717,53 @@ window.GL_TEXT.en = {
           song: ['Song', 'Type part of a title.'],
           artist: ['Artist', 'Type part of a name.'],
           album: ['Album', 'Type part of an album.'],
-          date: ['Date', 'Any part of the date as the table shows it: “Mar 2024”, “2023”.'],
+          date: ['{{t:raw_date_label}}', 'Pick a range: a quick pick like {{t:raw_date_last30}}, or your own From and To.'],
           summary: ['How many', 'All plays, or how many match.'],
           corr: ['{{t:raw_corrected_only}}', 'Only plays a rule or an edit changed.'],
+          dupes: ['{{t:raw_dupes_only}}', 'The same song logged twice within 30 seconds, usually a scrobbling glitch.'],
+          export: ['{{t:raw_export}}', 'The plays you see, with your filters and sort, as a file.'],
           rules: ['{{t:modal_rules_open_btn}}', 'Every rule you have saved.'],
           pager: ['Pages', 'First, back, a page number, next, last.'],
           size: ['{{t:raw_rows_per_page}}', '50, 100, 200 or 500.'],
+          sel: ['Tick boxes', 'Tick plays to fix several at once. This one ticks the whole page.'],
           th: ['Sort', 'Click any heading to sort by it; again to turn it round.'],
+          day: ['A day', 'Each day has a heading with its number of plays. A gap of 30 minutes or more shows as a break.'],
           row: ['A play', 'When, what, who and from which album.'],
           edit: ['Edit', 'Fix this play.']
+        } },
+        date: { title: '{{t:raw_date_label}}', spots: {
+          btn: ['{{t:raw_date_label}}', 'Says what is picked. Click it to change.'],
+          quick: ['Quick picks', '{{t:raw_date_today}}, {{t:raw_date_last7}}, {{t:raw_date_this_month}}, {{t:raw_date_last_year}} and more.'],
+          from: ['{{t:raw_date_from}}', 'The first day.'],
+          to: ['{{t:raw_date_to}}', 'The last day.'],
+          any: ['{{t:raw_date_any}}', 'Takes the dates off again.'],
+          done: ['{{t:raw_date_done}}', 'Closes this.']
+        } },
+        find: { title: 'A search', spots: {
+          artist: ['An artist', 'Typed in its box.'],
+          date: ['{{t:raw_date_this_year}}', 'Picked under the date button.'],
+          summary: ['How many', 'The plays that match, out of all of them.'],
+          clear: ['{{t:raw_clear}}', 'Empties every box and switch at once.'],
+          insights: ['What they add up to', '{{t:raw_ins_first}}, {{t:raw_ins_last}}, {{t:raw_ins_busiest}}, and how many days, songs and artists.'],
+          day: ['A day', 'With how many of the matching plays it had.']
+        } },
+        sel: { title: 'Several plays at once', spots: {
+          head: ['Tick the page', 'Ticks every play on this page.'],
+          ticked: ['Ticked plays', 'Shift-click ticks every play in between.'],
+          count: ['How many', 'Ticked so far.'],
+          edit: ['{{t:raw_sel_edit}}', 'Fix them all in one window.'],
+          all: ['Every listed play', 'Ticks all the plays that match, on every page.'],
+          clear: ['{{t:raw_sel_clear}}', 'Unticks them all.']
+        } },
+        bulk: { title: '{{t:raw_sel_edit}}', spots: {
+          title: ['How many', '{{t:raw_bulk_sub}}'],
+          artist: ['{{t:ed_label_artist}}', 'Shows the name when every ticked play has the same one.'],
+          song: ['{{t:ed_label_song}}', '“Mixed” when they differ: leave it empty and each keeps its own.'],
+          album: ['{{t:modal_label_album}}', 'The same.'],
+          rule: ['{{t:ed_rule}}', '{{t:ed_rule_note}}'],
+          note: ['Without a Google Sheet', 'Fixes last until the page reloads, unless you turn on {{t:ed_rule}}.'],
+          save: ['Save', 'Fixes every ticked play.'],
+          cancel: ['Cancel', 'Nothing changes.']
         } },
         edit: { title: '{{t:ed_title}}', spots: {
           artist: ['{{t:ed_label_artist}}', 'With suggestions from your library as you type.'],
@@ -4726,8 +4771,8 @@ window.GL_TEXT.en = {
           album: ['{{t:modal_label_album}}', 'Can be left empty.'],
           time: ['{{t:ed_label_played}}', 'When it was played.'],
           now: ['{{t:modal_now_btn}}', 'Sets it to this minute.'],
-          all: ['Every match', 'Every play of this song, not just this one.'],
-          rule: ['Remember it', '{{t:ed_rule_note}}'],
+          all: ['{{t:ed_scope}}', '{{t:ed_scope_one}}, or every play of this song.'],
+          rule: ['{{t:ed_rule}}', '{{t:ed_rule_note}}'],
           save: ['{{t:ed_save}}', 'Changes it here, and in the places ticked under {{t:ed_save_to}}.'],
           cancel: ['Cancel', 'Nothing changes.']
         } },
@@ -4748,18 +4793,25 @@ window.GL_TEXT.en = {
       howto: {
         find: { title: 'Find any play', slides: [
           'Type part of a song, artist or album.',
-          'Or a date: a day, a month, a year.',
-          'How many match.',
+          'Or pick dates: a quick pick, or your own From and To.',
+          'How many match, and what they add up to.',
           'Sort by any column.',
           'Go through the pages.'
         ] },
         fix: { title: 'Fix a wrong name', slides: [
           'Press Edit on the play.',
           'Correct the name.',
-          'Fix every play like it at once…',
-          '…and save it as a rule, so future imports get it right too.',
+          'Pick every play of the song…',
+          '…and turn on {{t:ed_rule}}, so new plays come in right too.',
           '{{t:ed_save}}.',
           'The play now has a ~.'
+        ] },
+        bulk: { title: 'Fix several plays at once', slides: [
+          'Tick the plays. Shift-click ticks every play in between.',
+          'Press {{t:raw_sel_edit}}.',
+          'Type the right name. A box left empty keeps each play’s own.',
+          'Turn on {{t:ed_rule}} to keep the fix for new plays.',
+          'Save.'
         ] },
         rules: { title: 'Look after your rules', slides: [
           'Open {{t:modal_rules_open_btn}}.',
@@ -4772,14 +4824,15 @@ window.GL_TEXT.en = {
       options: {
         table: { title: 'The table', items: {
           filters: ['Song / artist / album', 'Type to filter.'],
-          date: ['Date', 'A day, a month or a year.'],
+          date: ['{{t:raw_date_label}}', 'Quick picks, or your own From and To.'],
           corr: ['{{t:raw_corrected_only}}', 'Just the changed plays.'],
+          dupes: ['{{t:raw_dupes_only}}', 'Plays logged twice within 30 seconds.'],
           size: ['{{t:raw_rows_per_page}}', '50, 100, 200, 500.'],
           sort: ['Sort', 'Any column, either way.']
         } },
         edit: { title: '{{t:ed_title}}', items: {
-          all: ['Every match', 'Same song, artist and album.'],
-          rule: ['Save as a rule', 'For future imports.'],
+          all: ['{{t:ed_scope}}', '{{t:ed_scope_one}}, or every play of the song.'],
+          rule: ['{{t:ed_rule}}', 'For plays that come in later.'],
           save: ['{{t:ed_save}}', 'Plus Google Sheet or Last.fm under {{t:ed_save_to}} when connected.']
         } },
         rules: { title: '{{t:modal_rules_title}}', items: {
@@ -4793,23 +4846,25 @@ window.GL_TEXT.en = {
         'rd.page': ['Go to another page', 'Above or below the table.'],
         'rd.size': ['Change {{t:raw_rows_per_page}}', 'Above the table.'],
         'rd.corr': ['Show only corrected plays', '{{t:raw_corrected_only}}.'],
+        'rd.dupes': ['Look for duplicates', '{{t:raw_dupes_only}}.'],
+        'rd.bulk': ['Fix several plays at once', 'Tick them, then {{t:raw_sel_edit}}.'],
         'rd.edit': ['Open a play to edit it', 'The pencil at the end of a row.'],
         'rd.rules': ['Open {{t:modal_rules_title}}', 'Above the table.']
       },
       quiz: {
         q1: ['A song is spelled two ways in your library. What fixes it for good?',
-          ['Editing one play', 'Editing it with “every match” and “save as a rule” ticked', 'Deleting the song'],
-          'Every match fixes the plays you have; the rule fixes new ones as they come in.'],
+          ['Editing one play', 'Editing it with every play of the song picked and “{{t:ed_rule}}” on', 'Deleting the song'],
+          'Every play fixes the plays you have; “{{t:ed_rule}}” fixes new ones as they come in.'],
         q2: ['How do you find everything you played in March 2024?',
-          ['Sort by artist', 'Type “2024” in the song box', 'Type “Mar 2024” in the date box'],
-          'The date box takes a day, a month or a year.'],
+          ['Sort by artist', 'Type “2024” in the song box', 'Pick 1 March to 31 March 2024 under the date button'],
+          'The date button takes quick picks or your own From and To.'],
         q3: ['What does the ~ next to a row mean?',
           ['A rule or an edit changed that play', 'It was played twice', 'It’s a live version'],
           'Hover it to see the name it had before.']
       },
       tips: [
-        'Type a month, like “Mar 2024”, in Raw Data’s date box to see every play from then.',
-        'Tick “save as a rule” when you fix a name, and future imports come in right.',
+        'Raw Data’s date button has quick picks like {{t:raw_date_last_month}}, or set your own From and To.',
+        'Turn on “{{t:ed_rule}}” when you fix a name, and new plays come in right.',
         'Back up your correction rules with {{t:modal_rules_export}}.',
         'Turn on {{t:raw_corrected_only}} to see everything a rule has changed.'
       ]

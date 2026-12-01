@@ -32,7 +32,7 @@
   'use strict';
 
   // Bump when the lesson files or the pictures change (it's their ?v=)
-  const GUIDE_V = '46';
+  const GUIDE_V = '47';
   const STORE = 'dc_guide_progress';
   const LANG_FILES = ['es', 'pt-BR', 'pt-PT'];
 
@@ -306,6 +306,8 @@
     'rd.size':       { lesson: 'rawdata', click: '#rawDataView .raw-pager-size button' },
     'rd.sort':       { lesson: 'rawdata', click: '#rawDataView .raw-th' },
     'rd.corr':       { lesson: 'rawdata', input: '#rawFilterCorrected' },
+    'rd.dupes':      { lesson: 'rawdata', input: '#rawFilterDupes' },
+    'rd.bulk':       { lesson: 'rawdata', open: '#rawBulkModal' },
     'rd.edit':       { lesson: 'rawdata', open: '#editScrobbleModal' },
     'rd.rules':      { lesson: 'rawdata', open: '#rulesModal' },
     // Board (board.js draws inline onclick handlers on the dcBoard object)
@@ -485,6 +487,8 @@
     'rd.size':       { nav: 'rawdata', ring: '#rawPagerTop .raw-pager-size' },
     'rd.sort':       { nav: 'rawdata', ring: '#rawDataView .raw-table thead' },
     'rd.corr':       { nav: 'rawdata', ring: '#rawDataView .raw-corrected-toggle' },
+    'rd.dupes':      { nav: 'rawdata', ring: '#rawFilterDupes' },
+    'rd.bulk':       { nav: 'rawdata', ring: '#rawBody .raw-sel' },
     'rd.edit':       { nav: 'rawdata', ring: '#rawBody .raw-edit-btn' },
     'rd.rules':      { nav: 'rawdata', ring: '#manageRulesBtn' },
     'bd.cat':        { nav: 'board', ring: '#boardView .bd-chips' },
