@@ -22,6 +22,7 @@ window.GL_TEXT['pt-PT'] = {
     tip_open: 'Abrir a lição',
     tip_nt: 'Manda-me a dica todos os dias nas Notificações',
     tip_nt_signin: 'Inicia sessão para a receberes nas Notificações.',
+    tip_how: 'Como lá chegar:',
     area: { start: 'Começa aqui', charts: 'Os teus tops', insights: 'Estatísticas, recordes e prémios', more: 'Mais separadores', setup: 'Definições' },
     soon: 'Em breve',
     mastered: 'Dominada',
@@ -4151,4 +4152,152 @@ window.GL_TEXT['pt-PT'] = {
       }
     }
   }
+};
+
+// A dica de hoje explicada para quem ainda não conhece nada (2026-11-30):
+// [nome do recurso, como lá chegar de qualquer lugar]. Ver guide-lessons.js tipx.
+window.GL_TEXT['pt-PT'].tipx = {
+  start: [
+    ['Pesquisa na tua biblioteca', 'Carrega em a tecla / em qualquer página, ou a lupa na barra de cima, e escreve uma música, um artista ou um álbum.'],
+    ['Saltar para qualquer data', 'Abre {{t:tab_charts}} na barra de cima e clica na data que está por cima do top. Um calendário se abre.'],
+    ['O menu ⋮ das linhas', 'Abre {{t:tab_charts}} na barra de cima. Cada linha tem um botão ⋮ no fim (ou clica com o botão direito na linha).']
+  ],
+  week: [
+    ['Passar de uma semana para outra', 'Abre {{t:tab_charts}} na barra de cima e escolhe {{t:nav_weekly}}. Usa as teclas ← e →, ou as setas ‹ › ao lado do nome da semana.'],
+    ['O menu da linha', 'Abre {{t:tab_charts}} na barra de cima. Clica com o botão direito em qualquer música do top, ou carrega no ⋮ no fim da linha.'],
+    ['Os layouts do top', 'Abre {{t:tab_charts}}, escolhe Músicas, Artistas ou Álbuns e usa os seis botões de layout mesmo por cima do top (Tabela, Grelha, Mosaico…).'],
+    ['{{t:crp_btn_label}}', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_weekly}} e carrega em {{t:crp_btn_label}}, mesmo por cima do top.'],
+    ['Os quatro números', 'Abre {{t:tab_charts}} na barra de cima e escolhe {{t:nav_weekly}}. Os blocos no topo contam plays, músicas, artistas e álbuns; clica em um.']
+  ],
+  daily: [
+    ['{{t:dy_recap}}', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_daily}} e carrega em {{t:dy_recap}} acima do top.'],
+    ['{{t:dy_otd}}', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_daily}} e desce até {{t:dy_mem_title}}, abaixo do top. Depois escolhe {{t:dy_otd}}.'],
+    ['O {{t:dy_cal_title}}', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_daily}} e carrega em {{t:dy_cal_title}} acima do top.'],
+    ['O teu diário musical', 'Abre {{t:tab_charts}} na barra de cima e escolhe {{t:nav_daily}}. O bloco {{t:dy_diary_title}}, ao lado dos números do dia, tem os humores e uma linha para escrever.']
+  ],
+  periods: [
+    ['A faixa de plays por dia', 'Abre {{t:tab_charts}} na barra de cima e escolhe {{t:nav_monthly}}. A faixa de dias está no topo, abaixo dos quatro números.'],
+    ['As músicas novas do mês', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_monthly}} e desce até ao bloco {{t:atc_tab_new}}, abaixo do top. Depois escolhe {{t:ne_filter_chart}}.'],
+    ['Pesquisar numa top anual', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_yearly}} e escreve na pesquisa mesmo por cima do top.']
+  ],
+  alltime: [
+    ['Viajar no tempo', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_alltime}} e carrega em ‹ ao lado da data.'],
+    ['Dentro do teu Top 100', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_alltime}} e carrega no botão do aviso acima do top (ou põe ⋮ → {{t:kebab_tab_size}} em Top 100).'],
+    ['Pesquisar no teu top de sempre', 'Abre {{t:tab_charts}} na barra de cima, escolhe {{t:nav_alltime}} e escreve na pesquisa acima do top.']
+  ],
+  around: [
+    ['As etiquetas de {{t:atc_tab_bu}}', 'Abre {{t:tab_charts}}, escolhe {{t:nav_weekly}} e desce até {{t:atc_tab_bu}}, abaixo do top. Liga ⋮ → {{t:kebab_tab_show}} → {{t:btn_display_bu_legend}} para ver o botão.'],
+    ['{{t:ig_share_title}}', 'Abre {{t:tab_charts}} na barra de cima, carrega no ⋮ ao lado do título do top, abre o separador {{t:kebab_tab_actions}} e escolhe {{t:ig_share_title}}.'],
+    ['{{t:dy_export}}', 'Abre {{t:tab_charts}} na barra de cima, carrega no ⋮ ao lado do título do top, abre o separador {{t:kebab_tab_actions}} e escolhe {{t:dy_export}}.']
+  ],
+  windows: [
+    ['Pesquisa na tua biblioteca', 'Carrega em a tecla / em qualquer página (ou Ctrl+K) e escreve uma música, um artista ou um álbum.'],
+    ['A janela de uma música', 'Clica no título de qualquer música (num top, num recorde ou numa pesquisa) e abre o separador {{t:dp_tab_listening}} da janela.'],
+    ['Os selos de sequência', 'Abre {{t:tab_charts}} na barra de cima e clica na tua sequência de escuta (o número com 🔥 no topo da página). Depois abre {{t:sk_tab_records}}.'],
+    ['Trocar uma capa', 'Em qualquer top, passa o rato por cima de uma capa (no telemóvel, mantém-na premida) e clica no ✎ que aparece. Ou usa ⋮ → {{t:img_picker_change}}.']
+  ],
+  stats: [
+    ['Os blocos de {{t:tab_stats}}', 'Abre {{t:tab_stats}} na barra de cima. Escolhe um intervalo no topo, como {{t:range_4w}}; os blocos ficam mesmo por baixo.'],
+    ['A corrida', 'Abre {{t:tab_stats}} na barra de cima, abre o separador {{t:sx_tab_compare}} e escolhe {{t:sx_cmp_mode_race}}.'],
+    ['Olhar dentro de um mês', 'Abre {{t:tab_stats}} na barra de cima, abre o separador {{t:sx_tab_charts}} e clica em qualquer barra do primeiro gráfico.'],
+    ['O mapa de calor', 'Abre {{t:tab_stats}} na barra de cima, abre o separador {{t:sx_tab_charts}} e desce até ao mapa de calor.']
+  ],
+  records: [
+    ['Pesquisar nos teus recordes', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_records}} e escreve na pesquisa do topo.'],
+    ['As maiores sequências no #1', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_records}} e depois {{t:rec_nav_all_ones}} no menu da esquerda.'],
+    ['O registro de certificações', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_records}}, depois {{t:rec_nav_certs}} à esquerda, e abre um artista abaixo da placa dele.'],
+    ['{{t:rec_nav_pak}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_records}} e depois {{t:rec_nav_pak}} no menu da esquerda.'],
+    ['Os cartões de {{t:rec_nav_overview}}', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:nav_records}}. {{t:rec_nav_overview}} é a primeira página; cada cartão tem o seu próprio seletor de top.']
+  ],
+  awards: [
+    ['A visualização {{t:awards_view_collage}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_awards}} e, em {{t:awards_tab_mygrammys}}, escolhe {{t:awards_view_collage}} na visualização.'],
+    ['{{t:awx_cer_meet}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_awards}}, carrega em {{t:awards_ceremony_btn}} e começa a cerimónia. O botão está abaixo dos indicados de cada categoria.'],
+    ['{{t:awards_tab_reallife}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_awards}} e abre o separador {{t:awards_tab_reallife}}.'],
+    ['Preencher o top 8', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_awards}} e carrega em {{t:awards_change_btn}} (ou {{t:awards_pick_nominees_btn}}) numa categoria. O botão está no topo do seletor.'],
+    ['Categorias favoritas', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_awards}} e depois {{t:awards_configure}}. Marca com estrela as de que gostas e liga só as favoritas.']
+  ],
+  soundtrack: [
+    ['{{t:st_story_play_all}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:tab_soundtrack}} e carrega no botão de play no topo da página.'],
+    ['{{t:st_discoveries_title}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:tab_soundtrack}} e desce até às bolhas de {{t:st_discoveries_title}}.'],
+    ['{{t:st_stat_peak_day}}', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:tab_soundtrack}}. No primeiro capítulo, clica no número {{t:st_stat_peak_day}}.'],
+    ['{{t:st_replay_title}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:tab_soundtrack}} e carrega em {{t:st_replay_title}} no topo da página.'],
+    ['A imagem para partilhar', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:tab_soundtrack}} e carrega em Partilhar no topo da página.']
+  ],
+  dank100: [
+    ['A trajetória de uma música', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_dank100}} e clica em qualquer música do top para abrir a trajetória.'],
+    ['{{t:d100_no1_title}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_dank100}} e desce, abaixo do top, até {{t:d100_no1_title}}.'],
+    ['{{t:d100_export}}', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:nav_dank100}}. O botão está acima do top.'],
+    ['Músicas, artistas e álbuns', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_dank100}} e troca entre Músicas, Artistas e Álbuns acima do top.']
+  ],
+  worldcharts: [
+    ['{{t:wc_your_week}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_worldcharts}}, escolhe um top da Billboard e volta para uma semana anterior.'],
+    ['{{t:wc_filter_new}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_worldcharts}} e depois {{t:wc_filter_new}} no filtro acima do top.'],
+    ['{{t:wc_range_that_week}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_worldcharts}}, volta para uma semana anterior da Billboard e escolhe {{t:wc_range_that_week}}.'],
+    ['{{t:d100_share}}', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:nav_worldcharts}}. O botão está acima do top.']
+  ],
+  ratings: [
+    ['Dar nota a um álbum inteiro', 'Abre a janela de qualquer álbum (clica no nome dele onde estiver), carrega em {{t:dp_rate}} e abre o separador {{t:rte_tracks}}.'],
+    ['Deixar de fora letra e voz', 'Abre a janela de uma música (clica no título dela), carrega em {{t:dp_rate}} e escolhe {{t:rte_detailed}}. {{t:rtc_lyr}} e {{t:rtc_voc}} têm um botão {{t:rte_na}}.'],
+    ['{{t:rp_rec_underplayed}}', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:nav_ratings}}. É um dos cartões do topo.'],
+    ['{{t:ar_spread}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_ratings}} e toca num veredito em {{t:ar_spread}}.']
+  ],
+  games: [
+    ['O {{t:sx_daily_k}}', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:nav_games}}. O {{t:sx_daily_k}} é o cartão grande do topo.'],
+    ['A tua sequência de dias', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:nav_games}}. Joga o {{t:sx_daily_k}} do topo uma vez por dia.'],
+    ['{{t:sx_game_tune}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_games}} e depois {{t:sx_game_tune}} entre os jogos.']
+  ],
+  genres: [
+    ['De onde vêm os géneros', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:nav_genrelib}}. A etiqueta está no fim de cada linha.'],
+    ['O género principal', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_genrelib}}, toca num artista, álbum ou música e toca no nome de um género para o pôr primeiro.'],
+    ['Pedir um género novo', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_genrelib}}, toca em qualquer linha e escreve o género na pesquisa do seletor.']
+  ],
+  events: [
+    ['A {{t:time_machine_title}}', 'Abre {{t:nav_events}} na barra de cima. Está na primeiro separador, abaixo dos eventos de hoje.'],
+    ['Um dia no calendário', 'Abre {{t:nav_events}} na barra de cima, escolhe o separador {{t:ev_tab_calendar}} e clica no número de um dia.'],
+    ['Os layouts de lista', 'Abre {{t:nav_events}} na barra de cima, escolhe {{t:ev_tab_coming}} ou {{t:ev_tab_recent}} e muda o layout no topo.'],
+    ['Esconder um tipo de evento', 'Abre {{t:nav_events}} na barra de cima e toca em {{t:ev_type_birthdays}} na fileira de botões abaixo dos separadores.']
+  ],
+  playlists: [
+    ['Adicionar a uma playlist', 'Em qualquer música de uma top, carrega no ⋮ da linha e escolhe {{t:ea_add_playlist}}. A janela que se abre mostra os números.'],
+    ['{{t:ap_setup_title}}', 'Inicia sessão, abre {{t:tab_playlists}} na barra de cima e procura {{t:ap_setup_title}} abaixo das tuas playlists.'],
+    ['Exportar uma playlist', 'Abre {{t:tab_playlists}} na barra de cima, abre uma playlist e carrega em {{t:pl_view_export}}.'],
+    ['Reordenar uma playlist', 'Abre {{t:tab_playlists}} na barra de cima, abre uma playlist e arrasta uma música pelo número dela.']
+  ],
+  smart: [
+    ['Grupos nas regras', 'Abre {{t:tab_playlists}} na barra de cima, toca em {{t:sp_b_card_btn}} no cartão {{t:sp_b_card_title}} e adiciona um grupo abaixo das regras.'],
+    ['O sino', 'Abre {{t:tab_playlists}} na barra de cima, abre uma playlist inteligente e carrega no sino no topo.'],
+    ['{{t:sp_mix_btn}}', 'Abre {{t:tab_playlists}} na barra de cima e carrega em {{t:sp_mix_btn}}.'],
+    ['Playlists inteligentes no {{t:nav_board}}', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_board}}, abre uma playlist inteligente partilhada e carrega em {{t:sp_share_add}}.']
+  ],
+  player: [
+    ['A marca do scrobble', 'Põe a tocar qualquer música: num top, carrega no ⋮ da linha e escolhe “{{t:ea_play_now}}”. A marca verde está na barra de progresso do player.'],
+    ['Corrigir um vídeo errado', 'Põe a tocar qualquer música (num top, ⋮ da linha → “{{t:ea_play_now}}”) e carrega em “{{t:yt_np_wrong}}” por baixo da imagem do player.'],
+    ['A letra sincronizada', 'Põe a tocar qualquer música (num top, ⋮ da linha → “{{t:ea_play_now}}”), abre {{t:yt_np_tab_lyrics}} no player e clica em qualquer linha.'],
+    ['O modo palco', 'Põe a tocar qualquer música (num top, ⋮ da linha → “{{t:ea_play_now}}”) e carrega em G, ou no botão de ecrã no topo do player.'],
+    ['Manter o ecrã ligado', 'Põe a tocar qualquer música (num top, ⋮ da linha → “{{t:ea_play_now}}”) e abre {{t:yt_np_tab_tools}} no player.'],
+    ['O modo TV', 'Põe a tocar qualquer música (num top, ⋮ da linha → “{{t:ea_play_now}}”), abre {{t:yt_np_tab_tools}} no player e carrega em {{t:yt_np_tool_tv}}.'],
+    ['O telemóvel como comando', 'Inicia sessão na TV e no telemóvel, e começa o modo TV na TV (no player, {{t:yt_np_tab_tools}} → {{t:yt_np_tool_tv}}). O telemóvel mostra “{{t:yt_np_tvr_pill}}”.']
+  ],
+  rawdata: [
+    ['Escolher datas', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_rawdata}} e carrega no botão de data acima da lista.'],
+    ['Corrigir nomes de vez', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_rawdata}}, carrega em Editar num play e liga “{{t:ed_rule}}” antes de salvar.'],
+    ['Fazer cópia das tuas regras', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_rawdata}}, abre {{t:modal_rules_open_btn}} e carrega em {{t:modal_rules_export}}.'],
+    ['{{t:raw_corrected_only}}', 'Clica em {{t:nav_toggle_more}} na barra de cima e escolhe {{t:nav_rawdata}}. O botão está acima da lista.']
+  ],
+  board: [
+    ['O estado das publicações', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_board}} e escolhe {{t:board_status_planned}} no filtro do topo.'],
+    ['Ordenar as publicações', 'Clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_board}} e depois {{t:board_sort_active}} no menu de ordem.'],
+    ['Postar uma sugestão', 'Inicia sessão, clica em {{t:nav_toggle_more}} na barra de cima, escolhe {{t:nav_board}}, carrega em Nova publicação e escolhe {{t:board_cat_suggestion}}.']
+  ],
+  settings: [
+    ['Pesquisar em {{t:set_title}}', 'Clica na engrenagem da barra de cima para abrir {{t:set_title}}. A pesquisa está no topo.'],
+    ['Os temas', 'Clica no ponto colorido da barra de cima, ou abre {{t:set_title}} (a engrenagem) → {{t:set_tab_profile}}.'],
+    ['As cópias de segurança', 'Inicia sessão, clica na engrenagem da barra de cima para abrir {{t:set_title}} e escolhe o separador {{t:set_tab_profile}}.'],
+    ['{{t:nt_title}}', 'Inicia sessão e clica na tua foto, no canto de cima à direita. {{t:nt_title}} está no menu.']
+  ],
+  releases: [
+    ['A janela de pré-visualização', 'Clica na engrenagem da barra de cima para abrir {{t:set_title}} e depois o separador de Lançamentos. Muda qualquer interruptor para ver a pré-visualização.'],
+    ['A data de início de um álbum', 'Abre a janela do álbum (clica no nome dele onde estiver) e muda a data de início na página dele.'],
+    ['As edições deluxe', 'Abre a janela do álbum deluxe (clica no nome dele onde estiver) e põe o tipo em {{t:rtype_deluxe}}.']
+  ]
 };

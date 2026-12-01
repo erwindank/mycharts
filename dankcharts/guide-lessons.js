@@ -1256,6 +1256,7 @@ window.GL_TEXT.en = {
     // The switch under the tip card (guide.js tipNtHTML)
     tip_nt: 'Send me the tip each day in Notifications',
     tip_nt_signin: 'Sign in to get it in Notifications.',
+    tip_how: 'How to get there:',
     area: { start: 'Start here', charts: 'Your charts', insights: 'Stats, records and awards', more: 'More tabs', setup: 'Settings' },
     soon: 'Coming soon',
     mastered: 'Mastered',
@@ -5377,4 +5378,156 @@ window.GL_TEXT.en = {
       }
     }
   }
+};
+
+/* Today's tip, explained for someone who knows nothing yet (2026-11-30).
+   The tips above were written to sit next to their picture in the guide; on
+   their own (in the daily notification) they didn't say which feature they
+   meant or how to get there. One entry per tip, in the same order:
+   [the feature's name, how to get there from anywhere on the site].
+   Shown on the tip card and in the notification (guide.js tipParts). */
+window.GL_TEXT.en.tipx = {
+  start: [
+    ['Library search', 'Press the / key on any page, or click Search in the top bar, then type a song, artist or album.'],
+    ['Jump to any date', 'Open {{t:tab_charts}} in the top bar and click the date written above the chart. A calendar opens.'],
+    ['The ⋮ menu on chart rows', 'Open {{t:tab_charts}} in the top bar. Every row has a ⋮ button at its right end (or right-click the row).']
+  ],
+  week: [
+    ['Moving between weeks', 'Open {{t:tab_charts}} in the top bar and pick Weekly. Then use the ← and → keys, or the ‹ › arrows beside the week’s name.'],
+    ['The row menu', 'Open {{t:tab_charts}} in the top bar. Right-click any song in the chart, or press the ⋮ at the end of its row.'],
+    ['Chart layouts', 'Open {{t:tab_charts}}, pick Songs, Artists or Albums, then use the six layout buttons just above the chart (Table, Card grid, Mosaic…).'],
+    ['{{t:crp_btn_label}}', 'Open {{t:tab_charts}} in the top bar, pick Weekly, and press {{t:crp_btn_label}} just above the chart.'],
+    ['The four number tiles', 'Open {{t:tab_charts}} in the top bar and pick Weekly. The tiles at the top count plays, songs, artists and albums; click one.']
+  ],
+  daily: [
+    ['{{t:dy_recap}}', 'Open {{t:tab_charts}} in the top bar, pick Daily, then press {{t:dy_recap}} above the chart.'],
+    ['{{t:dy_otd}}', 'Open {{t:tab_charts}} in the top bar, pick Daily, and scroll down past the chart to {{t:dy_mem_title}}. Then pick {{t:dy_otd}}.'],
+    ['The {{t:dy_cal_title}}', 'Open {{t:tab_charts}} in the top bar, pick Daily, and press {{t:dy_cal_title}} above the chart.'],
+    ['Your music diary', 'Open {{t:tab_charts}} in the top bar and pick Daily. The {{t:dy_diary_title}} box beside the day’s numbers has the moods and a line to write in.']
+  ],
+  periods: [
+    ['The plays-by-day strip', 'Open {{t:tab_charts}} in the top bar and pick Monthly. The strip of days is at the top, under the four numbers.'],
+    ['New songs of the month', 'Open {{t:tab_charts}} in the top bar, pick Monthly, and scroll below the chart to the {{t:atc_tab_new}} box. Then pick {{t:ne_filter_chart}}.'],
+    ['Searching a yearly chart', 'Open {{t:tab_charts}} in the top bar, pick Yearly, and type in the search box just above the chart.']
+  ],
+  alltime: [
+    ['Time travel', 'Open {{t:tab_charts}} in the top bar, pick All-Time, and press ‹ next to the date.'],
+    ['Inside your Top 100', 'Open {{t:tab_charts}} in the top bar, pick All-Time, and press “Show my Top 100” on the tip above the chart (or set ⋮ → {{t:kebab_tab_size}} to Top 100).'],
+    ['Searching your All-Time chart', 'Open {{t:tab_charts}} in the top bar, pick All-Time, and type in the search box above the chart.']
+  ],
+  around: [
+    ['Bubbling Under tags', 'Open {{t:tab_charts}} in the top bar, pick Weekly, and scroll below the chart to Bubbling Under. Turn on ⋮ → {{t:kebab_tab_show}} → {{t:btn_display_bu_legend}} to see the button.'],
+    ['{{t:ig_share_title}}', 'Open {{t:tab_charts}} in the top bar, press the ⋮ next to the chart’s title, open the {{t:kebab_tab_actions}} tab and pick {{t:ig_share_title}}.'],
+    ['Export playlist', 'Open {{t:tab_charts}} in the top bar, press the ⋮ next to the chart’s title, open the {{t:kebab_tab_actions}} tab and pick {{t:dy_export}}.']
+  ],
+  windows: [
+    ['Library search', 'Press the / key on any page (or Ctrl+K), then type a song, artist or album.'],
+    ['The song window', 'Click any song’s title (in a chart, a record or a search), then open the {{t:dp_tab_listening}} tab of the window that opens.'],
+    ['Streak badges', 'Open {{t:tab_charts}} in the top bar and click your listening streak (the 🔥 number at the top of the page). Then open {{t:sk_tab_records}}.'],
+    ['Changing a cover', 'On any chart, point at a cover (or press and hold it on a phone) and click the ✎ that appears. Or use ⋮ → {{t:img_picker_change}}.']
+  ],
+  stats: [
+    ['The {{t:tab_stats}} tiles', 'Open {{t:tab_stats}} in the top bar. Pick a range at the top, like {{t:range_4w}}; the tiles are just below.'],
+    ['The race', 'Open {{t:tab_stats}} in the top bar, open the {{t:sx_tab_compare}} tab and pick {{t:sx_cmp_mode_race}}.'],
+    ['Looking inside a month', 'Open {{t:tab_stats}} in the top bar, open the {{t:sx_tab_charts}} tab and click any bar of the first graph.'],
+    ['The heatmap', 'Open {{t:tab_stats}} in the top bar, open the {{t:sx_tab_charts}} tab and scroll down to the heatmap.']
+  ],
+  records: [
+    ['Searching your records', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_records}}, and type in the search box at the top.'],
+    ['Longest runs at #1', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_records}}, then pick {{t:rec_nav_all_ones}} in the menu on the left.'],
+    ['The certification ledger', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_records}}, then {{t:rec_nav_certs}} on the left, and open an artist under their plaque.'],
+    ['{{t:rec_nav_pak}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_records}}, then pick {{t:rec_nav_pak}} in the menu on the left.'],
+    ['The {{t:rec_nav_overview}} cards', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:nav_records}}. {{t:rec_nav_overview}} is the first page; each card has its own chart switch.']
+  ],
+  awards: [
+    ['The {{t:awards_view_collage}} view', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_awards}}, then on {{t:awards_tab_mygrammys}} pick {{t:awards_view_collage}} under View.'],
+    ['{{t:awx_cer_meet}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_awards}}, press {{t:awards_ceremony_btn}} and start the show. The button is under each category’s nominees.'],
+    ['{{t:awards_tab_reallife}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_awards}}, then open the {{t:awards_tab_reallife}} tab.'],
+    ['Fill top 8', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_awards}}, and press {{t:awards_change_btn}} (or {{t:awards_pick_nominees_btn}}) on any category. Fill top 8 is at the top of the picker.'],
+    ['Favourite categories', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_awards}}, then {{t:awards_configure}}. Star the categories you like, then turn on Favourites only.']
+  ],
+  soundtrack: [
+    ['{{t:st_story_play_all}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:tab_soundtrack}}, and press the play button at the top of the page.'],
+    ['{{t:st_discoveries_title}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:tab_soundtrack}}, then scroll down to the floating bubbles of {{t:st_discoveries_title}}.'],
+    ['{{t:st_stat_peak_day}}', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:tab_soundtrack}}. In the first chapter, click the {{t:st_stat_peak_day}} number.'],
+    ['{{t:st_replay_title}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:tab_soundtrack}}, then press {{t:st_replay_title}} at the top of the page.'],
+    ['The share image', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:tab_soundtrack}}, then press Share at the top of the page.']
+  ],
+  dank100: [
+    ['A song’s run', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_dank100}}, and click any song in the chart to open its run.'],
+    ['{{t:d100_no1_title}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_dank100}}, then scroll below the chart to {{t:d100_no1_title}}.'],
+    ['{{t:d100_export}}', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:nav_dank100}}. The button is above the chart.'],
+    ['Songs, artists and albums', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_dank100}}, then switch between Songs, Artists and Albums above the chart.']
+  ],
+  worldcharts: [
+    ['{{t:wc_your_week}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_worldcharts}}, choose a Billboard chart and step back to an earlier week.'],
+    ['{{t:wc_filter_new}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_worldcharts}}, then pick {{t:wc_filter_new}} in the filter above the chart.'],
+    ['{{t:wc_range_that_week}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_worldcharts}}, go back to an earlier Billboard week, and pick {{t:wc_range_that_week}}.'],
+    ['{{t:d100_share}}', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:nav_worldcharts}}. The button is above the chart.']
+  ],
+  ratings: [
+    ['Scoring a whole album', 'Open any album’s window (click an album’s name anywhere), press {{t:dp_rate}}, then open the {{t:rte_tracks}} tab.'],
+    ['Leaving out lyrics and vocals', 'Open a song’s window (click its title anywhere), press {{t:dp_rate}} and pick {{t:rte_detailed}}. {{t:rtc_lyr}} and {{t:rtc_voc}} each have an {{t:rte_na}} button.'],
+    ['{{t:rp_rec_underplayed}}', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:nav_ratings}}. It’s one of the cards at the top.'],
+    ['{{t:ar_spread}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_ratings}}, and tap a verdict in {{t:ar_spread}}.']
+  ],
+  games: [
+    ['The {{t:sx_daily_k}}', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:nav_games}}. The {{t:sx_daily_k}} is the big card at the top.'],
+    ['Your day streak', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:nav_games}}. Play the {{t:sx_daily_k}} at the top once a day.'],
+    ['{{t:sx_game_tune}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_games}}, then pick {{t:sx_game_tune}} from the games.']
+  ],
+  genres: [
+    ['Where genres come from', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:nav_genrelib}}. The badge is at the end of each row.'],
+    ['The main genre', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_genrelib}}, tap an artist, album or song, and tap a genre’s name to put it first.'],
+    ['Asking for a new genre', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_genrelib}}, tap any row and type the genre in the picker’s search box.']
+  ],
+  events: [
+    ['The {{t:time_machine_title}}', 'Open {{t:nav_events}} in the top bar. It’s on the first tab, under today’s events.'],
+    ['A day on the calendar', 'Open {{t:nav_events}} in the top bar, pick the {{t:ev_tab_calendar}} tab and click a day’s number.'],
+    ['List layouts', 'Open {{t:nav_events}} in the top bar, pick {{t:ev_tab_coming}} or {{t:ev_tab_recent}}, and change the layout at the top.'],
+    ['Hiding a kind of event', 'Open {{t:nav_events}} in the top bar and tap {{t:ev_type_birthdays}} in the row of buttons under the tabs.']
+  ],
+  playlists: [
+    ['Adding to a playlist', 'On any song in a chart, press ⋮ on its row and pick {{t:ea_add_playlist}}. The window that opens shows the counts.'],
+    ['{{t:ap_setup_title}}', 'Sign in, open {{t:tab_playlists}} in the top bar, and look for {{t:ap_setup_title}} under your playlists.'],
+    ['Exporting a playlist', 'Open {{t:tab_playlists}} in the top bar, open a playlist, and press {{t:pl_view_export}}.'],
+    ['Reordering a playlist', 'Open {{t:tab_playlists}} in the top bar, open a playlist, and drag a song by its number.']
+  ],
+  smart: [
+    ['Groups in the rules', 'Open {{t:tab_playlists}} in the top bar, press {{t:sp_b_card_btn}} on the {{t:sp_b_card_title}} card, and add a group under the rules.'],
+    ['The bell', 'Open {{t:tab_playlists}} in the top bar, open a smart playlist, and press the bell at the top.'],
+    ['{{t:sp_mix_btn}}', 'Open {{t:tab_playlists}} in the top bar and press {{t:sp_mix_btn}}.'],
+    ['Smart playlists on the {{t:nav_board}}', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_board}}, open a shared smart playlist and press {{t:sp_share_add}}.']
+  ],
+  player: [
+    ['The scrobble mark', 'Play any song: on a chart, press ⋮ on its row and pick “{{t:ea_play_now}}”. The green mark is on the player’s progress bar.'],
+    ['Fixing a wrong video', 'Play any song (on a chart, ⋮ on its row → “{{t:ea_play_now}}”), then press “{{t:yt_np_wrong}}” under the picture in the player.'],
+    ['Synced lyrics', 'Play any song (on a chart, ⋮ on its row → “{{t:ea_play_now}}”), then open {{t:yt_np_tab_lyrics}} in the player and click any line.'],
+    ['Stage mode', 'Play any song (on a chart, ⋮ on its row → “{{t:ea_play_now}}”), then press G, or the screen button at the top of the player.'],
+    ['Keep screen on', 'Play any song (on a chart, ⋮ on its row → “{{t:ea_play_now}}”), then open {{t:yt_np_tab_tools}} in the player.'],
+    ['TV mode', 'Play any song (on a chart, ⋮ on its row → “{{t:ea_play_now}}”), open {{t:yt_np_tab_tools}} in the player and press {{t:yt_np_tool_tv}}.'],
+    ['The phone remote', 'Sign in on the TV and on your phone, and start TV mode on the TV (in the player, {{t:yt_np_tab_tools}} → {{t:yt_np_tool_tv}}). The phone then shows “{{t:yt_np_tvr_pill}}”.']
+  ],
+  rawdata: [
+    ['Picking dates', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_rawdata}}, and press the date button above the list.'],
+    ['Fixing names for good', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_rawdata}}, press Edit on a play, and turn on “{{t:ed_rule}}” before saving.'],
+    ['Backing up your rules', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_rawdata}}, open {{t:modal_rules_open_btn}}, and press {{t:modal_rules_export}}.'],
+    ['{{t:raw_corrected_only}}', 'Click {{t:nav_toggle_more}} in the top bar and pick {{t:nav_rawdata}}. The switch is above the list.']
+  ],
+  board: [
+    ['Post statuses', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_board}}, and choose {{t:board_status_planned}} in the filter at the top.'],
+    ['Sorting posts', 'Click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_board}}, then pick {{t:board_sort_active}} in the sort menu.'],
+    ['Posting a suggestion', 'Sign in, click {{t:nav_toggle_more}} in the top bar, pick {{t:nav_board}}, press New post and pick {{t:board_cat_suggestion}}.']
+  ],
+  settings: [
+    ['Searching {{t:set_title}}', 'Click the gear in the top bar to open {{t:set_title}}. The search box is at the top.'],
+    ['Themes', 'Click the coloured dot in the top bar, or open {{t:set_title}} (the gear in the top bar) → {{t:set_tab_profile}}.'],
+    ['Backups', 'Sign in, then click the gear in the top bar to open {{t:set_title}} and pick the {{t:set_tab_profile}} tab.'],
+    ['{{t:nt_title}}', 'Sign in, then click your picture in the top right corner. {{t:nt_title}} is in the menu.']
+  ],
+  releases: [
+    ['The preview window', 'Click the gear in the top bar to open {{t:set_title}}, then the Releases tab. Change any switch to see the preview.'],
+    ['An album’s start date', 'Open the album’s window (click its name anywhere) and change its start date on its page.'],
+    ['Deluxe editions', 'Open the deluxe’s album window (click its name anywhere) and set its type to {{t:rtype_deluxe}}.']
+  ]
 };

@@ -6240,6 +6240,7 @@ TRANSLATIONS['pt-PT'] = Object.assign({
     nt_gd_tip: "A dica de hoje: {{tip}}",
     nt_gd_tip_plain: "A dica de hoje do Guia de Charts já está pronta",
     nt_gd_tip_off: "Desligar as dicas diárias",
+    nt_gd_tip_how: "Como lá chegar: {{how}}",
     nt_gd_tip_past: "Dica do dia: {{tip}}",
     nt_gd_tip_past_plain: "Uma dica do dia do Guia de Charts",
     nt_gd_tip_off_done: "As dicas diárias estão desligadas. Podes voltar a ligá-las no Guia de Charts.",

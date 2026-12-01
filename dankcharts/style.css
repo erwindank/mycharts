@@ -49839,6 +49839,8 @@ html.lsx-open { overflow: hidden; }
 .nt-time::before { content: "·"; margin-right: 6px; }
 .nt-text { font-size: var(--fs-sm); line-height: 1.45; color: var(--text2); overflow-wrap: anywhere; }
 .nt-unread .nt-text { color: var(--text); font-weight: 500; }
+/* A second, quieter line under the text (the daily tip's "How to get there") */
+.nt-sub-line { display: block; margin-top: 4px; font-size: 0.78rem; line-height: 1.4; color: var(--text3); overflow-wrap: anywhere; }
 /* Unread: a dot on the tile's top-right corner, ringed in the window colour */
 .nt-row-dot {
   position: absolute;

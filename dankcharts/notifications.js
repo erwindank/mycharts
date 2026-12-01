@@ -62,7 +62,7 @@ const NT_KINDS = {
   // Today's tip from the Charts Guide (guide.js tipNotify, 2026-11-30):
   // p.day, p.ls (lesson id), p.i (which tip), p.tx + p.lg (its words and
   // language when posted). One per day; older days' stay (ntGuideTip).
-  gd_tip: { emoji: '💡', cat: 'guide', text: p => _ntTipText(p) },
+  gd_tip: { emoji: '💡', cat: 'guide', text: p => _ntTipText(p), sub: p => _ntTipHow(p) },
   // A song or album reached Gold / Platinum / Diamond (p.tier, p.mult)
   // The emoji follows the tier, same as the Certifications wall: 📀 gold, 💿 platinum, 💎 diamond
   // Single / EP / album is decided when the list is drawn, from the release's
@@ -388,6 +388,8 @@ function _ntRenderList() {
       `<span class="nt-main">` +
       `<span class="nt-meta"><span class="nt-cat">${esc(t('nt_cat_' + k.cat))}</span><span class="nt-time">${esc(ntAgo(x.at))}</span></span>` +
       `<span class="nt-text">${esc(k.text(p))}</span>` +
+      // An optional second line (the daily tip's "How to get there")
+      (k.sub && k.sub(p) ? `<span class="nt-sub-line">${esc(k.sub(p))}</span>` : '') +
       `</span>` +
       (x.read ? '' : `<span class="nt-row-dot" role="img" aria-label="${esc(t('nt_unread'))}"></span>`) +
       `</button>` +
@@ -662,10 +664,29 @@ function ntGuideTipOff() {
 /* The words: the tip in the site's language when the lessons file is
    loaded, else the words saved with it (if the language is the same),
    else a plain "today's tip is ready". */
-function _ntTipText(p) {
-  const live = window.dcGuide && window.dcGuide.tipText ? window.dcGuide.tipText(p.ls, p.i) : null;
+/* 2026-11-30: a tip names its feature first ("Stage mode: Press G…") and
+   says how to get there on a second line (_ntTipHow), so it makes sense to
+   someone who has never seen that part of the site. */
+const _ntTipLoaded = {};   // languages whose guide words were fetched for the panel
+function _ntTipParts(p) {
+  const live = window.dcGuide && window.dcGuide.tipParts ? window.dcGuide.tipParts(p.ls, p.i) : null;
+  if (live) return live;
   const lg = typeof currentLang !== 'undefined' && currentLang ? currentLang : 'en';
-  const tip = live || (p.tx && p.lg === lg ? p.tx : '');
+  // The guide's words for this language aren't loaded yet (say, the language
+  // was just changed): fetch them once, then redraw the list with them
+  if (!_ntTipLoaded[lg] && window.dcGuide && window.dcGuide.loadText) {
+    _ntTipLoaded[lg] = true;
+    window.dcGuide.loadText().then(() => ntRefresh()).catch(() => {});
+  }
+  return p.lg === lg ? { name: p.nm || '', tip: p.tx || '', how: p.hw || '' } : { name: '', tip: '', how: '' };
+}
+function _ntTipHow(p) {
+  const how = _ntTipParts(p).how;
+  return how ? t('nt_gd_tip_how', { how }) : '';
+}
+function _ntTipText(p) {
+  const pt = _ntTipParts(p);
+  const tip = pt.tip ? (pt.name ? pt.name + ' — ' + pt.tip : pt.tip) : '';
   // Today's says "Today's tip", the kept ones from earlier days "Tip of the day"
   // (p.day is the guide's day number, guide.js tipDay)
   const today = String(Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000));

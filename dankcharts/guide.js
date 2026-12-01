@@ -32,7 +32,7 @@
   'use strict';
 
   // Bump when the lesson files or the pictures change (it's their ?v=)
-  const GUIDE_V = '48';
+  const GUIDE_V = '49';
   const STORE = 'dc_guide_progress';
   const LANG_FILES = ['es', 'pt-BR', 'pt-PT'];
 
@@ -961,6 +961,15 @@
     if (!window.GL_TEXT || (l !== 'en' && LANG_FILES.includes(l) && !window.GL_TEXT[l])) return null;
     return (tx('lessons.' + lsId + '.tips') || [])[i] || null;
   }
+  /* A tip in full, for someone who knows nothing yet (2026-11-30): the
+     feature's name, the tip, and how to get there from anywhere on the site
+     (GL_TEXT tipx, one [name, how] per tip). null like tipText. */
+  function tipParts(lsId, i) {
+    const tip = tipText(lsId, i);
+    if (!tip) return null;
+    const x = (tx('tipx.' + lsId) || [])[i] || [];
+    return { name: x[0] || tx('lessons.' + lsId + '.title') || '', tip, how: x[1] || '' };
+  }
   let tipTelling = false;
   async function tipNotify() {
     if (tipTelling || !tipNtOn() || !signedIn() || typeof window.ntGuideTip !== 'function') return;
@@ -977,7 +986,8 @@
       try { localStorage.setItem(TIP_TOLD_KEY, day); } catch (e) {}
       // The words are kept too, so the panel can show them before the
       // lessons file is loaded on a later visit (same language only)
-      window.ntGuideTip({ day, ls: t.ls.id, i: t.i, tx: tipText(t.ls.id, t.i) || '', lg: lang() });
+      const pt = tipParts(t.ls.id, t.i) || {};
+      window.ntGuideTip({ day, ls: t.ls.id, i: t.i, tx: pt.tip || '', nm: pt.name || '', hw: pt.how || '', lg: lang() });
     } finally { tipTelling = false; }
   }
   // Turns the daily tip notification on or off (the switch here, or the
@@ -1008,12 +1018,14 @@
     const t = todaysTip();
     if (!t) return '';
     const s = shot(t.shot);
-    const text = (tx('lessons.' + t.ls.id + '.tips') || [])[t.i] || '';
+    const pt = tipParts(t.ls.id, t.i) || { name: '', tip: (tx('lessons.' + t.ls.id + '.tips') || [])[t.i] || '', how: '' };
     const ch = t.ch && GD_SHOW[t.ch] ? t.ch : null;
     return `<section class="gd-tip">
       <div class="gd-tip-pic">${s ? stageHTML(s, { cls: 'gd-stage-tip', minAr: 1.7 }) : ''}</div>
       <div class="gd-tip-txt"><div class="gd-tip-h"><span class="gd-tip-bulb" aria-hidden="true">💡</span>${h(ui('tip_title'))}<span class="gd-tip-new">${h(ui('tip_new'))}</span></div>
-        <p class="gd-tip-p">${h(text)}</p>
+        ${pt.name ? `<p class="gd-tip-name">${h(pt.name)}</p>` : ''}
+        <p class="gd-tip-p">${h(pt.tip)}</p>
+        ${pt.how ? `<p class="gd-tip-how"><strong>${h(ui('tip_how'))}</strong> ${h(pt.how)}</p>` : ''}
         <div class="gd-tip-act"><button type="button" class="dc-btn dc-btn-normal dc-btn-sm" data-open="${h(t.ls.id)}">${h(ui('tip_open'))}</button>
         ${ch ? `<button type="button" class="dc-btn dc-btn-plain dc-btn-sm" data-show="${h(ch)}">${h(ui('tip_try'))} →</button>` : ''}</div>
         ${tipNtHTML()}</div>
@@ -2197,5 +2209,7 @@
   // so leaving the lesson shows the tip card (renderHub)
   window.dcGuide = { open: (id, o) => { view.page = 'lesson'; view.lesson = id; view.fromTip = (o && o.fromTip) || false; render(); }, progress: () => P, showMe,
     // Daily tip notification (notifications.js gd_tip)
-    tipNotify, tipText, setTipNt, tipNtOn };
+    tipNotify, tipText, tipParts, setTipNt, tipNtOn,
+    // Loads the lessons' words in the site's language (for the notification panel)
+    loadText: () => ensure() };
 })();
