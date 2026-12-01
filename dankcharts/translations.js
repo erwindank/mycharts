@@ -3564,6 +3564,7 @@ const TRANSLATIONS = {
     oh_title: "Older history",
     oh_note: "Listened before you used Last.fm? Add your Apple Music or Spotify export (or any file this site reads). It fills in the days Last.fm has no plays for, so nothing counts twice.",
     oh_drop: "Drop your export here, or click to choose",
+    oh_tl_export: "Your export",   // timeline label in Settings → Older history
     oh_use_prev: "Use the file I uploaded before",
     oh_remove: "Remove older history",
     oh_remove_q: "Remove your older history?",

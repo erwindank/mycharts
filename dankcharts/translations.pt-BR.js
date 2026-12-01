@@ -3511,6 +3511,7 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     oh_title: "Histórico anterior",
     oh_note: "Ouvia música antes de usar o Last.fm? Adicione sua exportação do Apple Music ou do Spotify (ou qualquer arquivo que este site lê). Ela preenche os dias em que o Last.fm não tem plays, então nada conta duas vezes.",
     oh_drop: "Solte sua exportação aqui, ou clique para escolher",
+    oh_tl_export: "Sua exportação",   // timeline label in Settings → Older history
     oh_use_prev: "Usar o arquivo que enviei antes",
     oh_remove: "Remover o histórico anterior",
     oh_remove_q: "Remover seu histórico anterior?",

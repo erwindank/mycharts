@@ -53972,16 +53972,55 @@ button.sx-peer { cursor: pointer; }
 }
 
 /* ── Older history, in Settings → Last.fm (2026-11-28, older-history.js) ── */
-.older-history {
-  margin-top: 0.9rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+/* 2026-11-30: a .ru-card (rules further down) with a 🕰️ tile; every child
+   under the head takes a full row */
+.older-history.ru-card { margin-top: 0.9rem; gap: 12px 14px; }  /* beats the later .ru-card margin/gap */
+.older-history > :not(.older-head) { flex: 1 1 100%; }
+.older-history .older-head { align-items: flex-start; }   /* beats .ru-card-head centring */
+.older-head strong { color: var(--text); font-size: var(--fs-sm); font-weight: 600; }
+.older-head .set-switch-note { line-height: 1.5; }
+.older-emo {
+  background: color-mix(in srgb, var(--amber, #f5b942) 14%, transparent);
+  border-color: color-mix(in srgb, var(--amber, #f5b942) 32%, transparent);
 }
-.older-head { display: flex; flex-direction: column; gap: 0.2rem; }
-.older-head strong { color: var(--text); font-size: 0.92rem; }
+/* The timeline: export (older years) on the left, Last.fm on the right. The
+   export end fades in from nothing, like history going further back. */
+.older-tl { display: flex; gap: 3px; height: 30px; }
+.older-tl-seg {
+  display: flex; align-items: center; gap: 6px; padding: 0 10px; min-width: 0;
+  font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; overflow: hidden;
+}
+.older-tl-exp {
+  flex: 2 1 auto; border-radius: 999px 4px 4px 999px;   /* auto: the label never gets cut on phones */ color: var(--text);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--amber, #f5b942) 24%, transparent) 45%);
+  border: 1px dashed color-mix(in srgb, var(--amber, #f5b942) 45%, transparent);
+}
+.older-tl-lfm {
+  flex: 3 1 auto; justify-content: flex-end; border-radius: 4px 999px 999px 4px;
+  background: #d51007; color: #fff;   /* Last.fm brand red, the same in every theme */
+}
+.older-tl-ico { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.older-tl-ico svg { width: 100%; height: 100%; display: block; }
+.older-tl-am { color: #fa2d48; }   /* Apple Music pink */
+.older-tl-sp { color: #1db954; }   /* Spotify green */
+.older-tl-lbl { overflow: hidden; text-overflow: ellipsis; }
+/* Drop zone: an upload badge on top and the file types as small chips */
+.older-drop { align-items: center; }
+.older-drop-badge {
+  display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 4px;
+  border-radius: 50%; color: var(--panel-accent, var(--accent));
+  background: color-mix(in srgb, var(--panel-accent, var(--accent)) 13%, transparent);
+  transition: transform .2s ease;
+}
+.older-drop-badge svg { width: 19px; height: 19px; }
+.older-drop:hover .older-drop-badge, .older-drop.dragover .older-drop-badge { transform: translateY(-2px); }
+.older-drop .set-dropzone-lead { color: var(--text); font-weight: 600; }
+.older-drop-types { display: flex; gap: 6px; justify-content: center; }
+.older-drop-types > span {
+  padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+@media (prefers-reduced-motion: reduce) { .older-drop-badge { transition: none; } }
 .older-now {
   margin: 0;
   padding: 0.55rem 0.75rem;
