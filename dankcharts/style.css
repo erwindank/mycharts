@@ -35548,6 +35548,8 @@ body.sf-open { overflow: hidden; }
 }
 .sf-ib:hover { background: rgba(0, 0, 0, 0.55); }
 .sf-ib:focus-visible, .sf-act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* player speed: a text pill (0.75× / 1× / 1.5×) instead of an icon */
+.sf-ib-rate { width: auto; min-width: 36px; padding: 0 10px; border-radius: 18px; font: 600 0.78rem var(--font-mono, ui-monospace, monospace); }
 .sf-ib svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sf-bottom {
   position: absolute;
@@ -35640,6 +35642,9 @@ body.sf-open { overflow: hidden; }
 .sf-meter.is-over b { background: #f6b23c; }
 .sf-sh-warn { margin: 0; color: #f6b23c; font-size: 0.85rem; }
 .sf-sh-warn[hidden] { display: none; }
+/* past 60 s: how Instagram handles a long video (info, not a stop) */
+.sf-sh-note { margin: 0; color: #9fb3cf; font-size: 0.85rem; }
+.sf-sh-note[hidden] { display: none; }
 .sf-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 10px 16px; border-radius: 10px;

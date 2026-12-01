@@ -1226,6 +1226,17 @@
   }
   let P = null;   // { D, slides, i, t, playing, hold, last, raf, lastFocus }
   const dur = s => s.id === 'intro' ? 3.2 : s.id === 'credits' ? 8 : s.long ? 6.5 : 5.2;
+  // player speed (2026-12-01): slower or faster slides inside the app, remembered
+  // (dc_sf_rate). It runs the whole screen at that pace; the music is untouched.
+  const RATES = [0.75, 1, 1.5];
+  let RATE = 1;
+  try { const r = +localStorage.getItem('dc_sf_rate'); if (RATES.includes(r)) RATE = r; } catch (e) {}
+  const rateTxt = r => String(r).replace('.', (0.5).toLocaleString(loc()).charAt(1)) + '×';
+  function rateToggle() {
+    RATE = RATES[(RATES.indexOf(RATE) + 1) % RATES.length];
+    try { localStorage.setItem('dc_sf_rate', String(RATE)); } catch (e) {}
+    syncPaused();
+  }
 
   function el() {
     let ov = document.getElementById('sfStory');
@@ -1241,6 +1252,7 @@
           <div class="sf-bars" aria-hidden="true"></div>
           <div class="sf-meta">
             <span class="sf-meta-txt" aria-live="polite"></span>
+            <button type="button" class="sf-ib sf-ib-rate" data-sf="rate"></button>
             <button type="button" class="sf-ib" data-sf="sound"></button>
             <button type="button" class="sf-ib" data-sf="pause"></button>
             <button type="button" class="sf-ib" data-sf="close"></button>
@@ -1271,6 +1283,7 @@
     ov.addEventListener('click', e => { if (e.target === ov) sfClose(); });
     ov.querySelector('[data-sf="pause"]').addEventListener('click', togglePlay);
     ov.querySelector('[data-sf="sound"]').addEventListener('click', musicToggle);
+    ov.querySelector('[data-sf="rate"]').addEventListener('click', rateToggle);
     ov.querySelector('[data-sf="close"]').addEventListener('click', sfClose);
     ov.querySelector('[data-sf="share"]').addEventListener('click', () => sfShareOpen());
     ov.querySelector('[data-sf="act"]').addEventListener('click', () => { const s = P && P.slides[P.i]; if (s && s.action) { P.playing = false; syncPaused(); s.action.run(); } });
@@ -1331,6 +1344,9 @@
     m.innerHTML = M.on ? ICO.sound : ICO.mute;
     m.setAttribute('aria-label', M.on ? t('sf_mute') : t('sf_unmute'));
     m.setAttribute('aria-pressed', String(!M.on));
+    const rb = ov.querySelector('[data-sf="rate"]');
+    rb.textContent = rateTxt(RATE);
+    rb.setAttribute('aria-label', t('sf_rate', { r: rateTxt(RATE) }));
   }
   function sync() {
     const ov = document.getElementById('sfStory'); if (!ov || !P) return;
@@ -1355,7 +1371,7 @@
     if (!P) return;
     const dt = P.last ? Math.min(0.1, (now - P.last) / 1000) : 0; P.last = now;
     const s = P.slides[P.i];
-    if (P.playing && !P.hold) { P.t += dt; if (P.t >= dur(s)) next(); }
+    if (P.playing && !P.hold) { P.t += dt * RATE; if (P.t >= dur(s)) next(); }
     if (!P) return;
     musicTick(dt);
     const shp = document.querySelector('#sfStory .sf-share');
@@ -1414,12 +1430,14 @@
 
 
   /* ════════════════════════════════════════════════════════════════════
-     SHARE IT — pick your slides, Short / Normal, make the video (MP4,
-     1080 × 1920, under 60 s, for Instagram Stories), save one slide or
+     SHARE IT — pick your slides, Short / Normal / Long, make the video (MP4,
+     1080 × 1920, up to 3 minutes: the Reels limit; past 60 s Instagram cuts
+     a Story into 60-second parts, and the panel says so), save one slide or
      all of them as pictures. The panel opens over the story (✈ Share).
      ════════════════════════════════════════════════════════════════════ */
-  const PER = { short: 2.5, normal: 4 };            // seconds a slide stays in the video
-  const INTRO_S = 2.4, END_S = 1.8, CREDITS_X = 1.6, MAX_S = 60, FPS = 30;
+  const PER = { short: 2.5, normal: 4, long: 6 };   // seconds a slide stays in the video (Long added 2026-12-01)
+  // MAX_S = Instagram Reels' 3 minutes; STORY_S = where a Story gets cut into parts
+  const INTRO_S = 2.4, END_S = 1.8, CREDITS_X = 1.6, MAX_S = 180, STORY_S = 60, FPS = 30;
   const MUXER_SRC = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js';
   const S = { picks: [], speed: 'normal', job: null, file: null, slideFile: null, imgFiles: null };
 
@@ -1439,12 +1457,15 @@
     let v = null; try { v = JSON.parse(localStorage.getItem(pickKeyLS()) || 'null'); } catch (e) {}
     const ids = P.slides.map(s => s.id);
     S.picks = (Array.isArray(v) ? v : P.slides.filter(s => s.best).map(s => s.id)).filter(id => ids.includes(id) && id !== 'intro');
-    try { S.speed = localStorage.getItem('dc_sf_speed') === 'short' ? 'short' : 'normal'; } catch (e) {}
+    try { const v = localStorage.getItem('dc_sf_speed'); S.speed = PER[v] ? v : 'normal'; } catch (e) {}
   }
   function savePicks() { try { localStorage.setItem(pickKeyLS(), JSON.stringify(S.picks)); localStorage.setItem('dc_sf_speed', S.speed); } catch (e) {} }
   const slideById = id => P.slides.find(s => s.id === id);
   const secOf = id => PER[S.speed] * (id === 'credits' ? CREDITS_X : 1);
   const totalLen = () => INTRO_S + S.picks.reduce((a, id) => a + secOf(id), 0) + END_S;
+  // long videos get a lower bitrate so a 3-minute file stays around 70 MB
+  // (slides are mostly still pictures, and Instagram re-encodes anyway)
+  const vidRate = () => totalLen() > STORY_S ? Math.max(3e6, 8e6 * STORY_S / totalLen()) : 8e6;
   const fileBase = () => (P.D.film.title + ' - ' + P.D.label).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() || 'soundtrack';
 
   // the panel
@@ -1495,10 +1516,12 @@
             <div class="sf-seg" role="group" aria-label="${esc(t('sf_speed'))}">
               <button type="button" data-sh="speed" data-v="short">${esc(t('sf_speed_short'))}</button>
               <button type="button" data-sh="speed" data-v="normal">${esc(t('sf_speed_normal'))}</button>
+              <button type="button" data-sh="speed" data-v="long">${esc(t('sf_speed_long'))}</button>
             </div></div>
           <div class="sf-sh-row"><span>${esc(t('sf_length'))}</span><b class="sf-sh-len"></b></div>
           <div class="sf-meter"><b></b></div>
           <p class="sf-sh-warn" hidden></p>
+          <p class="sf-sh-note" hidden></p>
           <button type="button" class="sf-btn sf-btn-main" data-sh="make">${esc(t('sf_make_video'))}</button>
           <div class="sf-vid" hidden>
             <canvas class="sf-vid-canvas" width="270" height="480"></canvas>
@@ -1565,7 +1588,10 @@
     p.querySelector('.sf-meter').classList.toggle('is-over', over);
     const w = p.querySelector('.sf-sh-warn');
     w.hidden = !over && S.picks.length > 0;
-    w.textContent = !S.picks.length ? t('sf_warn_none') : S.speed === 'normal' ? t('sf_warn_over') : t('sf_warn_over_short');
+    w.textContent = !S.picks.length ? t('sf_warn_none') : t('sf_warn_over');
+    // over 60 s is fine, just not in one Story: say how Instagram handles it
+    p.querySelector('.sf-sh-note').hidden = over || len <= STORY_S || !S.picks.length;
+    p.querySelector('.sf-sh-note').textContent = t('sf_note_long');
     p.querySelectorAll('[data-sh="speed"]').forEach(b => { b.classList.toggle('is-on', b.dataset.v === S.speed); b.setAttribute('aria-pressed', b.dataset.v === S.speed); });
     p.querySelector('[data-sh="make"]').disabled = over || !S.picks.length || !!S.job;
   }
@@ -1685,7 +1711,7 @@
       const s = slideById(id); if (!s) return;
       const d = secOf(id);
       // the credits roll gets its own pace so it finishes; the others run a bit faster on Short
-      seq.push({ s, d, k: id === 'credits' ? 7 / d : S.speed === 'short' ? 1.35 : 1 });
+      seq.push({ s, d, k: id === 'credits' ? 7 / d : S.speed === 'short' ? 1.35 : S.speed === 'long' ? 0.85 : 1 });
     });
     seq.push({ s: END, d: END_S, k: 1 });
     return seq;
@@ -1761,7 +1787,7 @@
     if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
     let codec = null;
     for (const cand of ['avc1.640028', 'avc1.4d0028', 'avc1.42003e', 'avc1.42002a']) {
-      try { const r = await VideoEncoder.isConfigSupported({ codec: cand, width: W, height: H, bitrate: 8e6, framerate: FPS, hardwareAcceleration: hw }); if (r && r.supported) { codec = cand; break; } } catch (e) {}
+      try { const r = await VideoEncoder.isConfigSupported({ codec: cand, width: W, height: H, bitrate: vidRate(), framerate: FPS, hardwareAcceleration: hw }); if (r && r.supported) { codec = cand; break; } } catch (e) {}
     }
     if (!codec) return null;
     if (typeof LAZY_LIB_SRC !== 'undefined' && !LAZY_LIB_SRC.Mp4Muxer) LAZY_LIB_SRC.Mp4Muxer = MUXER_SRC;
@@ -1771,7 +1797,7 @@
     const muxer = new M.Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
     let fail = null;
     const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { fail = e; } });
-    enc.configure({ codec, width: W, height: H, bitrate: 8e6, framerate: FPS, hardwareAcceleration: hw, avc: { format: 'avc' } });
+    enc.configure({ codec, width: W, height: H, bitrate: vidRate(), framerate: FPS, hardwareAcceleration: hw, avc: { format: 'avc' } });
     // wait for the encoder to take the next frame: woken the moment it frees a
     // slot ('dequeue'), with a short timer as a backstop for older browsers
     const roomFor = () => new Promise(r => {
@@ -1803,7 +1829,7 @@
       if (!window.MediaRecorder || !c.captureStream) { resolve(null); return; }
       const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } });
       let rec; const chunks = [];
-      try { rec = new MediaRecorder(c.captureStream(FPS), mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : undefined); } catch (e) { reject(e); return; }
+      try { rec = new MediaRecorder(c.captureStream(FPS), mime ? { mimeType: mime, videoBitsPerSecond: vidRate() } : undefined); } catch (e) { reject(e); return; }
       rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
       rec.onstop = () => resolve(job.cancel || !chunks.length ? null : new Blob(chunks, { type: (rec.mimeType || mime || 'video/webm').split(';')[0] }));
       rec.start(250);
