@@ -35680,6 +35680,8 @@ body.sf-open { overflow: hidden; }
 .sf-pl-title { margin: 0; font-size: 1.15rem; font-weight: 800; color: #fff; }
 .sf-pl-hint { margin: 0; font-size: 0.88rem; color: rgba(232, 238, 247, 0.72); }
 .sf-pl-in { width: 100%; max-width: none; }
+.sf-pl-warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 187, 51, 0.12); border: 1px solid rgba(255, 187, 51, 0.35); color: #ffd98a; font-size: 0.84rem; line-height: 1.4; }
+.sf-pl-warn[hidden] { display: none; }
 .sf-pl-go { justify-self: stretch; padding: 12px 18px; font-size: 0.95rem; }
 .sf-pl-go:disabled { opacity: 0.5; cursor: default; }
 

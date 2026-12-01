@@ -1043,6 +1043,9 @@
      sheet over the story — Top 50 / 100 / 200 or any number you type — then
      the app's playlist picker with your most-played songs of this period. */
   const TOP_PL_SIZES = [50, 100, 200];
+  // a playlist holds at most 500 songs, and Soundiiz's free plan moves only
+  // 200 at a time (user, 2026-12-01) — over 200 we show a heads-up
+  const TOP_PL_MAX = 500, SOUNDIIZ_FREE = 200;
   function sfTopPlOpen(D) {
     const ov = document.getElementById('sfStory'); if (!ov) return;
     let sh = ov.querySelector('.sf-pl');
@@ -1052,10 +1055,12 @@
       sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
       ov.appendChild(sh);
     }
-    const total = D.allSongs.length;
-    // only the sizes there are enough songs for; past that, "All N" covers the rest
-    const sizes = TOP_PL_SIZES.filter(n => n < total);
-    const pick = sizes.includes(100) ? 100 : sizes.length ? sizes[sizes.length - 1] : total;
+    const total = D.allSongs.length, max = Math.min(total, TOP_PL_MAX);
+    // only the sizes there are enough songs for; past that, "All N" covers the
+    // rest — or "Top 500" when there are more songs than a playlist can hold
+    const sizes = TOP_PL_SIZES.filter(n => n < max);
+    const pick = sizes.includes(100) ? 100 : sizes.length ? sizes[sizes.length - 1] : max;
+    const lastChip = total > TOP_PL_MAX ? t('sf_top_pl_n', { n: TOP_PL_MAX }) : t('sf_top_pl_all', { n: fmt(total) });
     sh.innerHTML = `
       <div class="sf-pl-card">
         <div class="sf-sh-head">
@@ -1065,22 +1070,24 @@
         <p class="sf-pl-hint">${esc(t('sf_top_pl_hint', { p: D.label, n: fmt(total) }))}</p>
         <div class="sf-chips" role="group" aria-labelledby="sfPlTitle">
           ${sizes.map(n => `<button type="button" class="sf-chip" data-pl="n" data-n="${n}">${esc(t('sf_top_pl_n', { n }))}</button>`).join('')}
-          <button type="button" class="sf-chip" data-pl="n" data-n="${total}">${esc(t('sf_top_pl_all', { n: fmt(total) }))}</button>
+          <button type="button" class="sf-chip" data-pl="n" data-n="${max}">${esc(lastChip)}</button>
           <button type="button" class="sf-chip" data-pl="own">${esc(t('sf_top_pl_own'))}</button>
         </div>
-        <input type="number" class="sf-title-in sf-pl-in" min="1" max="${total}" step="1" inputmode="numeric" placeholder="${esc(t('sf_top_pl_own_ph', { n: fmt(total) }))}" aria-label="${esc(t('sf_top_pl_own'))}" hidden>
+        <input type="number" class="sf-title-in sf-pl-in" min="1" max="${max}" step="1" inputmode="numeric" placeholder="${esc(t('sf_top_pl_own_ph', { n: fmt(max) }))}" aria-label="${esc(t('sf_top_pl_own'))}" hidden>
+        <p class="sf-pl-warn" role="status" hidden>${esc(t('sf_top_pl_soundiiz', { n: SOUNDIIZ_FREE }))}</p>
         <button type="button" class="sf-act sf-pl-go" data-pl="go"></button>
       </div>`;
     const st = { n: pick, own: false };
     const inp = sh.querySelector('.sf-pl-in'), go = sh.querySelector('[data-pl="go"]');
-    // the number the button will use: the chip, or what is typed (kept between 1 and all)
-    const count = () => st.own ? clamp(Math.round(+inp.value || 0), 0, total) : st.n;
+    // the number the button will use: the chip, or what is typed (kept between 1 and the 500 cap)
+    const count = () => st.own ? clamp(Math.round(+inp.value || 0), 0, max) : st.n;
     const paint = () => {
       sh.querySelectorAll('[data-pl="n"]').forEach(b => b.classList.toggle('is-on', !st.own && +b.dataset.n === st.n));
       sh.querySelector('[data-pl="own"]').classList.toggle('is-on', st.own);
       inp.hidden = !st.own;
       const n = count();
       go.disabled = n < 1;
+      sh.querySelector('.sf-pl-warn').hidden = n <= SOUNDIIZ_FREE;
       go.textContent = t('sf_top_pl_go', { n: fmt(n || 0) });
     };
     sh.onclick = e => {
