@@ -107,6 +107,9 @@
     D.topArtists = [...artMap].sort((a, b) => b[1] - a[1]).slice(0, 5);
     const songsRanked = [...songMap.values()].sort((a, b) => b.n - a.n);
     D.topSongs = songsRanked.slice(0, 5).map(s => [s.title, s.artist, s.n, s.album]);
+    // every song of the period, most played first — the "Your top songs"
+    // screen makes a Top 50 / 100 / 200 / any-number playlist from it
+    D.allSongs = songsRanked;
     // the soundtrack album's tracklist: your 12 most-played songs (2026-12-01; the
     // month-by-month themes already have their own track)
     D.albumTracks = songsRanked.slice(0, 12).map(s => [s.title, s.artist, s.album]);
@@ -597,8 +600,10 @@
     const nm = (k, v) => { const pk = k + '_' + D.id, w = t(pk, v); return w === pk ? t(k, v) : w; };
     const add = (id, name, draw, o = {}) => {
       const track = o.track === false ? null : ++tn;
-      // every numbered screen: "TRACK 07 · NAME" label, vignette, grain, corner mark
-      const full = track ? (g, tt) => { draw(g, tt); vignette(g); grain(g, tt); label(g, t('sf_track', { n: String(track).padStart(2, '0') }) + ' · ' + name, 300, ap(tt, 0)); stamp(g); } : draw;
+      // every main screen: its name as the label, vignette, grain, corner mark.
+      // (2026-12-01: no more "TRACK 07 ·" in front — the tracks of a soundtrack
+      // are your top songs, so calling every screen a track read wrong)
+      const full = track ? (g, tt) => { draw(g, tt); vignette(g); grain(g, tt); label(g, name, 300, ap(tt, 0)); stamp(g); } : draw;
       S.push({ id, name, draw: full, track, best: !!o.best, long: !!o.long, action: o.action || null });
     };
     const ta = D.topArtists[0], ts = D.topSongs[0];
@@ -815,7 +820,7 @@
       }
     }, { best: true });
 
-    if (D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true });
+    if (D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true, action: { label: t('sf_top_pl_btn'), run: () => sfTopPlOpen(D) } });
     if (D.topAlbums.length >= 3) add('records', t('sf_n_records'), (g, tt) => { bg(g, tt, PALS[1]); rankRows(g, D.topAlbums, tt, 400, 'album'); }, { long: true });
 
     if (D.no1) add('topper', t('sf_n_topper'), (g, tt) => {
@@ -1019,7 +1024,10 @@
   function sfSaveAlbum(D) {
     const seen = new Set(), tracks = [];
     D.albumTracks.forEach(r => { const k = (r[0] + '|' + r[1]).toLowerCase(); if (seen.has(k)) return; seen.add(k); tracks.push({ title: r[0], artist: r[1], album: r[2] || '' }); });
-    const name = t('sf_playlist_name', { t: D.film.title });
+    sfOpenPicker(tracks, t('sf_playlist_name', { t: D.film.title }));
+  }
+  // hands songs to the app's "Add to playlist" picker (new playlist or an old one)
+  function sfOpenPicker(tracks, name) {
     if (typeof dcOpenPlaylistPicker !== 'function') return;
     dcOpenPlaylistPicker(tracks, name, name);
     // the picker shares the windows' z-index; lift it above the story while it is open
@@ -1029,6 +1037,76 @@
       const off = new MutationObserver(() => { if (!m.classList.contains('open')) { m.classList.remove('modal-on-top'); off.disconnect(); } });
       off.observe(m, { attributes: true, attributeFilter: ['class'] });
     }
+  }
+
+  /* "Make a playlist" on the Your top songs screen (2026-12-01): a small
+     sheet over the story — Top 50 / 100 / 200 or any number you type — then
+     the app's playlist picker with your most-played songs of this period. */
+  const TOP_PL_SIZES = [50, 100, 200];
+  function sfTopPlOpen(D) {
+    const ov = document.getElementById('sfStory'); if (!ov) return;
+    let sh = ov.querySelector('.sf-pl');
+    if (!sh) {
+      sh = document.createElement('div');
+      sh.className = 'sf-pl'; sh.hidden = true;
+      sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
+      ov.appendChild(sh);
+    }
+    const total = D.allSongs.length;
+    // only the sizes there are enough songs for; past that, "All N" covers the rest
+    const sizes = TOP_PL_SIZES.filter(n => n < total);
+    const pick = sizes.includes(100) ? 100 : sizes.length ? sizes[sizes.length - 1] : total;
+    sh.innerHTML = `
+      <div class="sf-pl-card">
+        <div class="sf-sh-head">
+          <h2 class="sf-pl-title" id="sfPlTitle">${esc(t('sf_top_pl_title'))}</h2>
+          <button type="button" class="sf-ib" data-pl="close" aria-label="${esc(t('set_close'))}">${ICO.close}</button>
+        </div>
+        <p class="sf-pl-hint">${esc(t('sf_top_pl_hint', { p: D.label, n: fmt(total) }))}</p>
+        <div class="sf-chips" role="group" aria-labelledby="sfPlTitle">
+          ${sizes.map(n => `<button type="button" class="sf-chip" data-pl="n" data-n="${n}">${esc(t('sf_top_pl_n', { n }))}</button>`).join('')}
+          <button type="button" class="sf-chip" data-pl="n" data-n="${total}">${esc(t('sf_top_pl_all', { n: fmt(total) }))}</button>
+          <button type="button" class="sf-chip" data-pl="own">${esc(t('sf_top_pl_own'))}</button>
+        </div>
+        <input type="number" class="sf-title-in sf-pl-in" min="1" max="${total}" step="1" inputmode="numeric" placeholder="${esc(t('sf_top_pl_own_ph', { n: fmt(total) }))}" aria-label="${esc(t('sf_top_pl_own'))}" hidden>
+        <button type="button" class="sf-act sf-pl-go" data-pl="go"></button>
+      </div>`;
+    const st = { n: pick, own: false };
+    const inp = sh.querySelector('.sf-pl-in'), go = sh.querySelector('[data-pl="go"]');
+    // the number the button will use: the chip, or what is typed (kept between 1 and all)
+    const count = () => st.own ? clamp(Math.round(+inp.value || 0), 0, total) : st.n;
+    const paint = () => {
+      sh.querySelectorAll('[data-pl="n"]').forEach(b => b.classList.toggle('is-on', !st.own && +b.dataset.n === st.n));
+      sh.querySelector('[data-pl="own"]').classList.toggle('is-on', st.own);
+      inp.hidden = !st.own;
+      const n = count();
+      go.disabled = n < 1;
+      go.textContent = t('sf_top_pl_go', { n: fmt(n || 0) });
+    };
+    sh.onclick = e => {
+      const b = e.target.closest('[data-pl]'); if (!b) { if (e.target === sh) sfTopPlClose(); return; }
+      const k = b.dataset.pl;
+      if (k === 'close') sfTopPlClose();
+      else if (k === 'n') { st.own = false; st.n = +b.dataset.n; paint(); }
+      else if (k === 'own') { st.own = true; paint(); inp.focus(); }
+      else if (k === 'go') {
+        const n = count(); if (n < 1) return;
+        const tracks = D.allSongs.slice(0, n).map(s => ({ title: s.title, artist: s.artist, album: s.album || '' }));
+        sfTopPlClose();
+        sfOpenPicker(tracks, t('sf_top_pl_name', { n: fmt(n), p: D.label }));
+      }
+    };
+    inp.oninput = paint;
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } };
+    paint();
+    sh.hidden = false;
+    (sh.querySelector('.sf-chip.is-on') || go).focus();
+  }
+  function sfTopPlClose() {
+    const sh = document.querySelector('#sfStory .sf-pl');
+    if (!sh || sh.hidden) return;
+    sh.hidden = true;
+    const a = document.querySelector('#sfStory [data-sf="act"]'); if (a && !a.hidden) a.focus();
   }
 
   function drawSlide(g, s, tt, scale) {
@@ -1101,6 +1179,18 @@
     if (!P) return;
     // let a pop-up opened on top (the playlist picker) keep its keys
     if (e.target && e.target.closest && !e.target.closest('#sfStory') && e.target !== document.body) return;
+    // the top-songs playlist sheet: Esc closes it, Tab stays inside, typing is left alone
+    const pl = document.querySelector('#sfStory .sf-pl');
+    if (pl && !pl.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); sfTopPlClose(); }
+      else if (e.key === 'Tab') {
+        const f = [...pl.querySelectorAll('button:not([disabled]), input')].filter(x => x.offsetParent !== null);
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+      return;
+    }
     const sh = document.querySelector('#sfStory .sf-share');
     if (sh && !sh.hidden) {
       if (e.key === 'Escape') { e.preventDefault(); sfShareClose(); }
@@ -1140,7 +1230,8 @@
   function sync() {
     const ov = document.getElementById('sfStory'); if (!ov || !P) return;
     const s = P.slides[P.i];
-    ov.querySelector('.sf-meta-txt').textContent = s.track ? `${P.D.film.title} · ${t('sf_track', { n: s.track })}` : `${P.D.film.title} · ${P.D.label}`;
+    // top line: the soundtrack's title + the period (no "Track 5" any more)
+    ov.querySelector('.sf-meta-txt').textContent = `${P.D.film.title} · ${P.D.label}`;
     ov.setAttribute('aria-label', `${P.D.film.title}: ${s.name}`);
     const act = ov.querySelector('[data-sf="act"]');
     act.hidden = !s.action; if (s.action) act.textContent = s.action.label;
@@ -1192,6 +1283,7 @@
   }
   function sfClose() {
     if (document.querySelector('#sfStory .sf-share:not([hidden])')) sfShareClose();
+    sfTopPlClose();
     const ov = document.getElementById('sfStory');
     if (ov) ov.hidden = true;
     document.body.classList.remove('sf-open');

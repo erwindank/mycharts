@@ -35671,6 +35671,18 @@ body.sf-open { overflow: hidden; }
 .sf-title-in { max-width: 420px; padding: 9px 12px; border-radius: 10px; border: 1px solid #2a3c57; background: #0c1320; color: #fff; font: 600 0.95rem var(--font-sans, sans-serif); }
 .sf-title-in[hidden] { display: none; }
 
+/* "Make a playlist" sheet on the Your top songs screen (story.js sfTopPlOpen):
+   a card at the bottom of the story — Top 50 / 100 / 200 / All / your own number */
+.sf-pl { position: absolute; inset: 0; z-index: 6; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(3, 4, 8, 0.55); }
+.sf-pl[hidden] { display: none; }
+.sf-pl-card { width: 100%; max-width: 440px; display: grid; gap: 14px; padding: 18px; border-radius: 18px; background: #0f1624; border: 1px solid #22324a; color: #e8eef7; font-family: var(--font-sans, system-ui, sans-serif); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.sf-pl-card .sf-sh-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sf-pl-title { margin: 0; font-size: 1.15rem; font-weight: 800; color: #fff; }
+.sf-pl-hint { margin: 0; font-size: 0.88rem; color: rgba(232, 238, 247, 0.72); }
+.sf-pl-in { width: 100%; max-width: none; }
+.sf-pl-go { justify-self: stretch; padding: 12px 18px; font-size: 0.95rem; }
+.sf-pl-go:disabled { opacity: 0.5; cursor: default; }
+
 /* Soundtrack season (story.js sfSeasonRender): the banner on the chart
    tabs, the season tab in the top bar, the dot on More. */
 body:not(:is([data-view="day"], [data-view="week"], [data-view="month"], [data-view="year"], [data-view="alltime"])) #sfSeason { display: none !important; }
