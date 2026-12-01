@@ -113,9 +113,11 @@
       for (const p of plays) tallyAlbumPlay(albumMap, p, roll, k => { const [album, artist] = k.split('|||'); return { album, artist, count: 0 }; });
       // same rule as stRenderTopCharts: hidden releases and separated singles / EPs stay out
       const sep = new Set(separatedTypes());
-      D.topAlbums = Object.values(albumMap).filter(e => { const b = albumBucketOf(e.album, e.artist); return b !== HIDDEN_BUCKET && !sep.has(b); })
-        .sort((a, b) => b.count - a.count).slice(0, 5).map(e => [e.album, e.artist, e.count]);
-    } catch (e) { D.topAlbums = []; }
+      const ranked = Object.values(albumMap).filter(e => { const b = albumBucketOf(e.album, e.artist); return b !== HIDDEN_BUCKET && !sep.has(b); })
+        .sort((a, b) => b.count - a.count);
+      D.topAlbums = ranked.slice(0, 5).map(e => [e.album, e.artist, e.count]);
+      D.wall = ranked.slice(0, 40).map(e => [e.album, e.artist]);   // the cover's wall of albums
+    } catch (e) { D.topAlbums = []; D.wall = []; }
 
     // opening theme: the first play of the period
     D.first = { song: plays[0].title, artist: plays[0].artist, album: plays[0].album || '', date: per === 'all' ? dateYear(td[0]) : dateLong(td[0]) };
@@ -389,6 +391,7 @@
     D.topArtists.forEach(r => wantPic(picKey('r', r[0])));
     D.topSongs.forEach(r => wantPic(picKey('s', r[0], r[1])));
     D.topAlbums.forEach(r => wantPic(picKey('a', r[0], r[1])));
+    (D.wall || []).forEach(r => wantPic(picKey('a', r[0], r[1])));
     D.scenes.forEach(r => wantPic(picKey('s', r[1], r[2])));
     wantPic(picKey('s', D.first.song, D.first.artist));
     if (D.season) wantPic(picKey('s', D.season.song, D.season.artist));
@@ -617,20 +620,49 @@
 
     // Title card: a film poster made of the period's covers
     const posterKeys = [...D.topAlbums.map(r => picKey('a', r[0], r[1])), ...D.scenes.map(r => picKey('s', r[1], r[2])), ...D.topSongs.map(r => picKey('s', r[0], r[1]))];
+    // The cover: the period's albums as a wall of covers that comes apart
+    // toward the title, like chapter 1's band on the Soundtrack page
+    // (stRenderYearMosaic, which comes apart toward the left). On opening the
+    // tiles fly in from scattered and group up; the loose ones keep drifting.
+    // The pattern is seeded from the period, so it is the same every time.
+    const wallKeys = (D.wall && D.wall.length ? D.wall.map(r => picKey('a', r[0], r[1])) : posterKeys);
+    const tiles = (() => {
+      let seed = 0; for (const ch of D.label + D.id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const size = 135, cols = 8, rows = 9, out = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const y = (r + 0.5) / rows;                                   // 0 = top, 1 = bottom of the wall
+        const solid = clamp((1.0 - y) / 0.6);                         // whole at the top, apart toward the title
+        if (rnd() > solid * 0.9 + 0.1) continue;                      // gaps grow toward the bottom
+        const loose = 1 - solid;
+        out.push({ x: c * size, y: r * size - 30, size,
+          sc: 1 - loose * (0.25 + rnd() * 0.45), dx: (rnd() - 0.5) * loose * size * 1.4, dy: loose * size * (0.2 + rnd() * 0.9),
+          rot: (rnd() - 0.5) * loose * 50, op: 0.95 - loose * 0.6,
+          // where it flies in from, and when
+          fx: (rnd() - 0.5) * 900, fy: -300 - rnd() * 700, fr: (rnd() - 0.5) * 120,
+          delay: y * 0.6 + rnd() * 0.35, ph: rnd() * 6.28 });
+      }
+      return out;
+    })();
     add('poster', t('sf_n_poster'), (g, tt) => {
       g.fillStyle = '#0a0a10'; g.fillRect(0, 0, W, H);
-      const cols = 4, sz = W / cols;
-      for (let i = 0; i < 28; i++) {
-        const a = ap(tt, (i % 7) * 0.05 + Math.floor(i / 7) * 0.08, 0.6);
-        cover(g, posterKeys[i % posterKeys.length], (i % cols) * sz, Math.floor(i / cols) * sz - 40 + (RM ? 0 : -Math.min(tt, 6) * 12), sz, { a: a * 0.55, shadow: false });
-      }
-      const gr = g.createLinearGradient(0, 600, 0, H); gr.addColorStop(0, 'rgba(10,10,16,0)'); gr.addColorStop(0.45, 'rgba(10,10,16,.92)'); gr.addColorStop(1, '#0a0a10');
+      tiles.forEach((p, i) => {
+        const k = RM ? 1 : eo(clamp((tt - p.delay) / 0.9));           // 0 = scattered, 1 = in its place
+        if (k <= 0) return;
+        const loose = 1 - (p.op - 0.35) / 0.6;
+        const drift = RM ? 0 : Math.sin(tt * 1.2 + p.ph) * 8 * loose;    // the loose ones keep moving a little
+        const s2 = p.size * p.sc, cx = p.x + p.size / 2 + p.dx + (1 - k) * p.fx, cy = p.y + p.size / 2 + p.dy + drift + (1 - k) * p.fy;
+        g.save(); g.globalAlpha = p.op * k; g.translate(cx, cy); g.rotate((p.rot + (1 - k) * p.fr) * Math.PI / 180);
+        cover(g, wallKeys[i % wallKeys.length], -s2 / 2 + 2, -s2 / 2 + 2, s2 - 4, { shadow: false });
+        g.restore();
+      });
+      const gr = g.createLinearGradient(0, 760, 0, H); gr.addColorStop(0, 'rgba(10,10,16,0)'); gr.addColorStop(0.4, 'rgba(10,10,16,.9)'); gr.addColorStop(1, '#0a0a10');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      T(g, (D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })).toUpperCase(), 540, 1000, { size: 32, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 0.4), c: 'rgba(255,255,255,.75)', maxW: 960, lines: 2 });
-      T(g, D.film.title, 540, 1210, { size: fit(g, D.film.title, 150, 940, 800), w: 800, align: 'center', a: ap(tt, 0.7, 0.7), maxW: 960 });
-      T(g, t('sf_ost', { p: D.label }).toUpperCase(), 540, 1320, { size: 34, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.0), c: '#ffbb33', maxW: 960 });
-      T(g, D.film.tagline, 540, 1460, { size: 46, w: 400, f: F.s, align: 'center', a: ap(tt, 1.3), c: 'rgba(255,255,255,.8)', maxW: 860 });
-      g.save(); g.globalAlpha = ap(tt, 1.5) * 0.7; drawWordmark(g, 540, 1720, 44, 1, true); g.restore();
+      T(g, (D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })).toUpperCase(), 540, 1150, { size: 32, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.0), c: 'rgba(255,255,255,.75)', maxW: 960, lines: 2 });
+      T(g, D.film.title, 540, 1330, { size: fit(g, D.film.title, 150, 940, 800), w: 800, align: 'center', a: ap(tt, 1.2, 0.7), maxW: 960 });
+      T(g, t('sf_ost', { p: D.label }).toUpperCase(), 540, 1440, { size: 34, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.4), c: '#ffbb33', maxW: 960 });
+      T(g, D.film.tagline, 540, 1570, { size: 46, w: 400, f: F.s, align: 'center', a: ap(tt, 1.6), c: 'rgba(255,255,255,.8)', maxW: 860 });
+      g.save(); g.globalAlpha = ap(tt, 1.8) * 0.7; drawWordmark(g, 540, 1780, 44, 1, true); g.restore();
       vignette(g); grain(g, tt);
     }, { best: true, track: false });
 
