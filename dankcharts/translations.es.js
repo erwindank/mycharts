@@ -6236,6 +6236,11 @@ TRANSLATIONS['es'] = Object.assign({
     nt_d100_ready: "Ya salió The Dank 100 de la semana del {{range}}",
     nt_cat_games: "Juegos",
     nt_gm_daily: "Ya está listo el juego del día: {{game}}",
+    nt_cat_guide: "Guía de Charts",
+    nt_gd_tip: "El consejo de hoy: {{tip}}",
+    nt_gd_tip_plain: "Ya está listo el consejo de hoy de la Guía de Charts",
+    nt_gd_tip_off: "Desactivar los consejos diarios",
+    nt_gd_tip_off_done: "Los consejos diarios están desactivados. Puedes volver a activarlos en la Guía de Charts.",
     nt_dismiss: 'Quitar esta notificación',
     pl_section_btn_title: 'Guardar todo lo de esta sección en una lista',
 

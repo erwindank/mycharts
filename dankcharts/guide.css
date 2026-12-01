@@ -78,6 +78,14 @@
 .gd-tip-new { margin-left: auto; color: var(--text3); font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 500; }
 .gd-tip-p { margin: var(--sp-3) 0 var(--sp-4); color: var(--text2); font-size: var(--fs-base); line-height: 1.55; }
 .gd-tip-act { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+/* The daily tip notification switch under the tip (guide.js tipNtHTML);
+   the switch itself is the Games reminder one (style.css .sx-remind-btn) */
+.gd-tip-nt { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.gd-tip-nt-hint { color: var(--text3); font-size: var(--fs-xs); }
+/* Back from a lesson opened by the tip notification: a short glow on the card */
+.gd-tip.gd-tip-hi { animation: gd-tip-hi 2.4s var(--ease, ease) both; }
+@keyframes gd-tip-hi { 0%, 60% { box-shadow: 0 0 0 2px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .gd-tip.gd-tip-hi { animation: none; outline: 2px solid var(--accent); } }
 
 
 /* Lessons / Reference tabs */

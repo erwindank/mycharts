@@ -6401,6 +6401,12 @@ const TRANSLATIONS = {
     nt_d100_ready: "The Dank 100 for the week of {{range}} is out",
     nt_cat_games: "Games",
     nt_gm_daily: "Today's Game of the day is ready: {{game}}",
+    // Today's Charts Guide tip as a notification (notifications.js gd_tip)
+    nt_cat_guide: "Charts Guide",
+    nt_gd_tip: "Today's tip: {{tip}}",
+    nt_gd_tip_plain: "Today's tip from the Charts Guide is ready",
+    nt_gd_tip_off: "Turn off daily tips",
+    nt_gd_tip_off_done: "Daily tips are off. You can turn them back on in the Charts Guide.",
     nt_dismiss: 'Remove this notification',
     pl_section_btn_title: 'Save everything in this section to a playlist',
 

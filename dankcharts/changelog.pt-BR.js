@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Today's tip comes to your notifications":
+    ["A dica do dia chega às suas notificações",
+     "Com a conta conectada, a dica do dia do Guia de Charts agora também aparece nas suas notificações, uma vez por dia quando você abre o site. Só a daquele dia: os dias em que você não entra são pulados, então elas nunca se acumulam. Tocar nela abre a lição da dica, e sair da lição leva você à dica no guia. Não quer? Desative com o botão sob a dica no Guia de Charts, ou com Desativar as dicas diárias na própria notificação."],
   "Find the deluxe editions already in your history":
     ["Encontre as edições deluxe que já estão no seu histórico",
      "As edições deluxe que você ouviu antes de poder marcá-las ainda contavam como álbuns comuns. Ajustes → Lançamentos → o cartão Deluxe agora diz quantos lançamentos parecem deluxe, e Encontrar minhas deluxe mostra cada um com o álbum ao qual pertence: os que têm nome de deluxe já vêm marcados, os que só dividem a maioria das músicas começam sem marcar. Nada muda até você apertar o botão, e antes você vê o que mudaria. Os que ficarem sem marcar não são sugeridos de novo (dá para trazê-los de volta). A aba Marcadas mostra cada deluxe, onde você pode mudar a qual álbum ela pertence ou desfazer a marca, e Corrigir o nome renomeia um lançamento que só parecia deluxe por causa de um erro nos seus dados."],

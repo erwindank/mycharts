@@ -20,6 +20,8 @@ window.GL_TEXT['pt-BR'] = {
     tip_new: 'Uma nova todo dia',
     tip_try: 'Me mostre',
     tip_open: 'Abrir a lição',
+    tip_nt: 'Me mande a dica todo dia nas Notificações',
+    tip_nt_signin: 'Entre na sua conta para recebê-la nas Notificações.',
     area: { start: 'Comece aqui', charts: 'Suas paradas', insights: 'Estatísticas, recordes e prêmios', more: 'Mais abas', setup: 'Configurações' },
     soon: 'Em breve',
     mastered: 'Dominada',

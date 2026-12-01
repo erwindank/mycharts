@@ -49876,6 +49876,12 @@ html.lsx-open { overflow: hidden; }
 /* A one-time note from the site (notifications.js kind 'notice') */
 .nt-tone-news { --nt-tone: var(--accent); }
 .nt-tone-games { --nt-tone: var(--teal); }   /* Game of the day (gm_daily) */
+/* Today's Charts Guide tip (gd_tip): a light-bulb yellow */
+.nt-tone-guide { --nt-tone: #f2c744; }
+body[class*="-light"] .nt-tone-guide .nt-cat { color: #8a6a08; }
+/* "Turn off daily tips" under the tip: quieter than a "See all" link */
+.nt-tip-off { color: var(--text3); font-weight: 500; }
+.nt-tip-off:hover { color: var(--text); background: var(--hover); }
 /* Record notifications covering several lists open into a breakdown
    (notifications.js _ntListHtml). The ✕ stays level with the first line
    instead of sliding to the middle of a tall, opened item. */

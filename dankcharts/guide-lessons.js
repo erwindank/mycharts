@@ -1253,6 +1253,9 @@ window.GL_TEXT.en = {
     tip_new: 'A new one every day',
     tip_try: 'Show me',
     tip_open: 'Open the lesson',
+    // The switch under the tip card (guide.js tipNtHTML)
+    tip_nt: 'Send me the tip each day in Notifications',
+    tip_nt_signin: 'Sign in to get it in Notifications.',
     area: { start: 'Start here', charts: 'Your charts', insights: 'Stats, records and awards', more: 'More tabs', setup: 'Settings' },
     soon: 'Coming soon',
     mastered: 'Mastered',

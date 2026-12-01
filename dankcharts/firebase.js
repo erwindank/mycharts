@@ -67,6 +67,7 @@ const SYNC_KEYS = [
   'dc_d100_autosend',
   'dc_d100_notify', 'dc_d100_cd_pos', 'dc_d100_promo_off',   // Dank 100: Notify me, where the countdown sits, invite banner closed (dank100.js)
   'dc_sxGamesDot', 'dc_sxGamesNotify',   // Games: the dot in More and the daily notification switches (stats.js)
+  'dc_guide_tip_nt',   // Charts Guide: today's tip as a daily notification, '1' / '0' (guide.js TIP_NT_KEY)
   'dc_music_service',   // Spotify / Apple Music / Deezer for the search buttons (app.js _msKey)   // The Dank 100: send my week by itself (dank100.js)
   'dc_col_widths',  // the chart tables' adjusted column widths (app.js, _colw*)
   'dc_player_mini_style',  // shrunk player on big screens: capsule / filled / bar (app.js _ytMiniStyle)

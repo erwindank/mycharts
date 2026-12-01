@@ -59,6 +59,10 @@ const NT_KINDS = {
   // 'YYYY-MM-DD', p.game = which game). Only the newest one is kept, and it
   // turns read once that day's game is played (ntGameOfDayDone).
   gm_daily: { emoji: '🎮', cat: 'games', text: p => t('nt_gm_daily', { game: t('sx_game_' + p.game) }) },
+  // Today's tip from the Charts Guide (guide.js tipNotify, 2026-11-30):
+  // p.day, p.ls (lesson id), p.i (which tip), p.tx + p.lg (its words and
+  // language when posted). Only the newest one is kept (ntGuideTip).
+  gd_tip: { emoji: '💡', cat: 'guide', text: p => _ntTipText(p) },
   // A song or album reached Gold / Platinum / Diamond (p.tier, p.mult)
   // The emoji follows the tier, same as the Certifications wall: 📀 gold, 💿 platinum, 💎 diamond
   // Single / EP / album is decided when the list is drawn, from the release's
@@ -400,6 +404,8 @@ function _ntRenderList() {
    list. Empty for every other notification — and for record notifications
    posted before 2026-11-09, which didn't keep their lists. */
 function _ntListHtml(x) {
+  // The daily tip: a way to stop them right from the notification
+  if (x.kind === 'gd_tip') return `<button type="button" class="nt-more nt-tip-off" onclick="ntGuideTipOff()">🔕 ${esc(t('nt_gd_tip_off'))}</button>`;
   const items = x.p && Array.isArray(x.p.items) ? x.p.items : null;
   if (x.kind === 'dx_find') return _ntDxListHtml(x, items);
   if (!items || items.length < 2) return '';
@@ -572,7 +578,8 @@ function ntFollow(link) {
   // A Charts Guide lesson (album counting is live: the "Releases" lesson)
   if (link.tab === 'chartsguide' && link.lesson) {
     if (typeof dcGoTab === 'function') dcGoTab('chartsguide');
-    setTimeout(() => { if (window.dcGuide && window.dcGuide.open) window.dcGuide.open(link.lesson); }, 600);
+    // link.tip: from the daily tip, so leaving the lesson shows the tip card
+    setTimeout(() => { if (window.dcGuide && window.dcGuide.open) window.dcGuide.open(link.lesson, { fromTip: !!link.tip }); }, 600);
     return;
   }
   // Find my deluxes (app.js openDeluxeFind), from the 'deluxe_find' notice
@@ -622,6 +629,46 @@ function ntGameOfDayDone() {
   _ntChange(list => list.map(x => x.kind === 'gm_daily' && !x.read ? Object.assign({}, x, { read: true }) : x));
 }
 
+/* Today's tip from the Charts Guide (2026-11-30). Posted by guide.js
+   (tipNotify) the first time the site is open on a day. Like the Game of the
+   day, yesterday's line is swapped out for today's, so only the current
+   day's tip is ever there — days the site wasn't opened get none. The check
+   runs in the transaction, so two devices don't post it twice. Opens the
+   tip's lesson; leaving it shows the tip card in the guide. */
+function ntGuideTip(p) {
+  if (typeof dcIsSignedIn !== 'function' || !dcIsSignedIn() || !p || !p.ls) return;
+  const at = _ntLastAt = Math.max(Date.now(), _ntLastAt + 1);
+  const item = { id: at.toString(36) + Math.random().toString(36).slice(2, 7),
+    kind: 'gd_tip', at, read: false, p, link: { tab: 'chartsguide', lesson: p.ls, tip: 1 } };
+  _ntChange(list => list.some(x => x.kind === 'gd_tip' && x.p && x.p.day === p.day) ? list
+    : [item].concat(list.filter(x => x.kind !== 'gd_tip')));
+}
+// The tip card was seen in the guide: the line no longer counts as unread
+function ntGuideTipSeen() {
+  if (!ntItems.some(x => x.kind === 'gd_tip' && !x.read)) return;
+  _ntChange(list => list.map(x => x.kind === 'gd_tip' && !x.read ? Object.assign({}, x, { read: true }) : x));
+}
+// Daily tips switched off: the line goes too
+function ntGuideTipRemove() {
+  if (!ntItems.some(x => x.kind === 'gd_tip')) return;
+  _ntChange(list => list.filter(x => x.kind !== 'gd_tip'));
+}
+// "Turn off daily tips" on the notification itself
+function ntGuideTipOff() {
+  if (window.dcGuide && window.dcGuide.setTipNt) window.dcGuide.setTipNt(false);
+  else ntGuideTipRemove();
+  if (typeof dcPlToast === 'function') dcPlToast(t('nt_gd_tip_off_done'));
+}
+/* The words: the tip in the site's language when the lessons file is
+   loaded, else the words saved with it (if the language is the same),
+   else a plain "today's tip is ready". */
+function _ntTipText(p) {
+  const live = window.dcGuide && window.dcGuide.tipText ? window.dcGuide.tipText(p.ls, p.i) : null;
+  const lg = typeof currentLang !== 'undefined' && currentLang ? currentLang : 'en';
+  const tip = live || (p.tx && p.lg === lg ? p.tx : '');
+  return tip ? t('nt_gd_tip', { tip }) : t('nt_gd_tip_plain');
+}
+
 // ─── Watchers: things worth telling the user about ─────────────────────────
 /* Run after every data load and refresh (app.js finalizeLoad /
    refreshAfterPoll), after sign-in, and every few minutes for the Board.
@@ -656,6 +703,9 @@ async function ntWatch() {
       // Rating streak, nudges and the weekly critic's report (ratefun.js)
       if (typeof rfWatch === 'function') rfWatch();
     }
+    // Today's Charts Guide tip (guide.js): told once a day, also after
+    // midnight; needs no library, so demo and new users get it too
+    if (window.dcGuide && typeof window.dcGuide.tipNotify === 'function') window.dcGuide.tipNotify();
     await _ntWatchBoard();
   } catch (e) {
     console.warn('[dankcharts] Notification watch failed:', e);

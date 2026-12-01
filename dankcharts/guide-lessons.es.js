@@ -20,6 +20,8 @@ window.GL_TEXT.es = {
     tip_new: 'Uno nuevo cada día',
     tip_try: 'Enséñamelo',
     tip_open: 'Abrir la lección',
+    tip_nt: 'Mándame el consejo cada día en Notificaciones',
+    tip_nt_signin: 'Inicia sesión para recibirlo en Notificaciones.',
     area: { start: 'Empieza aquí', charts: 'Tus rankings', insights: 'Estadísticas, récords y premios', more: 'Más pestañas', setup: 'Ajustes' },
     soon: 'Muy pronto',
     mastered: 'Dominada',

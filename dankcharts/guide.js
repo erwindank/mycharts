@@ -32,7 +32,7 @@
   'use strict';
 
   // Bump when the lesson files or the pictures change (it's their ?v=)
-  const GUIDE_V = '47';
+  const GUIDE_V = '48';
   const STORE = 'dc_guide_progress';
   const LANG_FILES = ['es', 'pt-BR', 'pt-PT'];
 
@@ -876,8 +876,22 @@
       </div>`;
     if (tab === 'ref') renderRef();
     bindHub();
+    bindTipNt();
     const tipStage = $('.gd-tip .gd-stage', host);
     if (tipStage) { const t = todaysTip(); const s = t && shot(t.shot); if (s) requestAnimationFrame(() => focus(tipStage, s, t.spot)); }
+    // The tip card is on screen now: today's tip notification is seen
+    if (typeof window.ntGuideTipSeen === 'function') window.ntGuideTipSeen();
+    // Back from a lesson opened by the tip notification: bring the tip card
+    // into view with a short glow, so the guide for it is right there
+    if (view.fromTip) {
+      view.fromTip = false;
+      const card = $('.gd-tip', host);
+      if (card && tab !== 'ref') requestAnimationFrame(() => {
+        window.scrollTo({ top: card.getBoundingClientRect().top + scrollY - 140, behavior: reduced() ? 'auto' : 'smooth' });
+        card.classList.add('gd-tip-hi');
+        setTimeout(() => card.classList.remove('gd-tip-hi'), 2400);
+      });
+    }
   }
 
   /* A lesson's icon: its tab's glow icon, or (for the two lessons with no tab
@@ -915,12 +929,77 @@
   }
 
   // Today's tip: one per day, picked from every ready lesson's tips
+  // The day number the tip is picked by (days since 1970, in this browser's time)
+  const tipDay = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
   function todaysTip() {
     const pool = [];
     GL.lessons.filter(x => !x.soon).forEach(ls => (ls.tips || []).forEach((t, i) => pool.push({ ls, i, shot: t[0], spot: t[1], ch: t[2] || null })));
     if (!pool.length) return null;
-    const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
-    return pool[day % pool.length];
+    return pool[tipDay() % pool.length];
+  }
+
+  /* ── Today's tip as a notification (2026-11-30) ──
+     The first time the site is open on a day (signed in), today's tip goes
+     into the Notifications panel (notifications.js ntGuideTip, kind gd_tip).
+     Only that day's: yesterday's line is swapped out, and days the site
+     wasn't opened get nothing, so tips never pile up. Tapping it opens the
+     tip's lesson; leaving the lesson lands on the guide with the tip card in
+     view (view.fromTip). Switched off here under the tip card, or from the
+     notification itself. '1' / '0' synced to the account (firebase.js
+     SYNC_KEYS), never removed, so every device agrees. */
+  const TIP_NT_KEY = 'dc_guide_tip_nt';      // '0' = no daily tip notification
+  const TIP_TOLD_KEY = 'dc_guide_tip_told';  // the day last told about (this device)
+  function tipNtOn() { try { return localStorage.getItem(TIP_NT_KEY) !== '0'; } catch (e) { return true; } }
+  const signedIn = () => typeof dcIsSignedIn === 'function' && dcIsSignedIn();
+  // A tip's words in the site's language, or null if that language's lesson
+  // file isn't loaded yet (so English isn't shown by mistake)
+  function tipText(lsId, i) {
+    const l = lang();
+    if (!window.GL_TEXT || (l !== 'en' && LANG_FILES.includes(l) && !window.GL_TEXT[l])) return null;
+    return (tx('lessons.' + lsId + '.tips') || [])[i] || null;
+  }
+  let tipTelling = false;
+  async function tipNotify() {
+    if (tipTelling || !tipNtOn() || !signedIn() || typeof window.ntGuideTip !== 'function') return;
+    const day = String(tipDay());
+    let told = null;
+    try { told = localStorage.getItem(TIP_TOLD_KEY); } catch (e) {}
+    if (told === day) return;
+    tipTelling = true;
+    try {
+      // The lessons file is needed to know the tip; loaded in the background
+      await ensure();
+      const t = window.GL && todaysTip();
+      if (!t) return;
+      try { localStorage.setItem(TIP_TOLD_KEY, day); } catch (e) {}
+      // The words are kept too, so the panel can show them before the
+      // lessons file is loaded on a later visit (same language only)
+      window.ntGuideTip({ day, ls: t.ls.id, i: t.i, tx: tipText(t.ls.id, t.i) || '', lg: lang() });
+    } finally { tipTelling = false; }
+  }
+  // Turns the daily tip notification on or off (the switch here, or the
+  // "Turn off daily tips" button on the notification)
+  function setTipNt(on) {
+    try { localStorage.setItem(TIP_NT_KEY, on ? '1' : '0'); } catch (e) {}
+    if (typeof window.dcSaveConfigKey === 'function') window.dcSaveConfigKey(TIP_NT_KEY, on ? '1' : '0');
+    // Off: today's line goes too. On: today's comes now if it hasn't yet.
+    if (!on && typeof window.ntGuideTipRemove === 'function') window.ntGuideTipRemove();
+    // (switched on here, the tip card is on screen, so it's posted as seen)
+    if (on) tipNotify().then(() => { if (view.page === 'hub' && typeof window.ntGuideTipSeen === 'function') window.ntGuideTipSeen(); });
+    const box = host && $('.gd-tip-nt', host);
+    if (box) box.outerHTML = tipNtHTML();
+    bindTipNt();
+  }
+  // The switch under the tip card (same look as the Games reminders)
+  function tipNtHTML() {
+    const on = tipNtOn();
+    const hint = on && !signedIn() ? `<span class="gd-tip-nt-hint">${h(ui('tip_nt_signin'))}</span>` : '';
+    return `<div class="gd-tip-nt"><button type="button" class="sx-remind-btn${on ? ' is-on' : ''}" role="switch" aria-checked="${on}" data-act="tipnt">` +
+      `<span class="sx-remind-sw" aria-hidden="true"></span>🔔 ${h(ui('tip_nt'))}</button>${hint}</div>`;
+  }
+  function bindTipNt() {
+    const b = host && $('[data-act="tipnt"]', host);
+    if (b) b.addEventListener('click', () => setTipNt(!tipNtOn()));
   }
   function tipHTML() {
     const t = todaysTip();
@@ -933,7 +1012,8 @@
       <div class="gd-tip-txt"><div class="gd-tip-h"><span class="gd-tip-bulb" aria-hidden="true">💡</span>${h(ui('tip_title'))}<span class="gd-tip-new">${h(ui('tip_new'))}</span></div>
         <p class="gd-tip-p">${h(text)}</p>
         <div class="gd-tip-act"><button type="button" class="dc-btn dc-btn-normal dc-btn-sm" data-open="${h(t.ls.id)}">${h(ui('tip_open'))}</button>
-        ${ch ? `<button type="button" class="dc-btn dc-btn-plain dc-btn-sm" data-show="${h(ch)}">${h(ui('tip_try'))} →</button>` : ''}</div></div>
+        ${ch ? `<button type="button" class="dc-btn dc-btn-plain dc-btn-sm" data-show="${h(ch)}">${h(ui('tip_try'))} →</button>` : ''}</div>
+        ${tipNtHTML()}</div>
     </section>`;
   }
 
@@ -2110,5 +2190,9 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
   else install();
 
-  window.dcGuide = { open: id => { view.page = 'lesson'; view.lesson = id; render(); }, progress: () => P, showMe };
+  // open(id, { fromTip }): fromTip = opened from the daily tip notification,
+  // so leaving the lesson shows the tip card (renderHub)
+  window.dcGuide = { open: (id, o) => { view.page = 'lesson'; view.lesson = id; view.fromTip = !!(o && o.fromTip); render(); }, progress: () => P, showMe,
+    // Daily tip notification (notifications.js gd_tip)
+    tipNotify, tipText, setTipNt, tipNtOn };
 })();
