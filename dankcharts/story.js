@@ -1611,13 +1611,22 @@
     const g = c.getContext('2d'), pg = prev.getContext('2d');
     const progress = f => { bar.style.transform = `scaleX(${f})`; };
     let blob = null, err = null;
-    try {
-      blob = await encodeWebCodecs(c, g, seq, frames, job, (i) => {
-        progress(i / frames); note.textContent = t('sf_vid_making', { p: Math.round(i / frames * 100) });
-        if (i % 3 === 0) pg.drawImage(c, 0, 0, prev.width, prev.height);
-      });
-    } catch (e) { err = e; }
-    if (!blob && !job.cancel) {
+    const onFrame = (i) => {
+      progress(i / frames); note.textContent = t('sf_vid_making', { p: Math.round(i / frames * 100) });
+      pg.drawImage(c, 0, 0, prev.width, prev.height);
+    };
+    // Up to two tries: Chrome can throw the encoder away midway ("Codec
+    // reclaimed due to inactivity", most often when the tab is in the
+    // background), and a hardware encoder can simply fail. The second try
+    // starts over on the software encoder, which is never reclaimed that way.
+    for (const hw of ['no-preference', 'prefer-software']) {
+      if (blob || job.cancel) break;
+      try { blob = await encodeWebCodecs(c, g, seq, frames, job, onFrame, hw); err = null; }
+      catch (e) { err = e; console.warn('soundtrack video (' + hw + ')', e); }
+    }
+    // the slow real-time recording is only for browsers with no WebCodecs at all:
+    // where WebCodecs exists but failed, recording would fail too, a minute later
+    if (!blob && !job.cancel && typeof VideoEncoder === 'undefined') {
       // no WebCodecs here: record the canvas as it plays (takes the video's own length)
       try {
         blob = await recordRealtime(c, g, seq, total, job, (sec) => {
@@ -1640,11 +1649,18 @@
     acts.querySelector('[data-sh="sharevid"]').textContent = canShareFiles([S.file]) ? t('sf_share_video') : t('sf_download_video');
   }
   // WebCodecs (Chrome, Edge, Safari 16.4+, Firefox 130+): frame by frame, faster than real time, always MP4
-  async function encodeWebCodecs(c, g, seq, frames, job, onFrame) {
+  // A pause that lets the page breathe without setTimeout: setTimeout waits at
+  // least 4 ms once nested and up to a whole second in a background tab, which
+  // made the video crawl and let Chrome reclaim the idle encoder. A message
+  // round trip comes straight back, in front or behind.
+  const _yc = new MessageChannel(), _yq = [];
+  _yc.port1.onmessage = () => { const r = _yq.shift(); if (r) r(); };
+  const breathe = () => new Promise(r => { _yq.push(r); _yc.port2.postMessage(0); });
+  async function encodeWebCodecs(c, g, seq, frames, job, onFrame, hw) {
     if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
     let codec = null;
     for (const cand of ['avc1.640028', 'avc1.4d0028', 'avc1.42003e', 'avc1.42002a']) {
-      try { const r = await VideoEncoder.isConfigSupported({ codec: cand, width: W, height: H, bitrate: 8e6, framerate: FPS }); if (r && r.supported) { codec = cand; break; } } catch (e) {}
+      try { const r = await VideoEncoder.isConfigSupported({ codec: cand, width: W, height: H, bitrate: 8e6, framerate: FPS, hardwareAcceleration: hw }); if (r && r.supported) { codec = cand; break; } } catch (e) {}
     }
     if (!codec) return null;
     if (typeof LAZY_LIB_SRC !== 'undefined' && !LAZY_LIB_SRC.Mp4Muxer) LAZY_LIB_SRC.Mp4Muxer = MUXER_SRC;
@@ -1654,15 +1670,26 @@
     const muxer = new M.Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
     let fail = null;
     const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { fail = e; } });
-    enc.configure({ codec, width: W, height: H, bitrate: 8e6, framerate: FPS, avc: { format: 'avc' } });
+    enc.configure({ codec, width: W, height: H, bitrate: 8e6, framerate: FPS, hardwareAcceleration: hw, avc: { format: 'avc' } });
+    // wait for the encoder to take the next frame: woken the moment it frees a
+    // slot ('dequeue'), with a short timer as a backstop for older browsers
+    const roomFor = () => new Promise(r => {
+      const done = () => { enc.removeEventListener('dequeue', done); clearTimeout(tm); r(); };
+      const tm = setTimeout(done, 20);
+      enc.addEventListener('dequeue', done);
+    });
+    let lastUi = 0;
     for (let i = 0; i < frames; i++) {
       if (job.cancel || fail) break;
       const { x, lt } = at(seq, i / FPS);
       drawSlide(g, x.s, lt * x.k, 1);
       const fr = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
       enc.encode(fr, { keyFrame: i % (FPS * 2) === 0 }); fr.close();
-      if (i % 6 === 0) { onFrame(i); await new Promise(r => setTimeout(r, 0)); }
-      while (enc.encodeQueueSize > 8 && !fail) await new Promise(r => setTimeout(r, 4));
+      while (enc.encodeQueueSize > 12 && !fail && !job.cancel) await roomFor();
+      // progress bar + preview about 8 times a second, not every few frames:
+      // the preview copy is a full-size image scaled down each time
+      const now = performance.now();
+      if (now - lastUi > 120) { lastUi = now; onFrame(i); await breathe(); }
     }
     if (job.cancel) { try { enc.close(); } catch (e) {} return null; }
     if (fail) { try { enc.close(); } catch (e) {} throw fail; }
