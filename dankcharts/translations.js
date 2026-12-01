@@ -6805,6 +6805,8 @@ const TRANSLATIONS = {
     sf_paused: 'Paused',
     sf_pause: 'Pause',
     sf_play: 'Play',
+    sf_mute: 'Mute music',
+    sf_unmute: 'Play music',
     sf_ms_all: 'Play number {{n}} of all time',
     sf_ms_artist: 'Play number {{n}} of {{a}}',
     sf_diamond: 'Diamond',

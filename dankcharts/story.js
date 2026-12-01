@@ -191,7 +191,7 @@
       : per === 'month' ? [dayIdx(new Date(stYear, stMonth - 1, 1)), dayIdx(new Date(stYear, stMonth, 0))] : [first, last];
     const nDays = span[1] - span[0] + 1, bins = Math.min(365, nDays), cells = new Array(bins).fill(0);
     for (const [k, e] of dayCount) { const b = Math.min(bins - 1, Math.floor((k - span[0]) / nDays * bins)); if (b >= 0) cells[b] = Math.max(cells[b], e.n); }
-    D.peak = { date: per === 'all' ? dateYear(peak.d) : dateLong(peak.d), plays: peak.n, what: pTop.title, whatPlays: pTop.n, cells, idx: Math.min(bins - 1, Math.floor((dayIdx(peak.d) - span[0]) / nDays * bins)) };
+    D.peak = { date: per === 'all' ? dateYear(peak.d) : dateLong(peak.d), plays: peak.n, what: pTop.title, whatArtist: pTop.artist, whatPlays: pTop.n, cells, idx: Math.min(bins - 1, Math.floor((dayIdx(peak.d) - span[0]) / nDays * bins)) };
 
     // discoveries: artists whose first play ever falls in the period
     const fs = stGetFirstSeenArtists();
@@ -609,10 +609,12 @@
       // (2026-12-01: no more "TRACK 07 ·" in front — the tracks of a soundtrack
       // are your top songs, so calling every screen a track read wrong)
       const full = track ? (g, tt) => { draw(g, tt); vignette(g); grain(g, tt); label(g, name, 300, ap(tt, 0)); stamp(g); } : draw;
-      S.push({ id, name, draw: full, track, best: !!o.best, long: !!o.long, action: o.action || null });
+      // song: [title, artist, album] the in-app music plays on this screen (see MUSIC)
+      S.push({ id, name, draw: full, track, best: !!o.best, long: !!o.long, action: o.action || null, song: o.song || null });
     };
     const ta = D.topArtists[0], ts = D.topSongs[0];
     const kTs = picKey('s', ts[0], ts[1]);
+    const tsSong = [ts[0], ts[1], ts[3]];   // the song of the period, for the music
 
     // Studio intro: the logo draws itself, the bars bounce, "presents"
     add('intro', t('sf_n_intro'), (g, tt) => {
@@ -630,7 +632,7 @@
       drawWordmark(g, 540, 1180, 104, ap(tt, 0.95, 0.5));
       T(g, t('sf_presents').toUpperCase(), 540, 1300 + (1 - ap(tt, 1.4, 0.5)) * 30, { size: 40, w: 600, f: F.m, ls: '14px', align: 'center', a: ap(tt, 1.4, 0.5), c: 'rgba(255,255,255,.8)' });
       grain(g, tt);
-    }, { track: false });
+    }, { track: false, song: tsSong });
 
     // Title card: a film poster made of the period's covers
     const posterKeys = [...D.topAlbums.map(r => picKey('a', r[0], r[1])), ...D.scenes.map(r => picKey('s', r[1], r[2])), ...D.topSongs.map(r => picKey('s', r[0], r[1]))];
@@ -680,7 +682,7 @@
       T(g, D.film.tagline, 540, 1570, { size: 46, w: 600, f: F.s, align: 'center', a: ap(tt, 1.6), c: 'rgba(255,255,255,.85)', maxW: 900 });
       g.save(); g.globalAlpha = ap(tt, 1.8) * 0.7; drawWordmark(g, 540, 1780, 44, 1, true); g.restore();
       vignette(g); grain(g, tt);
-    }, { best: true, track: false });
+    }, { best: true, track: false, song: tsSong });
 
     add('opening', nm('sf_n_opening'), (g, tt) => {
       bg(g, tt, PALS[4]);
@@ -688,7 +690,7 @@
       cover(g, picKey('s', D.first.song, D.first.artist), 190, 560, 700, { a: ap(tt, 0.4, 0.6) });
       const y1 = T(g, D.first.song, 90, 1420, { size: fit(g, D.first.song, 110, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
       T(g, D.first.artist + ' · ' + D.first.date, 90, y1 + 50, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
-    });
+    }, { song: [D.first.song, D.first.artist, D.first.album] });
 
     add('main', nm('sf_n_main'), (g, tt) => {
       bg(g, tt, PALS[3]);
@@ -697,7 +699,7 @@
       const y1 = T(g, ts[0], 90, 1340, { size: fit(g, ts[0], 140, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
       const y2 = T(g, ts[1], 90, y1 + 60, { size: 50, w: 400, f: F.s, a: ap(tt, 0.9), c: 'rgba(255,255,255,.8)', lines: 1 });
       T(g, t('sf_main_line_' + D.id, { n: fmt(ts[2]), p: D.label }), 90, y2 + 90, { size: 48, w: 600, a: ap(tt, 1.1), maxW: 900 });
-    }, { best: true });
+    }, { best: true, song: tsSong });
 
     add('who', t('sf_n_who'), (g, tt) => {
       bg(g, tt, PALS[2]);
@@ -747,7 +749,7 @@
       cover(g, picKey('s', D.season.song, D.season.artist), -320, -320, 640); g.restore();
       const y1 = T(g, D.season.song, 90, 1400, { size: fit(g, D.season.song, 110, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
       T(g, `${D.season.artist} · ${t('sf_n_plays', { n: fmt(D.season.plays) })}`, 90, y1 + 50, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
-    }, { best: true });
+    }, { best: true, song: [D.season.song, D.season.artist] });
 
     if (D.night) add('night', t('sf_n_night'), (g, tt) => {
       bg(g, tt, PALS[0]);
@@ -762,7 +764,7 @@
       T(g, D.night.hour, cx, cy + 30, { size: fit(g, D.night.hour, 90, 280), w: 800, align: 'center', a: ap(tt, 1.0) });
       const y1 = 1300;
       T(g, `${D.night.song} · ${D.night.artist}`, 90, y1 + 70, { size: 62, w: 800, a: ap(tt, 1.4), maxW: 900, lines: 2 });
-    });
+    }, { song: [D.night.song, D.night.artist] });
 
     add('peak', t('sf_n_peak'), (g, tt) => {
       bg(g, tt, PALS[1]);
@@ -775,7 +777,7 @@
         g.fillRect(90 + i * bw, 1300 - h, Math.max(1.5, bw - (n > 60 ? 0.6 : 6)), h);
       }
       T(g, t('sf_peak_what', { s: D.peak.what, n: fmt(D.peak.whatPlays) }), 90, 1460, { size: 50, w: 700, a: ap(tt, 1.4), maxW: 900, lines: 3 });
-    }, { best: true });
+    }, { best: true, song: [D.peak.what, D.peak.whatArtist] });
 
     if (D.disc) add('twist', t('sf_n_twist'), (g, tt) => {
       bg(g, tt, PALS[5]);
@@ -810,7 +812,7 @@
       record(g, 540, 820, 300 * ap(tt, 0.2, 0.6), tt * 1.5, picKey('s', D.streak.song, D.streak.artist));
       T(g, t('sf_replay_song', { s: D.streak.song, n: D.streak.songDays }), 90, 1300, { size: 76, w: 800, a: ap(tt, 0.7), maxW: 900, lines: 3 });
       if (D.streak.days >= 2) T(g, t('sf_replay_artist', { n: D.streak.days, a: D.streak.dayArtist }) + ' 🔥', 90, 1560, { size: 46, w: 500, f: F.s, a: ap(tt, 1.0), maxW: 900, lines: 2 });
-    });
+    }, { song: [D.streak.song, D.streak.artist] });
 
     add('runtime', nm('sf_n_runtime'), (g, tt) => {
       bg(g, tt, PALS[0]);
@@ -827,7 +829,7 @@
       }
     }, { best: true });
 
-    if (D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true, action: { label: t('sf_top_pl_btn'), run: () => sfTopPlOpen(D) } });
+    if (D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true, song: tsSong, action: { label: t('sf_top_pl_btn'), run: () => sfTopPlOpen(D) } });
     if (D.topAlbums.length >= 3) add('records', t('sf_n_records'), (g, tt) => { bg(g, tt, PALS[1]); rankRows(g, D.topAlbums, tt, 400, 'album'); }, { long: true });
 
     if (D.no1) add('topper', t('sf_n_topper'), (g, tt) => {
@@ -841,7 +843,7 @@
         rr(g, 90 + (i % cols) * (sz + 10), Math.max(760, y2 + 70) + Math.floor(i / cols) * (sz + 10), sz, sz, 10); g.fill(); g.globalAlpha = 1;
       });
       T(g, t(D.no1.count === 1 ? 'sf_topper_count_one' : 'sf_topper_count', { n: D.no1.count, p: D.inP }), 90, 1560, { size: 46, w: 500, f: F.s, a: ap(tt, 1.6), maxW: 900 });
-    });
+    }, { song: [D.no1.song, D.no1.artist] });
 
     if (D.bars.values.length >= 2) add('loudest', t('sf_n_loudest'), (g, tt) => {
       bg(g, tt, PALS[3]);
@@ -991,7 +993,7 @@
         T(g, r[0], x + 60, y, { size: 34, w: 700, a: a2, maxW: two ? 380 : 840, lines: 1 });
         T(g, r[1], x + 60, y + 34, { size: 24, w: 400, f: F.s, c: 'rgba(255,255,255,.65)', a: a2, maxW: two ? 380 : 840, lines: 1 });
       });
-    }, { best: true, long: true, action: { label: t('sf_save_playlist'), run: () => sfSaveAlbum(D) } });
+    }, { best: true, long: true, song: tsSong, action: { label: t('sf_save_playlist'), run: () => sfSaveAlbum(D) } });
 
     // Closing credits roll
     add('credits', t('sf_n_credits'), (g, tt) => {
@@ -1022,7 +1024,7 @@
       const fade = (y0, y1, up) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, up ? '#050608' : 'rgba(5,6,8,0)'); gr.addColorStop(1, up ? 'rgba(5,6,8,0)' : '#050608'); g.fillStyle = gr; g.fillRect(0, y0, W, y1 - y0); };
       fade(0, 320, true); fade(1650, H, false);
       grain(g, tt);
-    }, { best: true, long: true, track: false });
+    }, { best: true, long: true, track: false, song: tsSong });
 
     return S;
   }
@@ -1138,7 +1140,90 @@
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 13v6.5h14V13"/></svg>',
+    sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
   };
+
+  /* ════════════════════════════════════════════════════════════════════
+     MUSIC — in the app only (2026-12-01, the user's pick: "song per slide,
+     sound on, mute button"). A screen about a song plays that song's 30 s
+     preview (Apple Music / Deezer, the same search as the Awards ♪ buttons:
+     _ceremonyPreviewTakes); a screen without one keeps the last song going.
+     Songs fade into each other. The shared video stays silent (song rights),
+     so none of this touches the recorder. Muting is remembered (dc_sf_music).
+     ════════════════════════════════════════════════════════════════════ */
+  const MUSIC_KEY = 'dc_sf_music';
+  const MAX_VOL = 0.8, FADE = 0.7;                       // loudest level, seconds for a full fade
+  const _prev = new Map();                               // song key → preview url | null (none) | Promise (looking)
+  const M = { on: true, a: null, b: null, cur: null };   // a = the song playing, b = the one fading out
+  // a short silent WAV: played straight from the tap that opened the story, so
+  // Safari lets these audio elements play later, after the slow lookups
+  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  const songK = s => (s[0] + '|' + s[1]).toLowerCase();
+  function musicLookup(s) {
+    const k = songK(s);
+    if (_prev.has(k) || typeof _ceremonyPreviewTakes !== 'function') return;
+    _prev.set(k, _ceremonyPreviewTakes({ title: s[0], artist: s[1], album: s[2] || '' }, 'song')
+      .then(takes => { _prev.set(k, takes && takes[0] && takes[0].url || null); })
+      .catch(() => { _prev.set(k, null); }));
+  }
+  // which song this screen should play: its own, else the closest one before it
+  // that has a preview, else the period's #1. undefined = still looking, wait.
+  function musicWant() {
+    const list = [];
+    for (let j = P.i; j >= 0; j--) if (P.slides[j].song) list.push(P.slides[j].song);
+    const t0 = P.D.topSongs[0]; list.push([t0[0], t0[1], t0[3]]);
+    for (const s of list) {
+      const v = _prev.get(songK(s));
+      if (v === undefined) { musicLookup(s); return undefined; }
+      if (v instanceof Promise) return undefined;
+      if (v) return { k: songK(s), url: v };
+    }
+    return null;                                          // nothing has a preview: silence
+  }
+  function musicStart() {
+    try { M.on = localStorage.getItem(MUSIC_KEY) !== '0'; } catch (e) {}
+    M.cur = null;
+    for (const x of ['a', 'b']) {
+      if (!M[x]) { M[x] = new Audio(); M[x].preload = 'auto'; }
+      M[x].src = SILENT; M[x].volume = 0; M[x].play().catch(() => {});
+    }
+    // look up every song in the story now, in the background, so changes are quick
+    const seen = new Set();
+    for (const s of P.slides) if (s.song && !seen.has(songK(s.song))) { seen.add(songK(s.song)); musicLookup(s.song); }
+  }
+  function musicStop() {
+    for (const x of ['a', 'b']) if (M[x]) { M[x].pause(); M[x].removeAttribute('src'); M[x].load(); }
+    M.cur = null;
+  }
+  // every frame: pick the song, fade toward the level the player wants
+  function musicTick(dt) {
+    if (!P || !M.a) return;
+    const panel = document.querySelector('#sfStory .sf-share:not([hidden]), #sfStory .sf-pl:not([hidden])');
+    const audible = M.on && P.playing && !P.hold && !panel;
+    const want = musicWant();
+    if (want && want.k !== M.cur) {
+      // swap: the playing one fades out, the new one starts quiet and fades in
+      const old = M.a; M.a = M.b; M.b = old;
+      M.cur = want.k; M.a.src = want.url; M.a.loop = true; M.a.volume = 0;
+      if (audible) M.a.play().catch(() => {});
+    }
+    const step = dt * MAX_VOL / FADE;
+    const a = M.a, b = M.b;
+    if (M.cur) {
+      const goal = audible ? MAX_VOL : 0;
+      a.volume = clamp(a.volume + Math.sign(goal - a.volume) * Math.min(step, Math.abs(goal - a.volume)), 0, 1);
+      if (audible && a.paused) a.play().catch(() => {});
+      if (!audible && a.volume === 0 && !a.paused) a.pause();
+    }
+    if (!b.paused) { b.volume = Math.max(0, b.volume - step); if (b.volume === 0) b.pause(); }
+  }
+  function musicToggle() {
+    M.on = !M.on;
+    try { localStorage.setItem(MUSIC_KEY, M.on ? '1' : '0'); } catch (e) {}
+    if (M.on && M.a && M.cur && P && P.playing) M.a.play().catch(() => {});   // straight from the tap, for Safari
+    syncPaused();
+  }
   let P = null;   // { D, slides, i, t, playing, hold, last, raf, lastFocus }
   const dur = s => s.id === 'intro' ? 3.2 : s.id === 'credits' ? 8 : s.long ? 6.5 : 5.2;
 
@@ -1156,6 +1241,7 @@
           <div class="sf-bars" aria-hidden="true"></div>
           <div class="sf-meta">
             <span class="sf-meta-txt" aria-live="polite"></span>
+            <button type="button" class="sf-ib" data-sf="sound"></button>
             <button type="button" class="sf-ib" data-sf="pause"></button>
             <button type="button" class="sf-ib" data-sf="close"></button>
           </div>
@@ -1184,6 +1270,7 @@
     // a click on the dark area around the frame (desktop) closes
     ov.addEventListener('click', e => { if (e.target === ov) sfClose(); });
     ov.querySelector('[data-sf="pause"]').addEventListener('click', togglePlay);
+    ov.querySelector('[data-sf="sound"]').addEventListener('click', musicToggle);
     ov.querySelector('[data-sf="close"]').addEventListener('click', sfClose);
     ov.querySelector('[data-sf="share"]').addEventListener('click', () => sfShareOpen());
     ov.querySelector('[data-sf="act"]').addEventListener('click', () => { const s = P && P.slides[P.i]; if (s && s.action) { P.playing = false; syncPaused(); s.action.run(); } });
@@ -1240,6 +1327,10 @@
     const b = ov.querySelector('[data-sf="pause"]');
     b.innerHTML = P.playing ? ICO.pause : ICO.play;
     b.setAttribute('aria-label', P.playing ? t('sf_pause') : t('sf_play'));
+    const m = ov.querySelector('[data-sf="sound"]');
+    m.innerHTML = M.on ? ICO.sound : ICO.mute;
+    m.setAttribute('aria-label', M.on ? t('sf_mute') : t('sf_unmute'));
+    m.setAttribute('aria-pressed', String(!M.on));
   }
   function sync() {
     const ov = document.getElementById('sfStory'); if (!ov || !P) return;
@@ -1266,6 +1357,7 @@
     const s = P.slides[P.i];
     if (P.playing && !P.hold) { P.t += dt; if (P.t >= dur(s)) next(); }
     if (!P) return;
+    musicTick(dt);
     const shp = document.querySelector('#sfStory .sf-share');
     if (shp && !shp.hidden) { P.raf = requestAnimationFrame(frameLoop); return; }
     if (!P) return;
@@ -1291,6 +1383,7 @@
     document.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('resize', sizeCanvas);
+    musicStart();
     sizeCanvas(); sync(); syncPaused();
     ov.querySelector('[data-sf="close"]').focus();
     P.raf = requestAnimationFrame(frameLoop);
@@ -1306,6 +1399,7 @@
     window.removeEventListener('resize', sizeCanvas);
     const back = P && P.lastFocus;
     if (P) cancelAnimationFrame(P.raf);
+    musicStop();
     P = null;
     if (back && back.focus) back.focus();
   }

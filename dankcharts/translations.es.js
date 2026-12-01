@@ -7922,6 +7922,8 @@ TRANSLATIONS['es'] = Object.assign({
     sf_paused: 'En pausa',
     sf_pause: 'Pausar',
     sf_play: 'Reproducir',
+    sf_mute: 'Silenciar música',
+    sf_unmute: 'Activar música',
     sf_ms_all: 'La reproducción número {{n}} de tu historia',
     sf_ms_artist: 'La reproducción número {{n}} de {{a}}',
     sf_diamond: 'Diamante',
