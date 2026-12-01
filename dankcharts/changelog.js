@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 551;
+const DC_CL_I18N_V = 552;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -106,6 +106,16 @@ const DC_CL_AREAS = {
    by id, as { title, intro, points }. A missing one shows in English.
    ------------------------------------------------------------------------- */
 const DC_CL_HIGHLIGHTS = [
+  { id: "soundtrack-film", d: "2026-12-01", a: "soundtrack", img: "whatsnew/soundtrack-film.webp", go: "soundtrack", then: [["stStoryOpen", null]],
+    title: "Your year's soundtrack, as a film you can share",
+    intro: "Play your year in Your Soundtrack is now the soundtrack of a film starring you: your year, month or all of it, told track by track.",
+    points: [
+      "A title card named after your year, then your opening theme, main theme, the cast and your year scene by scene, one song per month.",
+      "It plays by itself: tap to skip, hold to pause. The soundtrack album saves as a playlist.",
+      "Share turns the slides you pick into a video for Instagram Stories, with the dankcharts.fm intro first.",
+      "Until 15 January a banner on the charts takes you straight to your 2026.",
+    ],
+    also: ["5a3aac0", "6e0b843", "e27e4b6", "17e4743"] },
   { id: "album-counting", d: "2026-11-30", a: "charts", scene: "rollup", then: [["ruOpenSettings", null]],
     title: "You choose how albums count",
     intro: "Plays from singles, EPs and deluxe editions can now count toward their album — the way you pick, in Settings → Releases → Album Counting.",

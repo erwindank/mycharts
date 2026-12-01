@@ -596,7 +596,7 @@
       const cols = 4, sz = W / cols;
       for (let i = 0; i < 28; i++) {
         const a = ap(tt, (i % 7) * 0.05 + Math.floor(i / 7) * 0.08, 0.6);
-        cover(g, posterKeys[i % posterKeys.length], (i % cols) * sz, Math.floor(i / cols) * sz - 40 + (RM ? 0 : -tt * 12), sz, { a: a * 0.55, shadow: false });
+        cover(g, posterKeys[i % posterKeys.length], (i % cols) * sz, Math.floor(i / cols) * sz - 40 + (RM ? 0 : -Math.min(tt, 6) * 12), sz, { a: a * 0.55, shadow: false });
       }
       const gr = g.createLinearGradient(0, 600, 0, H); gr.addColorStop(0, 'rgba(10,10,16,0)'); gr.addColorStop(0.45, 'rgba(10,10,16,.92)'); gr.addColorStop(1, '#0a0a10');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);

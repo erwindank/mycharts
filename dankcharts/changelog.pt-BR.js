@@ -5003,6 +5003,15 @@ window.DC_CHANGELOG_I18N['pt-BR'] = {
 /* Highlight cards (DC_CL_HIGHLIGHTS in changelog.js), keyed by id. */
 window.DC_CL_HIGHLIGHTS_I18N = window.DC_CL_HIGHLIGHTS_I18N || {};
 window.DC_CL_HIGHLIGHTS_I18N["pt-BR"] = {
+  "soundtrack-film": {
+    title: "A trilha sonora do seu ano, como um filme para compartilhar",
+    intro: "Reproduzir seu ano em Sua Trilha Sonora agora é a trilha sonora de um filme estrelando você: seu ano, seu mês ou tudo, faixa por faixa.",
+    points: [
+      "Um cartaz com o título do seu ano, depois seu tema de abertura, seu tema principal, o elenco e seu ano cena a cena, uma música por mês.",
+      "Ele avança sozinho: toque para pular, segure para pausar. O álbum da trilha sonora pode ser salvo como playlist.",
+      "Compartilhar transforma os slides que você escolher num vídeo para os stories do Instagram, com a abertura do dankcharts.fm primeiro.",
+      "Até 15 de janeiro, um aviso nas paradas leva você direto ao seu 2026."
+    ] },
   "board-boost": {
     title: "Um Fórum mais animado",
     intro: "Mais jeitos de falar de música, compartilhar suas paradas e melhorar o site com outros ouvintes.",
