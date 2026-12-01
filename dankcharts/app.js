@@ -1775,6 +1775,701 @@ function deluxeSuggestMain(ak) {
   return best;
 }
 
+/* ─── FIND MY DELUXES (2026-11-30) ─────────────────────────────────────────
+   Deluxes already in the history count as plain albums until they are
+   marked, and marking them one album page at a time is the chore nobody
+   does. This looks through the whole library with the same two finders the
+   album page's "Deluxe?" button uses, lists each find WITH its main album,
+   and writes nothing until Apply — which goes through the usual preview
+   window (rollupAskThenApply), since a deluxe mark can move plays.
+     title  "Bright (Deluxe)" → "Bright" is in the plays (deluxeBaseTitle):
+            ticked, the title says so plainly
+     songs  holds ≥ 70% of an earlier album's songs plus more (the
+            deluxeSuggestMain test, done for every release in one pass):
+            unticked, a live record or a reissue can look the same
+   Never offered: anything already marked (by hand OR by the release type
+   scan), the single half of a split, compilations, and the ones left
+   unticked on an earlier Apply (DX_SKIP_KEY, synced, with "Ask again").
+   Ticked ones become hand marks with their main album (`m`), so no later
+   scan or guess ever undoes them. Opened from the Deluxe card in Settings →
+   Releases and from a one-time Notifications line (ntDeluxeFindCheck). */
+const DX_SKIP_KEY = 'dc_deluxe_skip';   // { releaseTypeKey: [album, artist] }
+
+function _dxSkipMap() {
+  try {
+    const m = JSON.parse(localStorage.getItem(DX_SKIP_KEY) || '{}');
+    return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {};
+  } catch (e) { return {}; }
+}
+function _dxSkipSave(map) {
+  const v = JSON.stringify(map);
+  try { localStorage.setItem(DX_SKIP_KEY, v); } catch (e) {}
+  if (typeof dcSaveConfigKey === 'function') dcSaveConfigKey(DX_SKIP_KEY, v);
+  _dxFindCache = null;
+}
+
+/* Every unmarked release that looks like a deluxe, best finds first:
+   [{ key, ak, album, artist, main, n, why: 'title'|'songs', pick }].
+   One pass over the plays; cached until the plays, the marks or the
+   "not deluxes" list change (the Settings card asks on every redraw). */
+let _dxFindCache = null, _dxFindGen = null;
+function dxFindCandidates() {
+  if (!allPlays || !allPlays.length) return [];
+  // The skip list is in the key too: another device's "not deluxes" can
+  // arrive through the account sync without anything else changing
+  let skipRaw = '';
+  try { skipRaw = localStorage.getItem(DX_SKIP_KEY) || ''; } catch (e) {}
+  const gen = _playsVersion + '|' + _stampEpoch + '|' + _releaseEpoch + '|' + skipRaw;
+  if (_dxFindCache && _dxFindGen === gen) return _dxFindCache;
+  const rt = _rtMap(), skip = _dxSkipMap(), rsKids = _rsIndex().byChild;
+  // Songs, first play and play count per album key, grouped by credit
+  const info = new Map(), byCredit = new Map();
+  for (const p of allPlays) {
+    if (!p.album || p.album === '—') continue;
+    const ak = albumKeyOf(p);
+    let e = info.get(ak);
+    if (!e) {
+      const i = ak.lastIndexOf('|||');
+      e = { ak, album: ak.slice(0, i), credit: ak.slice(i + 3), songs: new Set(), first: Infinity, n: 0 };
+      info.set(ak, e);
+      if (!byCredit.has(e.credit)) byCredit.set(e.credit, []);
+      byCredit.get(e.credit).push(e);
+    }
+    e.songs.add(songKey(p));
+    e.n++;
+    const ms = msOf(p);
+    if (ms < e.first) e.first = ms;
+  }
+  /* What can be a MAIN album: a real album or best-of, not a compilation,
+     and not itself named like an edition — "X (Super Deluxe)" must not
+     become a deluxe of "X (Deluxe)" when both are being found. */
+  const canBeMain = m => {
+    const ty = releaseTypeOf(m.album, m.credit);
+    return (ty === 'album' || ty === 'bestof') && !isCompilationAlbum(m.album)
+      && !deluxeBaseTitle(m.album) && !_isDeluxeAlbum(m.album);
+  };
+  const out = [];
+  for (const e of info.values()) {
+    const k = releaseTypeKey(e.album, e.credit);
+    if (rt[k] || rsKids.has(k) || skip[k] || isCompilationAlbum(e.album)) continue;
+    let main = null, why = null;
+    // 1. The title minus its edition part is an album in the plays
+    const base = deluxeBaseTitle(e.album);
+    if (base) {
+      const mk = _albumKeyByLc((base + '|||' + e.credit).toLowerCase());
+      const m = mk && mk !== e.ak ? info.get(mk) : null;
+      if (m && canBeMain(m)) { main = m; why = 'title'; }
+    }
+    // 2. Same artist, ≥ 70% of an earlier album's songs plus at least one more
+    if (!main) {
+      let best = 0;
+      for (const m of byCredit.get(e.credit)) {
+        if (m === e || m.songs.size < 3 || !(e.first > m.first) || !canBeMain(m)) continue;
+        let shared = 0;
+        for (const sk of m.songs) if (e.songs.has(sk)) shared++;
+        const share = shared / m.songs.size;
+        if (share >= 0.7 && e.songs.size > shared && share > best) { best = share; main = m; }
+      }
+      if (main) why = 'songs';
+    }
+    if (main) out.push({ key: k, ak: e.ak, album: e.album, artist: e.credit, main: main.album, n: e.n, why, pick: why === 'title' });
+  }
+  // Title finds first, then the song finds; most played first inside each
+  out.sort((a, b) => a.why === b.why ? b.n - a.n : (a.why === 'title' ? -1 : 1));
+  _dxFindCache = out;
+  _dxFindGen = gen;
+  return out;
+}
+
+/* Puts a whole release-type map in place in memory (for the preview) and
+   returns the undo. With "Only its new songs" a deluxe mark moves plays, so
+   the plays are stamped again both ways, like _ruCfgApply does. */
+function _dxSwapMarks(next) {
+  const was = _rtMap();
+  const swap = m => {
+    _releaseTypeMap = m;
+    _releaseEpoch++; _dcCertTlReset();
+    _rollupCache = null;
+    if (typeof dcInvalidateRecords === 'function') dcInvalidateRecords();
+    if (typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'new' && allPlays.length) {
+      dcInvalidatePlayStamps();
+      firstSeenMaps = null;
+      stampPlays(allPlays);
+    }
+  };
+  swap(next);
+  return () => swap(was);
+}
+
+// The window's list while it is open (the ticks live here, not in the DOM)
+let _dxFind = null;
+let _dxFindDone = 0;   // how many the last Apply marked, for the "done" line
+let _dxQuery = '';     // the search box (release, its album or the artist)
+let _dxTab = 'todo';   // 'todo' = To look at, 'done' = Marked (every deluxe mark)
+
+function openDeluxeFind(tab) {
+  _dxFindDone = 0;
+  _dxRenamed = '';
+  _dxQuery = '';
+  _dxTab = tab === 'done' ? 'done' : 'todo';
+  _dxFind = dxFindCandidates().map(c => ({ ...c }));
+  const m = document.getElementById('dxFindModal');
+  if (!m) return;
+  if (typeof dcFillIcons === 'function') dcFillIcons(m);
+  m.classList.add('open');
+  _dxFindRender();
+}
+
+function closeDeluxeFind() {
+  document.getElementById('dxFindModal')?.classList.remove('open');
+  _dxFind = null;
+}
+
+function dxFindTab(tab) {
+  _dxTab = tab === 'done' ? 'done' : 'todo';
+  _dxFindDone = 0;
+  _dxRenamed = '';
+  _dxFindRender();
+}
+
+/* The albums a release can be the deluxe of, per artist (credit): real
+   albums and best-ofs in the plays, not compilations, not named like an
+   edition themselves — the same rule the finder uses. Most played first, so
+   the likely pick is near the top. Cached like dxFindCandidates. */
+let _dxMainsCache = null, _dxMainsGen = null;
+function _dxMainsByCredit() {
+  const gen = _playsVersion + '|' + _stampEpoch + '|' + _releaseEpoch;
+  if (_dxMainsCache && _dxMainsGen === gen) return _dxMainsCache;
+  const n = new Map();   // albumKey -> plays
+  for (const p of allPlays) {
+    if (!p.album || p.album === '—') continue;
+    const ak = albumKeyOf(p);
+    n.set(ak, (n.get(ak) || 0) + 1);
+  }
+  const by = new Map();
+  for (const [ak, c] of n) {
+    const i = ak.lastIndexOf('|||');
+    const album = ak.slice(0, i), credit = ak.slice(i + 3);
+    const ty = releaseTypeOf(album, credit);
+    if ((ty !== 'album' && ty !== 'bestof') || isCompilationAlbum(album) || deluxeBaseTitle(album) || _isDeluxeAlbum(album)) continue;
+    if (!by.has(credit)) by.set(credit, []);
+    by.get(credit).push({ album, c });
+  }
+  for (const list of by.values()) list.sort((a, b) => b.c - a.c || a.album.localeCompare(b.album));
+  _dxMainsCache = by;
+  _dxMainsGen = gen;
+  return by;
+}
+
+/* The "deluxe of" picker on a row: the artist's albums, the current one
+   chosen. `onchange` is the JS to run with this.value. A current album that
+   isn't in the list (renamed, or never played) is kept as the first choice
+   so the picker never shows something it isn't. */
+function _dxMainSelect(artist, self, cur, onchange) {
+  const list = (_dxMainsByCredit().get(artist) || []).map(x => x.album).filter(a => a !== self);
+  if (cur && !list.includes(cur)) list.unshift(cur);
+  const opts = (cur ? '' : `<option value="" selected>${esc(t('rp_deluxe_pick'))}</option>`) +
+    list.map(a => `<option value="${esc(a)}"${a === cur ? ' selected' : ''}>${esc(a)}</option>`).join('');
+  return `<select class="dxf-main-sel" aria-label="${esc(t('dxf_main_lbl', { album: self }))}" onchange="${onchange}">${opts}</select>`;
+}
+
+// Every release marked Deluxe, for the Marked tab: by hand or by the finder (`f`)
+function _dxMarkedList() {
+  const rt = _rtMap(), out = [];
+  for (const k in rt) {
+    const e = rt[k];
+    if (!e || e.t !== 'deluxe' || !e.n) continue;
+    const main = deluxeMainKeyOf(e.n + '|||' + (e.a || ''));
+    out.push({ key: k, album: e.n, artist: e.a || '', main: main ? main.slice(0, main.lastIndexOf('|||')) : (e.m || ''), f: e.f || 0 });
+  }
+  // Newest marks from the finder first, then the rest by name
+  return out.sort((a, b) => (b.f - a.f) || a.album.localeCompare(b.album));
+}
+
+function _dxFindRender() {
+  const el = document.getElementById('dxFindBody');
+  const foot = document.getElementById('dxFindFooter');
+  if (!el) return;
+  const list = _dxFind || [];
+  const marked = allPlays && allPlays.length ? _dxMarkedList() : [];
+  const js = v => esc(JSON.stringify(v));
+  let html = '';
+  // The lead line under the title says what THIS tab is for
+  const lead = document.querySelector('#dxFindModal .dc-frame-lead');
+  if (lead) lead.textContent = t(_dxTab === 'done' ? 'dxf_lead_done' : 'dxf_lead');
+  // The two tabs, each with its count
+  const tab = (id, label, n) => `<button type="button" role="tab" class="dxf-tab${_dxTab === id ? ' is-on' : ''}" aria-selected="${_dxTab === id}" onclick="dxFindTab('${id}')">${esc(label)} <span class="rt-group-n">${n.toLocaleString()}</span></button>`;
+  html += `<div class="dxf-tabs" role="tablist">${tab('todo', t('dxf_tab_todo'), list.length)}${tab('done', t('dxf_tab_done'), marked.length)}</div>`;
+  if (_dxRenamed) html += `<div class="rtd-done">${esc(_dxRenamed)}</div>`;
+  if (_dxFindDone) html += `<div class="rtd-done">${esc(t(_dxFindDone === 1 ? 'dxf_done_one' : 'dxf_done_other', { n: _dxFindDone.toLocaleString() }))} <button type="button" class="dxf-link" onclick="dxFindTab('done')">${esc(t('dxf_see_marked'))}</button></div>`;
+  /* The search box: hides the rows that don't match, without redrawing
+     (so typing keeps its place); All / None only touch what it shows.
+     Shared by both tabs. */
+  const search = `<input type="search" class="dc-input dxf-search" id="dxFindSearch" placeholder="${esc(t('dxf_search'))}" aria-label="${esc(t('dxf_search'))}" value="${esc(_dxQuery)}" oninput="dxFindSearch(this.value)">`;
+  const noMatch = `<div class="rt-empty dxf-nomatch" hidden>${esc(t('dxf_no_match'))}</div>`;
+
+  if (!allPlays || !allPlays.length) {
+    html += `<div class="rt-empty">${esc(t('dxf_no_plays'))}</div>`;
+  } else if (_dxTab === 'done') {
+    // ── Marked: every deluxe, its album (changeable) and Undo ──
+    if (!marked.length) {
+      html += `<div class="rt-empty">${esc(t('dxf_marked_none'))}</div>`;
+    } else {
+      html += search;
+      const byFinder = marked.filter(m => m.f).length;
+      html += `<div class="rtd-summary"><span>${esc(t(marked.length === 1 ? 'dxf_marked_one' : 'dxf_marked_other', { n: marked.length.toLocaleString() }))}</span>` +
+        (byFinder > 1 ? `<span class="rtd-bulk"><button onclick="dxMarkedUndoAll()">${esc(t('dxf_undo_all', { n: byFinder.toLocaleString() }))}</button></span>` : '') + `</div>`;
+      html += `<div class="dxf-grp">` + marked.map(m => {
+        const when = m.f ? t('dxf_by_finder', { date: _dxDay(m.f) }) : t('dxf_by_hand');
+        return `<div class="rt-row dxf-row dxf-marked" data-q="${esc(_dxQ(m.album, m.main, m.artist))}">
+          <div class="rt-row-name">
+            <span class="rt-row-album">${esc(m.album)}</span>
+            <span class="rt-row-artist dxf-of">${esc(t('dxf_of_pre'))} ${_dxMainSelect(m.artist, m.album, m.main, `dxMarkedSetMain(${js(m.key)},this.value,this)`)}</span>
+            <span class="rt-row-artist">${esc(m.artist)} · ${esc(when)}</span>
+          </div>
+          <span class="dxf-acts">
+            <button class="dc-btn dc-btn-plain dc-btn-sm" onclick="openDeluxeRename(${js(m.album)},${js(m.artist)},${js(m.main)})">${esc(t('dxrn_btn'))}</button>
+            <button class="dc-btn dc-btn-plain dc-btn-sm" onclick="dxMarkedUndo(${js(m.key)})">${esc(t('dxf_undo'))}</button>
+          </span>
+        </div>`;
+      }).join('') + `</div>` + noMatch;
+    }
+  } else if (!list.length) {
+    html += `<div class="rt-empty">${esc(t('dxf_none'))}</div>`;
+  } else {
+    // ── To look at: tick the real ones; the album can be changed first ──
+    html += search;
+    html += `<div class="rtd-summary">
+      <span>${esc(t(list.length === 1 ? 'dxf_found_one' : 'dxf_found_other', { n: list.length.toLocaleString() }))}</span>
+      <span class="rtd-bulk">
+        <button onclick="dxFindAll(true)">${esc(t('rtd_all'))}</button>
+        <button onclick="dxFindAll(false)">${esc(t('rtd_none'))}</button>
+      </span>
+    </div>`;
+    // A div, not a label: a label around the album picker would tick the
+    // box on every click in it
+    const row = (c, i) => `<div class="rtd-row dxf-row" data-q="${esc(_dxQ(c.album, c.main, c.artist))}">
+        <input type="checkbox" id="dxfC${i}" ${c.pick ? 'checked' : ''} onchange="dxFindToggle(${i},this.checked)">
+        <span class="rt-row-name">
+          <label class="rt-row-album" for="dxfC${i}">${esc(c.album)}</label>
+          <span class="rt-row-artist dxf-of">${esc(t('dxf_of_pre'))} ${_dxMainSelect(c.artist, c.album, c.main, `dxFindSetMain(${i},this.value)`)}</span>
+          <span class="rt-row-artist">${esc(c.artist)} · ${tCount('plays', c.n)}</span>
+        </span>
+        <button type="button" class="dc-btn dc-btn-plain dc-btn-sm dxf-fix" title="${esc(t('dxrn_btn_tip'))}" onclick="openDeluxeRename(${js(c.album)},${js(c.artist)},${js(c.main)})">${esc(t('dxrn_btn'))}</button>
+      </div>`;
+    // Two groups, each with one line saying why it is (or isn't) ticked
+    for (const why of ['title', 'songs']) {
+      const group = list.map((c, i) => ({ c, i })).filter(x => x.c.why === why);
+      if (!group.length) continue;
+      html += `<div class="dxf-grp"><div class="rt-group-hdr">${esc(t('dxf_hdr_' + why))} <span class="rt-group-n">${group.length}</span></div>`;
+      html += `<p class="dxf-lead">${esc(t('dxf_lead_' + why))}</p>`;
+      html += group.map(x => row(x.c, x.i)).join('') + `</div>`;
+    }
+    html += noMatch;
+  }
+  // Left unticked before: listed so the decision can be taken back
+  const skip = _dxSkipMap();
+  const sk = Object.keys(skip).map(k => ({ k, album: (skip[k] || [])[0] || k, artist: (skip[k] || [])[1] || '' }))
+    .sort((a, b) => String(a.album).localeCompare(String(b.album)));
+  if (sk.length && _dxTab === 'todo') {
+    html += `<div class="dxf-grp"><div class="rt-group-hdr">${esc(t('dxf_hdr_no'))} <span class="rt-group-n">${sk.length}</span></div>`;
+    html += sk.map(s => `<div class="rt-row dxf-row" data-q="${esc(_dxQ(s.album, '', s.artist))}">
+        <div class="rt-row-name">
+          <span class="rt-row-album">${esc(s.album)}</span>
+          <span class="rt-row-artist">${esc(s.artist)}</span>
+        </div>
+        <button class="dc-btn dc-btn-plain dc-btn-sm" onclick="dxFindAskAgain(${js(s.k)})">${esc(t('ja_ask_again'))}</button>
+      </div>`).join('') + `</div>`;
+  }
+  el.innerHTML = html;
+  _dxApplySearch();
+  if (foot) {
+    const n = list.filter(c => c.pick).length;
+    foot.innerHTML = list.length && _dxTab === 'todo'
+      ? `<button class="dc-btn dc-btn-main" id="dxFindApplyBtn" onclick="dxFindApply()">${esc(_dxApplyLabel(n))}</button>`
+      : '';
+  }
+}
+
+// A mark's day, short and in the reader's language ("30 Nov 2026")
+function _dxDay(ms) {
+  try { return new Date(ms).toLocaleDateString(currentLang, { day: 'numeric', month: 'short', year: 'numeric' }); }
+  catch (e) { return new Date(ms).toISOString().slice(0, 10); }
+}
+
+// To look at: a different album picked for a find (saved on Apply)
+function dxFindSetMain(i, v) {
+  if (!_dxFind || !_dxFind[i] || !v) return;
+  _dxFind[i].main = v;
+  // Picking the album by hand is a decision: tick it
+  if (!_dxFind[i].pick) {
+    _dxFind[i].pick = true;
+    const box = document.getElementById('dxfC' + i);
+    if (box) box.checked = true;
+    const btn = document.getElementById('dxFindApplyBtn');
+    if (btn) btn.textContent = _dxApplyLabel(_dxFind.filter(c => c.pick).length);
+  }
+  const row = document.getElementById('dxfC' + i)?.closest('.dxf-row');
+  if (row) row.dataset.q = _dxQ(_dxFind[i].album, v, _dxFind[i].artist);
+}
+
+/* Marked: these change marks that are already saved, so plays can move —
+   each goes through the same preview window as Apply. */
+function _dxMarkedChange(next, title, warn, done) {
+  rollupAskThenApply({
+    title, warn,
+    tryIt: () => _dxSwapMarks(next),
+    apply: () => {
+      _saveReleaseTypes(next);
+      _dxFindCache = null;
+      _dxFind = dxFindCandidates().map(c => ({ ...c, pick: (_dxFind || []).find(o => o.key === c.key)?.pick ?? c.pick }));
+      if (done) done();
+      _dxFindRender();
+      if (typeof renderReleaseTypesList === 'function') renderReleaseTypesList();
+      if (typeof ruRenderRows === 'function') ruRenderRows();
+      if (typeof renderAll === 'function') renderAll();
+    }
+  });
+}
+
+function dxMarkedSetMain(key, v, sel) {
+  const e = _rtMap()[key];
+  if (!e || !v) return;
+  const next = { ..._rtMap(), [key]: { ...e, m: v } };
+  // Until the window says yes, the picker shows what is saved
+  if (sel) { const cur = _dxMarkedList().find(m => m.key === key); sel.value = cur ? cur.main : ''; }
+  _dxMarkedChange(next, t('dxf_ask_main_title', { album: e.n }),
+    t('dxf_ask_main_warn', { main: v, mode: t('ru_opt_dlx_' + ((typeof ruCfg !== 'undefined' && ruCfg.deluxe) || 'own')) }));
+}
+
+function dxMarkedUndo(key) {
+  const e = _rtMap()[key];
+  if (!e) return;
+  const next = { ..._rtMap() };
+  delete next[key];
+  _dxMarkedChange(next, t('dxf_ask_undo_title', { album: e.n }), t('dxf_ask_undo_warn'));
+}
+
+// Undo every mark Find my deluxes made (the ones carrying `f`)
+function dxMarkedUndoAll() {
+  const next = { ..._rtMap() };
+  let n = 0;
+  for (const k in next) if (next[k] && next[k].t === 'deluxe' && next[k].f) { delete next[k]; n++; }
+  if (!n) return;
+  _dxMarkedChange(next, t('dxf_ask_undo_all_title', { n: n.toLocaleString() }), t('dxf_ask_undo_all_warn'));
+}
+
+/* ─── FIX THE NAME (Find my deluxes, 2026-11-30) ──────────────────────────
+   Some "deluxes" are only a typo in the data ("Goodby Lullaby (Expanded
+   Edition)"), and some real deluxes carry a typo of their own. This renames
+   every play of one release, the same way Raw Data's bulk edit does:
+     · always: one auto-correct rule per song (works for Last.fm, Sheet and
+       CSV alike, on every device, and catches future plays with that name);
+     · Google Sheet: the rows too, through the save line (one trip);
+     · Last.fm: apps can't change old scrobbles, so a link to the album in
+       the user's Last.fm library;
+     · CSV upload: a fixed copy of the plays to download.
+   Afterwards the finders run again (user, 2026-11-30): a release that still
+   looks like a deluxe stays in the list under its new name and album, only
+   one that no longer does leaves. A Deluxe mark moves to the new name, or
+   goes when the release became its own main album. */
+let _dxRn = null;   // { album, artist, main, plays } the window is open on
+
+function openDeluxeRename(album, artist, main) {
+  const plays = allPlays.filter(p => rawAlbumOf(p) === album && albumArtist(p) === artist);
+  if (!plays.length) return;
+  _dxRn = { album, artist, main: main || '', plays };
+  const m = document.getElementById('dxRenameModal');
+  if (!m) return;
+  document.getElementById('dxRnSub').textContent = t(plays.length === 1 ? 'dxrn_sub_one' : 'dxrn_sub_other', { n: plays.length.toLocaleString(), album, artist });
+  const inp = document.getElementById('dxRnInput');
+  inp.value = album;
+  // "Use the album's name": for a release that is really the main album
+  const use = document.getElementById('dxRnUseMain');
+  use.hidden = !main || main === album;
+  use.textContent = t('dxrn_use_main', { album: main || '' });
+  // Where it gets fixed, by data source
+  const src = getDataSource();
+  const hasSheet = !!(getSheetWriteUrl() && src === 'sheets');
+  document.getElementById('dxRnSheetRow').hidden = !hasSheet;
+  document.getElementById('dxRnSheet').checked = hasSheet;
+  const lfm = document.getElementById('dxRnLfm');
+  lfm.hidden = src !== 'lastfm' || !getLastFmUser();
+  if (!lfm.hidden) {
+    const enc = s => encodeURIComponent(s).replace(/%20/g, '+');
+    lfm.querySelector('a').href = `https://www.last.fm/user/${enc(getLastFmUser())}/library/music/${enc(artist)}/${enc(album)}`;
+  }
+  document.getElementById('dxRnCsvRow').hidden = src !== 'file';
+  document.getElementById('dxRnCsv').checked = false;
+  dxRenameRefresh();
+  if (typeof dcFillIcons === 'function') dcFillIcons(m);
+  m.classList.add('open');
+  setTimeout(() => { inp.focus(); inp.select(); }, 50);
+}
+
+function closeDeluxeRename() {
+  document.getElementById('dxRenameModal')?.classList.remove('open');
+  _dxRn = null;
+}
+
+function dxRenameUseMain() {
+  if (!_dxRn) return;
+  document.getElementById('dxRnInput').value = _dxRn.main;
+  dxRenameRefresh();
+}
+
+// The before → after line, and Save only when the name really changes
+function dxRenameRefresh() {
+  if (!_dxRn) return;
+  const v = document.getElementById('dxRnInput').value.trim();
+  const box = document.getElementById('dxRnDiff');
+  const same = !v || v === _dxRn.album;
+  const arrow = '<svg class="ed-diff-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  box.classList.toggle('has-changes', !same);
+  box.innerHTML = same
+    ? `<div class="ed-diff-empty">${esc(t('ed_no_changes'))}</div>`
+    : `<div class="ed-diff-row"><span class="ed-diff-what">${esc(t('modal_label_album'))}</span><span class="ed-diff-old">${esc(_dxRn.album)}</span>${arrow}<span class="ed-diff-new">${esc(v)}</span></div>`;
+  // Joining an album that is already in the plays: say so plainly
+  const joins = !same && _albumKeyByLc((v + '|||' + _dxRn.artist).toLowerCase());
+  const note = document.getElementById('dxRnJoin');
+  note.hidden = !joins;
+  if (joins) note.textContent = t('dxrn_joins', { album: v });
+  const btn = document.getElementById('dxRnSave');
+  btn.disabled = same;
+  btn.textContent = t(_dxRn.plays.length === 1 ? 'dxrn_save_one' : 'dxrn_save_other', { n: _dxRn.plays.length.toLocaleString() });
+}
+
+/* Many auto-correct rules in ONE write (saveAutocorrectRule writes the whole
+   list to Firestore per rule — a 20-song album would be 20 writes). Same
+   rules as saveAutocorrectRule: a rule for the same match is replaced, and
+   one that changes nothing is a deletion. */
+function _saveRulesBulk(list) {
+  const keyOf = m => JSON.stringify([m.artist, m.title, m.album]);
+  const drop = new Set(list.map(x => keyOf(x.match)));
+  const rules = getAutocorrectRules().filter(r => !drop.has(keyOf(r.match)));
+  const now = Date.now();
+  const noops = [];
+  list.forEach((x, i) => {
+    const rule = { id: now.toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 5), match: x.match, replace: x.replace, createdAt: now };
+    if (_isNoopRule(rule)) noops.push(rule); else rules.push(rule);
+  });
+  if (noops.length) _tombstoneRules(noops);
+  _rulesCache = rules;
+  const json = JSON.stringify(rules);
+  localStorage.setItem(RULES_KEY, json);
+  saveToIDB(IDB_RULES_KEY, { rules }).catch(() => {});
+  if (typeof dcSaveRulesToFirestore === 'function') dcSaveRulesToFirestore(json);
+}
+
+function dxRenameSave() {
+  if (!_dxRn) return;
+  const newName = document.getElementById('dxRnInput').value.trim();
+  const { album, artist, plays } = _dxRn;
+  if (!newName || newName === album) return;
+  const toSheet = !document.getElementById('dxRnSheetRow').hidden && document.getElementById('dxRnSheet').checked;
+  const csv = !document.getElementById('dxRnCsvRow').hidden && document.getElementById('dxRnCsv').checked;
+
+  // 1. Rules, one per song. A play an earlier rule already fixed is matched
+  //    by what it originally said, so the old rule is replaced, not stacked.
+  const seen = new Set(), rules = [];
+  for (const p of plays) {
+    const o = p._orig || { artist: p.artist, title: p.title, album: rawAlbumOf(p) };
+    const k = JSON.stringify([o.artist, o.title, o.album]);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    rules.push({ match: { artist: o.artist, title: o.title, album: o.album }, replace: { artist: p.artist, title: p.title, album: newName } });
+  }
+  _saveRulesBulk(rules);
+
+  // 2. The plays here, and the Sheet's rows (the save line sends them as one trip)
+  for (const p of plays) {
+    if (toSheet) {
+      const nf = { artist: p.artist, title: p.title, album: newName };
+      const undo = _makePlaysUndo([p], nf, newName);
+      const ts = Math.floor(p.date.getTime() / 1000);
+      _enqueueSheetJob({
+        kind: 'row', undo, label: `${p.artist} — ${p.title}`, timeChanged: false,
+        payload: { originalTimestamp: ts, rowNumber: p._sheetRow, artist: p.artist, track: p.title, album: newName, timestamp: ts },
+      });
+    }
+    p.album = newName;
+    p._rsFrom = undefined; p._rsTo = undefined; p._dxFrom = undefined; p._dxTo = undefined;
+  }
+  if (toSheet) _enqueueSheetJob({ kind: 'rules' });
+  else if (typeof syncRulesToSheet === 'function') syncRulesToSheet();
+
+  // 3. A Deluxe mark (or a "not a deluxe") follows the new name
+  const oldK = releaseTypeKey(album, artist), newK = releaseTypeKey(newName, artist);
+  const rt = _rtMap();
+  if (rt[oldK]) {
+    const next = { ...rt };
+    const e = next[oldK];
+    delete next[oldK];
+    // Renamed to its own main album: nothing left to be a deluxe of
+    const isMain = e.t === 'deluxe' && e.m && e.m.toLowerCase() === newName.toLowerCase();
+    if (!isMain && !next[newK]) next[newK] = { ...e, n: newName };
+    _saveReleaseTypes(next);
+  }
+  const skip = _dxSkipMap();
+  if (skip[oldK]) { delete skip[oldK]; _dxSkipSave(skip); }
+
+  // 4. Count again, then run the finders over the new name
+  _playsVersion++;
+  _dxFindCache = null; _dxMainsCache = null; _akLcIdx = null;
+  if (typeof dcInvalidatePlayStamps === 'function') dcInvalidatePlayStamps();
+  _afterPlaysEdited();
+  if (csv) _dxDownloadCsv();
+  const still = dxFindCandidates().find(c => c.key === newK);
+  const marked = _rtMap()[newK] && _rtMap()[newK].t === 'deluxe';
+  _dxRenamed = still ? t('dxrn_done_still', { album: newName, main: still.main })
+    : marked ? t('dxrn_done_marked', { album: newName })
+    : t('dxrn_done_gone', { album: newName });
+  if (_dxFind) {
+    const picks = new Map(_dxFind.map(c => [c.key, c.pick]));
+    _dxFind = dxFindCandidates().map(c => ({ ...c, pick: picks.has(c.key) ? picks.get(c.key) : (c.key === newK ? true : c.pick) }));
+  }
+  closeDeluxeRename();
+  _dxFindRender();
+  if (typeof ruRenderRows === 'function') ruRenderRows();
+  if (!toSheet) setSyncStatus(t(plays.length === 1 ? 'raw_bulk_done_one' : 'raw_bulk_done', { n: plays.length.toLocaleString() }), 'ok', { toast: true });
+}
+let _dxRenamed = '';   // the line the window shows after a rename
+
+/* CSV users: every play, fixed, in the columns an upload takes (the same
+   file Raw Data's export makes), so the next upload is clean too. */
+function _dxDownloadCsv() {
+  const pad = n => String(n).padStart(2, '0');
+  const cell = v => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const when = d => { const x = tzDate(d); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`; };
+  const rows = ['Song Title,Artist,Album,Date and Time'];
+  for (const p of allPlays) { const a = rawAlbumOf(p); rows.push([cell(p.title), cell(p.artist), cell(a === '—' ? '' : a), when(p.date)].join(',')); }
+  const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `dankcharts-plays-${localDateStr(tzNow())}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// The Apply button: "Mark 3 as deluxes", or with nothing ticked "Save (none are deluxes)"
+function _dxApplyLabel(n) {
+  if (!n) return t('dxf_apply_zero');
+  return t(n === 1 ? 'dxf_apply_one' : 'dxf_apply_other', { n: n.toLocaleString() });
+}
+
+function dxFindToggle(i, on) {
+  if (!_dxFind || !_dxFind[i]) return;
+  _dxFind[i].pick = on;
+  const btn = document.getElementById('dxFindApplyBtn');
+  const n = _dxFind.filter(c => c.pick).length;
+  if (btn) btn.textContent = _dxApplyLabel(n);
+}
+
+function dxFindAll(on) {
+  if (!_dxFind) return;
+  // With a search typed, only the releases it shows
+  _dxFind.forEach(c => { if (_dxMatches(_dxQ(c.album, c.main, c.artist))) c.pick = on; });
+  _dxFindRender();
+}
+
+// What a row is searched by: the release, its album and the artist, lower case
+function _dxQ(album, main, artist) {
+  return [album, main, artist].join(' | ').toLowerCase();
+}
+// Every word typed must appear somewhere ("swift anthology" finds it)
+function _dxMatches(q) {
+  const words = _dxQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.every(w => q.includes(w));
+}
+
+function dxFindSearch(v) {
+  _dxQuery = String(v || '');
+  _dxApplySearch();
+}
+
+// Hides rows that don't match, and any group left empty
+function _dxApplySearch() {
+  const el = document.getElementById('dxFindBody');
+  if (!el) return;
+  let shown = 0;
+  el.querySelectorAll('.dxf-grp').forEach(g => {
+    let n = 0;
+    g.querySelectorAll('.dxf-row').forEach(r => {
+      const ok = _dxMatches(r.dataset.q || '');
+      r.hidden = !ok;
+      if (ok) n++;
+    });
+    g.hidden = !n;
+    shown += n;
+    // The group's count says how many the search shows ("1 / 3")
+    const cnt = g.querySelector('.rt-group-n');
+    if (cnt) {
+      if (!cnt.dataset.total) cnt.dataset.total = cnt.textContent;
+      cnt.textContent = _dxQuery.trim() ? n + ' / ' + cnt.dataset.total : cnt.dataset.total;
+    }
+  });
+  const none = el.querySelector('.dxf-nomatch');
+  if (none) none.hidden = !!shown || !_dxQuery.trim();
+}
+
+// "Ask again": off the "not deluxes" list, so it is found again
+function dxFindAskAgain(k) {
+  const skip = _dxSkipMap();
+  delete skip[k];
+  _dxSkipSave(skip);
+  _dxFind = dxFindCandidates().map(c => ({ ...c, pick: (_dxFind || []).find(o => o.key === c.key)?.pick ?? c.pick }));
+  _dxFindRender();
+  if (typeof ruRenderRows === 'function') ruRenderRows();
+}
+
+/* Apply: ticked → hand marks with their main album, unticked → the "not
+   deluxes" list. Anything that marks a deluxe shows the preview first. */
+function dxFindApply() {
+  if (!_dxFind || !_dxFind.length) return;
+  const picked = _dxFind.filter(c => c.pick);
+  const left = _dxFind.filter(c => !c.pick);
+  const next = { ..._rtMap() };
+  // f: when Find my deluxes made it, for the Marked tab (and Undo all)
+  const now = Date.now();
+  for (const c of picked) next[c.key] = { t: 'deluxe', s: 'user', a: c.artist, n: c.album, m: c.main, f: now };
+  const save = () => {
+    if (picked.length) _saveReleaseTypes(next);
+    if (left.length) {
+      const skip = _dxSkipMap();
+      for (const c of left) skip[c.key] = [c.album, c.artist];
+      _dxSkipSave(skip);
+    }
+    _dxFindCache = null;
+    _dxFindDone = picked.length;
+    _dxFind = dxFindCandidates().map(c => ({ ...c }));
+    _dxFindRender();
+    if (typeof renderReleaseTypesList === 'function') renderReleaseTypesList();
+    if (typeof ruRenderRows === 'function') ruRenderRows();
+    if (picked.length && typeof renderAll === 'function') renderAll();
+  };
+  if (!picked.length) { save(); return; }
+  rollupAskThenApply({
+    title: t(picked.length === 1 ? 'dxf_ask_title_one' : 'dxf_ask_title_other', { n: picked.length.toLocaleString() }),
+    warn: t('dxf_ask_warn', { mode: t('ru_opt_dlx_' + ((typeof ruCfg !== 'undefined' && ruCfg.deluxe) || 'own')) }),
+    tryIt: () => _dxSwapMarks(next),
+    apply: save
+  });
+}
+
+/* The line under the Deluxe card in Settings → Releases: how many are
+   waiting, and the button that opens the window. */
+function _dxFindCardHtml() {
+  if (!allPlays || !allPlays.length) return '';
+  const n = dxFindCandidates().length;
+  return `<div class="dxf-cta">
+      <span class="dxf-cta-t">${esc(n ? t(n === 1 ? 'dxf_cta_one' : 'dxf_cta_other', { n: n.toLocaleString() }) : t('dxf_cta_none'))}</span>
+      <button type="button" class="dc-btn ${n ? 'dc-btn-main' : 'dc-btn-normal'} dc-btn-sm" onclick="openDeluxeFind()">${esc(t('dxf_cta_btn'))}</button>
+    </div>`;
+}
+
 /* "Only its new songs" (switch 6): a deluxe's plays of songs that are also
    on its main album MOVE to the main album before keys are built, so the
    deluxe keeps only its bonus songs. Renames in memory only (rawAlbumOf
@@ -9429,7 +10124,9 @@ const RU_ROWS = [
   { key: 'deluxe', label: 'ru_row_deluxe', note: 'ru_row_deluxe_note',
     opts: [['own', 'ru_opt_dlx_own'], ['all', 'ru_opt_dlx_all'], ['new', 'ru_opt_dlx_new'], ['merge', 'ru_opt_dlx_merge']],
     warn: { all: 'ru_warn_dlx_all', new: 'ru_warn_dlx_new', merge: 'ru_warn_dlx_merge' },
-    warnIf: { all: () => releaseSeparation.deluxe === 'with' ? 'ru_warn_dlx_all_with' : null } },
+    warnIf: { all: () => releaseSeparation.deluxe === 'with' ? 'ru_warn_dlx_all_with' : null },
+    // "Find my deluxes": the unmarked deluxes already in the history
+    extra: () => _dxFindCardHtml() },
   { key: 'perSong', label: 'ru_row_persong', note: 'ru_row_persong_note',
     opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_pick' } },
   // With "Albums share with each other: All albums" every album gets them,
@@ -9528,6 +10225,7 @@ function _ruCardHtml(r) {
       </div>
       <div class="dc-seg rt-sep-seg" role="group" aria-label="${esc(t(r.label))}">${btns}</div>
       ${w ? `<p class="ru-row-warn" role="note"><span aria-hidden="true">⚠</span> ${esc(t(w))}</p>` : ''}
+      ${r.extra ? r.extra() : ''}
       <details class="ru-card-more"><summary>${esc(t('ru_more'))}</summary><p>${esc(t(note))}</p></details>
     </div>`;
 }
@@ -9630,6 +10328,8 @@ let _ruDefaultsTimer = null;
 function dcRollupDefaultsCheck() {
   clearTimeout(_ruDefaultsTimer);
   _ruDefaultsTimer = setTimeout(_ruDefaultsDecide, 4000);
+  // Once per account: "some albums look like deluxes" (Find my deluxes)
+  if (typeof ntDeluxeFindCheck === 'function') ntDeluxeFindCheck();
 }
 
 function _ruDefaultsDecide() {

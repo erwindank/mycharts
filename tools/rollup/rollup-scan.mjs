@@ -37,6 +37,9 @@ export const OWN_PLAYS = {
   // The helper's own workings, and code that files or stores releases
   'app.js:_ruBuild': 'the helper itself: works out which releases each play also counts for',
   'app.js:deluxeSuggestMain': 'finds which album a release looks like a deluxe of, from the songs each release really has',
+  'app.js:_dxMainsByCredit': 'Find my deluxes album picker: orders the artist albums by their own plays, a menu order, not a count anyone reads',
+  'app.js:dxRenameSave': 'Fix the name: picks the plays carrying one raw album name to rename them, not a count',
+  'app.js:dxFindCandidates': 'Find my deluxes: the same song test as deluxeSuggestMain for every release at once, from the songs each release really has',
   'app.js:_dxIndex': 'the deluxe move ("Only its new songs"): needs the real songs of the main album before anything is renamed',
   'app.js:stampPlays': 'files each play under its release (keys, compilations), counts nothing',
   'app.js:jointAlbumSuggestions': 'spots joint albums from who is credited, counts nothing per album',

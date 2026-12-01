@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Find the deluxe editions already in your history":
+    ["Encontra as edições deluxe que já estão no teu histórico",
+     "As edições deluxe que ouviste antes de as poderes marcar ainda contavam como álbuns normais. Definições → Lançamentos → o cartão Deluxe diz agora quantos lançamentos parecem deluxe, e Encontrar as minhas deluxe mostra cada um com o álbum a que pertence: os que têm nome de deluxe já vêm marcados, os que só partilham a maioria das músicas começam por marcar. Nada muda até carregares no botão, e antes vês o que mudaria. Os que ficarem por marcar não voltam a ser sugeridos (podes recuperá-los). O separador Marcadas mostra cada deluxe, onde podes mudar o álbum a que pertence ou desfazer a marca, e Corrigir o nome muda o nome de um lançamento que só parecia deluxe por causa de um erro nos teus dados."],
   "Theme previews and friendlier backups":
     ["Pré-visualizações de temas e cópias de segurança mais claras",
      "Em Definições → Perfil, cada tema é agora uma pequena imagem do site nas suas cores, com o escuro por cima do claro em cada cor. As cópias de segurança mostram um emoji para cada tipo de cópia, os botões estão mais claros, e restaurar uma cópia pergunta na janela do próprio site em vez de um aviso do navegador."],

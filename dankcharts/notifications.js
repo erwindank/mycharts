@@ -109,6 +109,20 @@ const NT_KINDS = {
   // see ntRollupSoonCheck. 'rollup_live' (2026-11-30): it's here, see
   // ntRollupLiveCheck.
   notice: { emoji: '📣', cat: 'news', text: p => t('nt_notice_' + p.key) },
+  /* Find my deluxes (2026-11-30): deluxe editions in the history that aren't
+     marked yet. Its own kind, not a 'notice' — it is about the user's own
+     records, so it names them: the first find and its album in the text, the
+     rest under "See all" (p.items: [{ nm, ar, mn }], deluxe / artist / main
+     album, kept to NT_DX_MAX). The tile is a drawn deluxe sleeve
+     (_ntDeluxeTile), not an emoji. p.n = how many were found. */
+  dx_find: { emoji: () => _ntDeluxeTile(), cat: 'releases', text: p => {
+    const it = (p.items && p.items[0]) || null;
+    if (!it) return t('nt_dx_find_plain');
+    const n = Math.max(p.n || 0, p.items.length);
+    return n > 1
+      ? t('nt_dx_find_other', { album: it.nm, main: it.mn, more: (n - 1).toLocaleString() })
+      : t('nt_dx_find_one', { album: it.nm, main: it.mn });
+  } },
   // Rating fun (ratefun.js): the daily rating streak is at risk tonight (p.n days, p.left to go)
   rt_streak: { emoji: '🔥', cat: 'ratings', text: p => t('nt_rt_streak', { n: p.n, left: p.left }) },
   // A well-timed "ready to rate it?" (ratefun.js): p.why 'no1' (a song is #1
@@ -235,6 +249,35 @@ const NT_SEAL_EDGE = (() => {
   }
   return pts.join(' ');
 })();
+/* The Find my deluxes tile: a deluxe edition drawn as a record — the plain
+   album's sleeve behind, the gold-foil deluxe sleeve in front with its vinyl
+   sliding out, and a sparkle. Same gradient ids every time (one per page). */
+function _ntDeluxeTile() {
+  return `<svg class="nt-dx-art" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">` +
+    `<defs>` +
+    `<linearGradient id="ntDx-foil" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#e8bf57"/><stop offset=".62" stop-color="#b8862a"/><stop offset="1" stop-color="#f2d27a"/>` +
+    `</linearGradient>` +
+    `<radialGradient id="ntDx-vinyl" cx=".5" cy=".5" r=".5">` +
+    `<stop offset="0" stop-color="#2a2a33"/><stop offset="1" stop-color="#0c0c10"/>` +
+    `</radialGradient>` +
+    `</defs>` +
+    // The plain album, behind
+    `<rect x="1.5" y="3" width="17" height="17" rx="2.2" class="nt-dx-back"/>` +
+    // The vinyl sliding out of the deluxe sleeve
+    `<circle cx="21.5" cy="17.5" r="8.6" fill="url(#ntDx-vinyl)"/>` +
+    `<circle cx="21.5" cy="17.5" r="6.4" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width=".6"/>` +
+    `<circle cx="21.5" cy="17.5" r="4.6" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width=".6"/>` +
+    `<circle cx="21.5" cy="17.5" r="2.6" fill="#e8bf57"/><circle cx="21.5" cy="17.5" r=".8" fill="#0c0c10"/>` +
+    // The deluxe sleeve: gold foil with a sheen and an inner frame
+    `<rect x="4.5" y="8.5" width="17" height="17" rx="2.2" fill="url(#ntDx-foil)"/>` +
+    `<path d="M4.5 19 L15 8.5 L19 8.5 L4.5 23 Z" fill="#fff" opacity=".32"/>` +
+    `<rect x="6.3" y="10.3" width="13.4" height="13.4" rx="1.2" fill="none" stroke="#7a5414" stroke-opacity=".55" stroke-width=".7"/>` +
+    // A sparkle above
+    `<path d="M27.5 2.2 L28.4 5.1 L31.3 6 L28.4 6.9 L27.5 9.8 L26.6 6.9 L23.7 6 L26.6 5.1 Z" fill="#fff3c4"/>` +
+    `</svg>`;
+}
+
 function _ntSealHtml(k, p) {
   if (k.cat !== 'cert') return '';
   const tier = NT_SEAL_METAL[p.tier] ? p.tier : 'gold';
@@ -288,6 +331,8 @@ function _ntGroupOf(ms) {
 function _ntRenderList() {
   const body = document.getElementById('ntBody');
   if (!body) return;
+  // An old deluxe notice is frozen into a dx_find first; that change draws the list itself
+  if (!_ntDxMigrating && ntItems.some(_ntIsOldDx) && typeof allPlays !== 'undefined' && allPlays.length) { _ntDxMigrate(); return; }
   const unread = _ntUnread();
   const sub = document.getElementById('ntSub');
   if (sub) sub.textContent = ntItems.length ? (unread ? t('nt_sub', { n: unread }) : t('nt_caught_up')) : '';
@@ -317,6 +362,7 @@ function _ntRenderList() {
   }
   let group = null, i = 0;
   list.forEach(x => {
+    x = _ntUpgrade(x);
     const k = NT_KINDS[x.kind];
     if (!k) return;
     const g = _ntGroupOf(x.at);
@@ -355,6 +401,7 @@ function _ntRenderList() {
    posted before 2026-11-09, which didn't keep their lists. */
 function _ntListHtml(x) {
   const items = x.p && Array.isArray(x.p.items) ? x.p.items : null;
+  if (x.kind === 'dx_find') return _ntDxListHtml(x, items);
   if (!items || items.length < 2) return '';
   const open = _ntOpenLists.has(x.id);
   // More lists changed than were kept (NT_REC_LIST_MAX): say how many aren't shown
@@ -381,6 +428,66 @@ function _ntListHtml(x) {
 }
 
 // Opens or closes one notification's breakdown
+/* Find my deluxes notifications posted before 2026-11-30 evening were a plain
+   'notice' (key 'deluxe_find') under News, and kept no list. They become a
+   real dx_find ONCE (_ntDxMigrate, saved to the account), so the text and
+   list stay as they were from then on and don't change after the user marks
+   things (user, 2026-11-30). Until the plays are in to fill the list, the
+   old one is drawn with the plain text. */
+const _ntIsOldDx = x => x && x.kind === 'notice' && x.p && x.p.key === 'deluxe_find';
+function _ntUpgrade(x) {
+  return _ntIsOldDx(x) ? Object.assign({}, x, { kind: 'dx_find', p: {} }) : x;
+}
+
+let _ntDxMigrating = false;
+function _ntDxMigrate() {
+  if (_ntDxMigrating || !ntItems.some(_ntIsOldDx)) return;
+  if (typeof allPlays === 'undefined' || !allPlays.length || typeof dxFindCandidates !== 'function') return;
+  /* What it was about: the deluxes still unmarked, and the ones already
+     marked by hand since (so marking them first doesn't empty it). Worked
+     out once here, then the same frozen copy goes to every saved item. */
+  const items = [];
+  const rt = typeof _rtMap === 'function' ? _rtMap() : {};
+  for (const k in rt) {
+    const e = rt[k];
+    if (!e || e.t !== 'deluxe' || !e.n || !e.a) continue;
+    const main = typeof deluxeMainKeyOf === 'function' ? deluxeMainKeyOf(e.n + '|||' + e.a) : null;
+    if (main) items.push({ nm: e.n, ar: e.a, mn: main.slice(0, main.lastIndexOf('|||')) });
+  }
+  for (const c of dxFindCandidates()) items.push({ nm: c.album, ar: c.artist, mn: c.main });
+  const p = { n: items.length, items: items.slice(0, NT_DX_MAX) };
+  const fix = list => list.map(x => _ntIsOldDx(x) ? Object.assign({}, x, { kind: 'dx_find', p }) : x);
+  _ntDxMigrating = true;
+  _ntChange(fix).finally(() => { _ntDxMigrating = false; });
+}
+
+// What a dx_find notification keeps: how many, and the first few by name
+const NT_DX_MAX = 12;
+function _ntDxParams() {
+  const all = typeof dxFindCandidates === 'function' ? dxFindCandidates() : [];
+  return { n: all.length, items: all.slice(0, NT_DX_MAX).map(c => ({ nm: c.album, ar: c.artist, mn: c.main })) };
+}
+
+/* "See all N" under a Find my deluxes notification: each deluxe with the
+   album it belongs to. Any line opens the Find my deluxes window. */
+function _ntDxListHtml(x, items) {
+  if (!items || items.length < 2) return '';
+  const open = _ntOpenLists.has(x.id);
+  const total = Math.max(items.length, x.p.n || 0);
+  let h = `<button type="button" class="nt-more" aria-expanded="${open}" onclick="ntToggleList('${esc(x.id)}')">` +
+    `${esc(open ? t('nt_list_hide') : t('nt_list_show', { n: total }))}<span class="nt-more-chev" aria-hidden="true">▾</span></button>`;
+  if (!open) return h;
+  h += `<div class="nt-sub" role="list">`;
+  items.forEach((it, i) => {
+    h += `<button type="button" role="listitem" class="nt-sub-row" onclick="ntOpenListItem('${esc(x.id)}',${i})">` +
+      `<span class="nt-sub-text"><span class="nt-sub-title">${esc(it.nm)}</span>` +
+      `<span class="nt-sub-who">${esc(t('dxf_of', { album: it.mn }))} · ${esc(it.ar)}</span></span>` +
+      `<span class="nt-sub-go" aria-hidden="true">›</span></button>`;
+  });
+  if (total > items.length) h += `<div class="nt-sub-more">${esc(t('nt_list_rest', { n: total - items.length }))}</div>`;
+  return h + `</div>`;
+}
+
 function ntToggleList(id) {
   if (_ntOpenLists.has(id)) _ntOpenLists.delete(id); else _ntOpenLists.add(id);
   _ntRenderList();
@@ -388,11 +495,14 @@ function ntToggleList(id) {
 
 // One line of a breakdown was clicked: mark the notification read and open that list
 function ntOpenListItem(id, i) {
-  const x = ntItems.find(n => n.id === id);
+  const found = ntItems.find(n => n.id === id);
+  const x = found && _ntUpgrade(found);
   const it = x && x.p && x.p.items && x.p.items[i];
   if (!it) return;
   if (!x.read) _ntChange(list => list.map(n => n.id === id ? Object.assign({}, n, { read: true }) : n));
   ntClose();
+  // A deluxe line opens Find my deluxes, where it can be ticked
+  if (x.kind === 'dx_find') { ntFollow({ tab: 'deluxefind' }); return; }
   ntFollow({ tab: 'records', view: it.v, title: it.ti, nth: it.nth });
 }
 
@@ -465,6 +575,8 @@ function ntFollow(link) {
     setTimeout(() => { if (window.dcGuide && window.dcGuide.open) window.dcGuide.open(link.lesson); }, 600);
     return;
   }
+  // Find my deluxes (app.js openDeluxeFind), from the 'deluxe_find' notice
+  if (link.tab === 'deluxefind') { if (typeof openDeluxeFind === 'function') openDeluxeFind(); return; }
   // A playlist: open it (app.js handles one deleted or renamed since)
   if (link.tab === 'playlists' && link.playlist) { dcPlOpenByName(link.playlist, false); return; }
   // A month's Soundtrack
@@ -1262,53 +1374,87 @@ async function _ntRollupSoon(tries) {
   }
 }
 
-/* ─── Album counting is live (ALBUM-ROLLUP-PLAN step 13) ─────────────────
-   For a current user whose new switches just started at the Billboard
-   settings (app.js _ruDefaultsDecide): the update window (ruLiveWindowOpen)
-   on the device that made the change, and — signed in — one Notifications
-   line (kind 'notice', key 'rollup_live') that opens the Charts Guide
-   lesson. Once per account (notifyState.notices.rollupLive), waiting for a
-   free screen like the "coming soon" notice above. */
-let _ntLiveTimer = null;
-let _ntLiveBusy = false;
-
-function ntRollupLiveCheck() {
-  clearTimeout(_ntLiveTimer);
-  _ntLiveTimer = setTimeout(() => _ntRollupLive(0), NT_SOON_WAIT);
-}
-
-async function _ntRollupLive(tries) {
-  let pending = false;
-  try { pending = !!localStorage.getItem('dc_rollup_live'); } catch (e) {}
-  const signedIn = typeof dcIsSignedIn === 'function' && dcIsSignedIn();
-  if (_ntLiveBusy || (!pending && !signedIn)) return;
-  if (pending && _ntSoonBlocked()) {
-    if (tries < NT_SOON_TRIES) _ntLiveTimer = setTimeout(() => _ntRollupLive(tries + 1), NT_SOON_RETRY);
-    return;
-  }
-  _ntLiveBusy = true;
-  try {
-    let show = pending;
-    if (signedIn) {
-      const res = await dcUpdateNotifyState(cur => {
-        const notices = cur.notices || {};
-        if (notices.rollupLive) return { state: null, out: 'done' };
-        // Only accounts that went through the switch-over hear about it
-        let kept = false;
-        try { kept = localStorage.getItem('dc_rollup_defaults') === '1:kept'; } catch (e) {}
-        if (!kept) return { state: null, out: 'skip' };
-        return { state: Object.assign({}, cur, { notices: Object.assign({}, notices, { rollupLive: Date.now() }) }), out: 'tell' };
-      });
-      if (res === 'done') show = false;   // told on another device already
-      else if (res === 'tell') dcNotify({ kind: 'notice', key: 'rollup_live', once: 'notice_rollup_live', link: { tab: 'chartsguide', lesson: 'releases' } });
-    }
-    try { localStorage.removeItem('dc_rollup_live'); } catch (e) {}
-    if (show && typeof ruLiveWindowOpen === 'function') ruLiveWindowOpen();
-  } finally {
-    _ntLiveBusy = false;
-  }
-}
-
+/* ─── Album counting is live (ALBUM-ROLLUP-PLAN step 13) ─────────────────
+   For a current user whose new switches just started at the Billboard
+   settings (app.js _ruDefaultsDecide): the update window (ruLiveWindowOpen)
+   on the device that made the change, and — signed in — one Notifications
+   line (kind 'notice', key 'rollup_live') that opens the Charts Guide
+   lesson. Once per account (notifyState.notices.rollupLive), waiting for a
+   free screen like the "coming soon" notice above. */
+let _ntLiveTimer = null;
+let _ntLiveBusy = false;
+
+function ntRollupLiveCheck() {
+  clearTimeout(_ntLiveTimer);
+  _ntLiveTimer = setTimeout(() => _ntRollupLive(0), NT_SOON_WAIT);
+}
+
+async function _ntRollupLive(tries) {
+  let pending = false;
+  try { pending = !!localStorage.getItem('dc_rollup_live'); } catch (e) {}
+  const signedIn = typeof dcIsSignedIn === 'function' && dcIsSignedIn();
+  if (_ntLiveBusy || (!pending && !signedIn)) return;
+  if (pending && _ntSoonBlocked()) {
+    if (tries < NT_SOON_TRIES) _ntLiveTimer = setTimeout(() => _ntRollupLive(tries + 1), NT_SOON_RETRY);
+    return;
+  }
+  _ntLiveBusy = true;
+  try {
+    let show = pending;
+    if (signedIn) {
+      const res = await dcUpdateNotifyState(cur => {
+        const notices = cur.notices || {};
+        if (notices.rollupLive) return { state: null, out: 'done' };
+        // Only accounts that went through the switch-over hear about it
+        let kept = false;
+        try { kept = localStorage.getItem('dc_rollup_defaults') === '1:kept'; } catch (e) {}
+        if (!kept) return { state: null, out: 'skip' };
+        return { state: Object.assign({}, cur, { notices: Object.assign({}, notices, { rollupLive: Date.now() }) }), out: 'tell' };
+      });
+      if (res === 'done') show = false;   // told on another device already
+      else if (res === 'tell') dcNotify({ kind: 'notice', key: 'rollup_live', once: 'notice_rollup_live', link: { tab: 'chartsguide', lesson: 'releases' } });
+    }
+    try { localStorage.removeItem('dc_rollup_live'); } catch (e) {}
+    if (show && typeof ruLiveWindowOpen === 'function') ruLiveWindowOpen();
+  } finally {
+    _ntLiveBusy = false;
+  }
+}
+
+/* ─── Find my deluxes (2026-11-30) ────────────────────────────────────────
+   One Notifications line per account (notifyState.notices.deluxeFind) when
+   the library holds unmarked releases that look like deluxes (app.js
+   dxFindCandidates). Asked a while after the plays are in, so the count
+   never slows the first screen. Nothing found → nothing written, so it can
+   still be told later when a deluxe turns up. Signed out: the Deluxe card in
+   Settings → Releases says the same. */
+let _ntDxTimer = null;
+let _ntDxBusy = false;
+
+function ntDeluxeFindCheck() {
+  clearTimeout(_ntDxTimer);
+  _ntDxTimer = setTimeout(_ntDeluxeFind, 30000);
+}
+
+async function _ntDeluxeFind() {
+  if (_ntDxBusy || typeof dcIsSignedIn !== 'function' || !dcIsSignedIn()) return;
+  if (typeof _ntOwnLibrary === 'function' && !_ntOwnLibrary()) return;   // demo / empty
+  if (typeof dxFindCandidates !== 'function' || !dxFindCandidates().length) return;
+  _ntDxBusy = true;
+  try {
+    const res = await dcUpdateNotifyState(cur => {
+      const notices = cur.notices || {};
+      if (notices.deluxeFind) return { state: null, out: 'done' };
+      return { state: Object.assign({}, cur, { notices: Object.assign({}, notices, { deluxeFind: Date.now() }) }), out: 'tell' };
+    });
+    if (res === 'tell') dcNotify({ kind: 'dx_find', ..._ntDxParams(), once: 'dx_find', link: { tab: 'deluxefind' } });
+  } catch (e) {
+    // A failed write only means it is asked again on the next visit
+  } finally {
+    _ntDxBusy = false;
+  }
+}
+
 function ntSoonOpen() {
   const m = document.getElementById('ntSoonModal');
   if (!m) return;

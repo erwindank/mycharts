@@ -54812,3 +54812,86 @@ button.sx-peer { cursor: pointer; }
   .rs-flows path { animation: none; }
   .rs-pop, .gd-rs-sw.flash { animation: none; }
 }
+
+/* ─── Find my deluxes (app.js _dxFindCardHtml / #dxFindModal, 2026-11-30) ───
+   The line under the Deluxe card: how many unmarked deluxes are waiting,
+   and the button that opens the window. A soft accent tint, so it reads as
+   "something to look at" without shouting like a warning. */
+.ru-card > .dxf-cta { flex: 1 1 100%; }
+.dxf-cta {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px 12px; padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.dxf-cta-t { flex: 1 1 200px; font-size: var(--fs-xs); line-height: 1.45; color: var(--text2); }
+/* The one line under each group in the window saying why it is ticked or not */
+.dxf-lead { margin: 2px 0 6px; font-size: var(--fs-xs); line-height: 1.45; color: var(--text3); }
+.dxf-row .rt-row-artist { white-space: normal; }
+
+/* ─── Find my deluxes notification (notifications.js dx_find, 2026-11-30) ───
+   Its own "Releases" kind, not News: a deluxe edition is the special version
+   of a record, so the tile is a drawn gold-foil sleeve with its vinyl out
+   (_ntDeluxeTile) on a deep plum-to-gold card, and the label is gold. */
+.nt-tone-releases { --nt-tone: #e0b44f; }
+.nt-tone-releases .nt-tile {
+  background:
+    radial-gradient(120% 90% at 85% 10%, color-mix(in srgb, #e0b44f 38%, transparent) 0%, transparent 60%),
+    linear-gradient(150deg, #3a2357 0%, #1c1430 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e0b44f 45%, transparent), 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.nt-dx-art { display: block; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45)); }
+.nt-dx-back { fill: #8b6fc0; opacity: 0.75; }
+/* Light themes: the gold label needs to be darker to read on white */
+body[class*="-light"] .nt-tone-releases .nt-cat { color: #9a6a12; }
+
+/* Find my deluxes: the search box over the list */
+.dxf-search { width: 100%; margin: 0 0 10px; }
+.dxf-row[hidden], .dxf-grp[hidden] { display: none; }
+
+/* Find my deluxes: the two tabs (To look at / Marked) and the album picker
+   on each row ("deluxe of [Album ▾]") */
+.dxf-tabs { display: flex; gap: 18px; margin: 0 0 12px; border-bottom: 1px solid var(--border); }
+.dxf-tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: var(--text3); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+}
+.dxf-tab:hover { color: var(--text); }
+.dxf-tab.is-on { color: var(--text); border-bottom-color: var(--accent); }
+.dxf-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.dxf-of { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dxf-main-sel {
+  max-width: min(260px, 100%);
+  padding: 2px 8px; border-radius: 6px;
+  border: 1px solid var(--border); background-color: var(--bg2); color: var(--text);
+  font: inherit; font-size: var(--fs-xs); cursor: pointer;
+}
+.dxf-main-sel:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.dxf-main-sel:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dxf-row label.rt-row-album { cursor: pointer; }
+.dxf-marked { align-items: center; }
+.dxf-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Find my deluxes → Fix the name (app.js openDeluxeRename). The Fix button
+   on each row stays quiet until hovered; the window reuses the edit window's
+   .ed-* look, plus a short "where it gets fixed" list per data source. */
+.dxf-fix, .dxf-acts .dc-btn { flex-shrink: 0; }
+.dxf-acts { display: flex; gap: 4px; flex-shrink: 0; }
+.dxf-fix { margin-left: auto; color: var(--text3); }
+.dxf-row:hover .dxf-fix, .dxf-fix:focus-visible { color: var(--text); }
+.dxrn-use { margin: -4px 0 10px; }
+.dxrn-use[hidden] { display: none; }
+.dxrn-join {
+  margin: 0 0 10px; padding: 7px 10px; border-radius: 8px;
+  font-size: var(--fs-xs); line-height: 1.45; color: var(--text2);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.dxrn-where { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.dxrn-where-h { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); }
+.dxrn-line { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--text2); }
+.dxrn-line[hidden] { display: none; }
+.dxrn-line > span:first-child[aria-hidden] { color: var(--accent); font-weight: 700; }
+.dxrn-line a { color: var(--accent); }
+.dxrn-check { cursor: pointer; }
+.dxrn-check input { margin-top: 2px; flex-shrink: 0; }

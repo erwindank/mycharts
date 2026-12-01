@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 541;
+const DC_CL_I18N_V = 543;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -514,6 +514,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-11-30', t: 'feature', a: 'settings',
+    title: "Find the deluxe editions already in your history",
+    detail: "Deluxe editions you played before they could be marked still counted as plain albums. Settings → Releases → the Deluxe card now says how many releases look like a deluxe, and Find my deluxes lists them with the album each one belongs to: the ones named like a deluxe are ticked for you, the ones that only share most songs start unticked. Nothing changes until you press the button, and you see what would move first. The ones you leave unticked aren't suggested again (you can bring them back). A Marked tab lists every deluxe, where you can change which album it belongs to or undo the mark, and Fix the name renames a release that only looked like a deluxe because of a typo in your data." },
   { d: '2026-11-30', t: 'change', a: 'settings',
     title: "Theme previews and friendlier backups",
     detail: "In Settings → Profile, each theme is now a tiny picture of the site in its colours, with dark above light for every colour. Backups show an emoji for each kind of copy, the buttons are clearer, and restoring a backup asks in the site’s own window instead of a browser pop-up." },
