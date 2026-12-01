@@ -27,7 +27,7 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1175">
+  <link rel="stylesheet" href="style.css?v=1176">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=6">
   <!-- All scripts are deferred so the page paints without waiting on them.
@@ -5929,15 +5929,16 @@ function deleteGenreTriggers() {
            data source here: it powers scrobbling and the live ON AIR bar, both of
            which work whatever your charts are built from. Sheets and CSV users need
            to be able to reach this, so it must not be gated behind the Last.fm card. -->
-      <!-- 2026-11-30 look: the account is one card. The 📡 tile turns green
-           once connected (CSS :has(.lfm-auth-dot.connected)); the status line
+      <!-- 2026-11-30 look: the account is one card. The tile shows Last.fm's
+           logo (white on Last.fm red); the green dot says connected; the status line
            sits under the name, the buttons on the right, and the custom API
            keys fold under a small "How it works"-style link. Every id that
            updateLfmAuthStatus() / setLfmHint() fills is unchanged. -->
       <div class="lfm-auth-section" id="lfmAccountSection">
         <div class="ru-card lfm-card">
           <div class="ru-card-head">
-            <span class="ru-card-emo lfm-card-emo" aria-hidden="true">📡</span>
+            <!-- Last.fm's own logo (same path as _ST_AM_LF_SVG in app.js), white on Last.fm red -->
+            <span class="ru-card-emo lfm-card-emo" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M10.6 17.2l-.8-2.2s-1.3 1.5-3.3 1.5c-1.8 0-3-1.5-3-4 0-3.2 1.6-4.3 3.2-4.3 2.3 0 3 1.5 3.6 3.4l.8 2.6c.8 2.4 2.3 4.4 6.8 4.4 3.2 0 5.4-1 5.4-3.6 0-2.1-1.2-3.2-3.4-3.7l-1.6-.4c-1.1-.2-1.4-.7-1.4-1.4 0-.9.7-1.4 1.8-1.4 1.2 0 1.9.5 2 1.5l2.6-.3c-.2-2.3-1.8-3.3-4.4-3.3-2.3 0-4.5.9-4.5 3.6 0 1.7.8 2.8 2.9 3.3l1.7.4c1.3.3 1.7.8 1.7 1.5 0 .9-.9 1.3-2.6 1.3-2.5 0-3.6-1.3-4.2-3.2l-.8-2.6C12.4 7.4 10.9 6 7.6 6 4 6 .8 8.3.8 12.6c0 4.1 2.1 6.4 5.9 6.4 3.1 0 3.9-1.8 3.9-1.8z"/></svg></span>
             <span class="ru-card-txt">
               <span class="lfm-auth-divider rt-sep-label" data-i18n-html="set_lfm_account">Last.fm Account <span class="lfm-optional">(optional)</span></span>
               <span id="lfmAuthStatus" class="lfm-auth-status"><span class="lfm-auth-dot"></span> Not connected</span>
