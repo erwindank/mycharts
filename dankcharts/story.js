@@ -337,25 +337,35 @@
     // The best fit comes first and is the default (a smart pick); the Share
     // panel offers the rest or your own words, remembered per period
     // (sfTitleKey). Song-name and "song & mood word" titles were dropped.
+    // 2026-12-01 redo: the user found the first set ("Ride or Die", "<artist>,
+    // Mostly", the album name …) flat. Now: short, punchy poster names, some
+    // built from the period's own numbers ("212 Hours", "The Becky Hill Era").
+    // Album / song names and "Starring …" are gone on purpose.
     const lead = D.topArtists[0][0];
-    const fits = { replay: 'replay', loyal: 'mostly', explorer: 'explorer' };
-    const smart = fits[kind] || (time !== 'day' ? time : D.topAlbums.length ? 'album' : 'mixer');
+    const hours = Math.round(D.minutes / 60);
+    const loud = D.days && plays.length / D.days >= 40;          // 40+ plays a day on average
+    const fits = { replay: 'replay', loyal: 'era', explorer: 'explorer' };
+    const smart = fits[kind] || (time !== 'day' ? time : loud ? 'loud' : hours >= 10 ? 'hours' : 'mixer');
     const all = [
-      { k: 'replay', text: t('sf_t_replay') }, { k: 'mostly', text: t('sf_t_mostly', { a: lead }) },
-      { k: 'explorer', text: t('sf_t_explorer') }, { k: 'loyal', text: t('sf_t_loyal') },
+      { k: 'era', text: t('sf_t_era', { a: lead }) },
+      ...(hours >= 10 ? [{ k: 'hours', text: t('sf_t_hours', { n: fmt(hours) }) }] : []),
+      { k: 'main', text: t('sf_t_main') },
+      { k: 'replay', text: t('sf_t_replay') }, { k: 'loyal', text: t('sf_t_loyal') },
+      { k: 'explorer', text: t('sf_t_explorer') },
       ...(time !== 'day' ? [{ k: time, text: t('sf_t_' + time) }] : []),
-      ...(D.topAlbums.length ? [{ k: 'album', text: D.topAlbums[0][0] }] : []),
-      { k: 'starring', text: t('sf_t_starring', { a: lead }) }, { k: 'mixer', text: t('sf_t_mixer') },
+      ...(loud ? [{ k: 'loud', text: t('sf_t_loud') }] : []),
+      { k: 'mixer', text: t('sf_t_mixer') },
     ];
-    // the smart pick, then the ones that fit this listener, then the twists
-    const fitting = new Set([smart, kind === 'loyal' ? 'loyal' : kind, time, 'album', 'mostly', 'starring']);
-    D.titles = [all.find(x => x.k === smart) || all[all.length - 1], ...all.filter(x => x.k !== smart && fitting.has(x.k))].slice(0, 5);
+    // the smart pick, then the ones built from this period, then what fits this listener
+    const fitting = new Set([smart, 'era', 'hours', 'main', kind, time, 'loud']);
+    D.titles = [all.find(x => x.k === smart) || all[all.length - 1], ...all.filter(x => x.k !== smart && fitting.has(x.k))].slice(0, 6);
     let pick = null; try { pick = JSON.parse(localStorage.getItem(sfTitleKey(D)) || 'null'); } catch (e) {}
     D.titleKind = pick && (pick.k === 'custom' ? pick.text : D.titles.some(x => x.k === pick.k)) ? pick.k : D.titles[0].k;
     D.titleCustom = pick && pick.k === 'custom' ? String(pick.text || '').slice(0, 60) : '';
     D.film = {
       title: D.titleKind === 'custom' ? D.titleCustom : D.titles.find(x => x.k === D.titleKind).text,
-      tagline: t('sf_tagline_' + per, { p: D.label }),
+      // the cover's bottom line: the period in numbers, not another "every song of your …"
+      tagline: t('sf_cover_stats', { n: fmt(plays.length), s: fmt(D.songs), d: fmt(D.days || 1) }),
     };
     return D;
   }
@@ -667,10 +677,12 @@
       });
       const gr = g.createLinearGradient(0, 760, 0, H); gr.addColorStop(0, 'rgba(10,10,16,0)'); gr.addColorStop(0.4, 'rgba(10,10,16,.9)'); gr.addColorStop(1, '#0a0a10');
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      T(g, (D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })).toUpperCase(), 540, 1150, { size: 32, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.0), c: 'rgba(255,255,255,.75)', maxW: 960, lines: 2 });
+      // each thing said once (2026-12-01): who + when on top, the name big,
+      // "the original soundtrack" in gold, then the period in numbers
+      T(g, (D.name ? D.name + '  ·  ' + D.label : D.label).toUpperCase(), 540, 1150, { size: 32, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.0), c: 'rgba(255,255,255,.75)', maxW: 960, lines: 2 });
       T(g, D.film.title, 540, 1330, { size: fit(g, D.film.title, 150, 940, 800), w: 800, align: 'center', a: ap(tt, 1.2, 0.7), maxW: 960 });
-      T(g, t('sf_ost', { p: D.label }).toUpperCase(), 540, 1440, { size: 34, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.4), c: '#ffbb33', maxW: 960 });
-      T(g, D.film.tagline, 540, 1570, { size: 46, w: 400, f: F.s, align: 'center', a: ap(tt, 1.6), c: 'rgba(255,255,255,.8)', maxW: 860 });
+      T(g, t('sf_ost_plain').toUpperCase(), 540, 1440, { size: 34, w: 600, f: F.m, ls: '6px', align: 'center', a: ap(tt, 1.4), c: '#ffbb33', maxW: 960 });
+      T(g, D.film.tagline, 540, 1570, { size: 46, w: 600, f: F.s, align: 'center', a: ap(tt, 1.6), c: 'rgba(255,255,255,.85)', maxW: 900 });
       g.save(); g.globalAlpha = ap(tt, 1.8) * 0.7; drawWordmark(g, 540, 1780, 44, 1, true); g.restore();
       vignette(g); grain(g, tt);
     }, { best: true, track: false });
