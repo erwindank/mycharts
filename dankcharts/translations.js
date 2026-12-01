@@ -6406,6 +6406,8 @@ const TRANSLATIONS = {
     nt_gd_tip: "Today's tip: {{tip}}",
     nt_gd_tip_plain: "Today's tip from the Charts Guide is ready",
     nt_gd_tip_off: "Turn off daily tips",
+    nt_gd_tip_past: "Tip of the day: {{tip}}",
+    nt_gd_tip_past_plain: "A tip of the day from the Charts Guide",
     nt_gd_tip_off_done: "Daily tips are off. You can turn them back on in the Charts Guide.",
     nt_dismiss: 'Remove this notification',
     pl_section_btn_title: 'Save everything in this section to a playlist',

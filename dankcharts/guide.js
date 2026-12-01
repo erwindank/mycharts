@@ -880,13 +880,15 @@
     const tipStage = $('.gd-tip .gd-stage', host);
     if (tipStage) { const t = todaysTip(); const s = t && shot(t.shot); if (s) requestAnimationFrame(() => focus(tipStage, s, t.spot)); }
     // The tip card is on screen now: today's tip notification is seen
-    if (typeof window.ntGuideTipSeen === 'function') window.ntGuideTipSeen();
+    if (typeof window.ntGuideTipSeen === 'function') window.ntGuideTipSeen(String(tipDay()));
     // Back from a lesson opened by the tip notification: bring the tip card
-    // into view with a short glow, so the guide for it is right there
+    // into view with a short glow, so the guide for it is right there. An
+    // older day's tip isn't the one on the card, so that just lands on the guide.
     if (view.fromTip) {
+      const today = view.fromTip === true || String(view.fromTip) === String(tipDay());
       view.fromTip = false;
       const card = $('.gd-tip', host);
-      if (card && tab !== 'ref') requestAnimationFrame(() => {
+      if (card && tab !== 'ref' && today) requestAnimationFrame(() => {
         window.scrollTo({ top: card.getBoundingClientRect().top + scrollY - 140, behavior: reduced() ? 'auto' : 'smooth' });
         card.classList.add('gd-tip-hi');
         setTimeout(() => card.classList.remove('gd-tip-hi'), 2400);
@@ -944,8 +946,9 @@
      Only that day's: yesterday's line is swapped out, and days the site
      wasn't opened get nothing, so tips never pile up. Tapping it opens the
      tip's lesson; leaving the lesson lands on the guide with the tip card in
-     view (view.fromTip). Switched off here under the tip card, or from the
-     notification itself. '1' / '0' synced to the account (firebase.js
+     view (view.fromTip). Older days' tips stay in the list (user,
+     2026-11-30). Switched off here under the tip card, or from the
+     notification itself; that stops new ones, the kept ones stay. '1' / '0' synced to the account (firebase.js
      SYNC_KEYS), never removed, so every device agrees. */
   const TIP_NT_KEY = 'dc_guide_tip_nt';      // '0' = no daily tip notification
   const TIP_TOLD_KEY = 'dc_guide_tip_told';  // the day last told about (this device)
@@ -982,10 +985,10 @@
   function setTipNt(on) {
     try { localStorage.setItem(TIP_NT_KEY, on ? '1' : '0'); } catch (e) {}
     if (typeof window.dcSaveConfigKey === 'function') window.dcSaveConfigKey(TIP_NT_KEY, on ? '1' : '0');
-    // Off: today's line goes too. On: today's comes now if it hasn't yet.
-    if (!on && typeof window.ntGuideTipRemove === 'function') window.ntGuideTipRemove();
-    // (switched on here, the tip card is on screen, so it's posted as seen)
-    if (on) tipNotify().then(() => { if (view.page === 'hub' && typeof window.ntGuideTipSeen === 'function') window.ntGuideTipSeen(); });
+    // Off: no new ones (the tips already in Notifications stay).
+    // On: today's comes now if it hasn't yet — posted as seen when switched
+    // on here, since the tip card is on screen.
+    if (on) tipNotify().then(() => { if (view.page === 'hub' && typeof window.ntGuideTipSeen === 'function') window.ntGuideTipSeen(String(tipDay())); });
     const box = host && $('.gd-tip-nt', host);
     if (box) box.outerHTML = tipNtHTML();
     bindTipNt();
@@ -2192,7 +2195,7 @@
 
   // open(id, { fromTip }): fromTip = opened from the daily tip notification,
   // so leaving the lesson shows the tip card (renderHub)
-  window.dcGuide = { open: (id, o) => { view.page = 'lesson'; view.lesson = id; view.fromTip = !!(o && o.fromTip); render(); }, progress: () => P, showMe,
+  window.dcGuide = { open: (id, o) => { view.page = 'lesson'; view.lesson = id; view.fromTip = (o && o.fromTip) || false; render(); }, progress: () => P, showMe,
     // Daily tip notification (notifications.js gd_tip)
     tipNotify, tipText, setTipNt, tipNtOn };
 })();

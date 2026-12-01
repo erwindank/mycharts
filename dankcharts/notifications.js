@@ -61,7 +61,7 @@ const NT_KINDS = {
   gm_daily: { emoji: '🎮', cat: 'games', text: p => t('nt_gm_daily', { game: t('sx_game_' + p.game) }) },
   // Today's tip from the Charts Guide (guide.js tipNotify, 2026-11-30):
   // p.day, p.ls (lesson id), p.i (which tip), p.tx + p.lg (its words and
-  // language when posted). Only the newest one is kept (ntGuideTip).
+  // language when posted). One per day; older days' stay (ntGuideTip).
   gd_tip: { emoji: '💡', cat: 'guide', text: p => _ntTipText(p) },
   // A song or album reached Gold / Platinum / Diamond (p.tier, p.mult)
   // The emoji follows the tier, same as the Certifications wall: 📀 gold, 💿 platinum, 💎 diamond
@@ -405,7 +405,8 @@ function _ntRenderList() {
    posted before 2026-11-09, which didn't keep their lists. */
 function _ntListHtml(x) {
   // The daily tip: a way to stop them right from the notification
-  if (x.kind === 'gd_tip') return `<button type="button" class="nt-more nt-tip-off" onclick="ntGuideTipOff()">🔕 ${esc(t('nt_gd_tip_off'))}</button>`;
+  // (only while they're on; once off, the kept tips don't offer it again)
+  if (x.kind === 'gd_tip') return window.dcGuide && window.dcGuide.tipNtOn && !window.dcGuide.tipNtOn() ? '' : `<button type="button" class="nt-more nt-tip-off" onclick="ntGuideTipOff()">🔕 ${esc(t('nt_gd_tip_off'))}</button>`;
   const items = x.p && Array.isArray(x.p.items) ? x.p.items : null;
   if (x.kind === 'dx_find') return _ntDxListHtml(x, items);
   if (!items || items.length < 2) return '';
@@ -579,7 +580,7 @@ function ntFollow(link) {
   if (link.tab === 'chartsguide' && link.lesson) {
     if (typeof dcGoTab === 'function') dcGoTab('chartsguide');
     // link.tip: from the daily tip, so leaving the lesson shows the tip card
-    setTimeout(() => { if (window.dcGuide && window.dcGuide.open) window.dcGuide.open(link.lesson, { fromTip: !!link.tip }); }, 600);
+    setTimeout(() => { if (window.dcGuide && window.dcGuide.open) window.dcGuide.open(link.lesson, { fromTip: link.tip ? (link.day || true) : false }); }, 600);
     return;
   }
   // Find my deluxes (app.js openDeluxeFind), from the 'deluxe_find' notice
@@ -630,34 +631,33 @@ function ntGameOfDayDone() {
 }
 
 /* Today's tip from the Charts Guide (2026-11-30). Posted by guide.js
-   (tipNotify) the first time the site is open on a day. Like the Game of the
-   day, yesterday's line is swapped out for today's, so only the current
-   day's tip is ever there — days the site wasn't opened get none. The check
-   runs in the transaction, so two devices don't post it twice. Opens the
-   tip's lesson; leaving it shows the tip card in the guide. */
+   (tipNotify) the first time the site is open on a day. Each day's tip is
+   its own line and the older ones stay (user, 2026-11-30) until removed or
+   90 days old like any notification — but days the site wasn't opened get
+   none, there's no catch-up. The check runs in the transaction, so two
+   devices don't post the same day twice. Opens the tip's lesson; leaving
+   it shows the tip card in the guide (with a glow if it's today's tip). */
 function ntGuideTip(p) {
   if (typeof dcIsSignedIn !== 'function' || !dcIsSignedIn() || !p || !p.ls) return;
   const at = _ntLastAt = Math.max(Date.now(), _ntLastAt + 1);
   const item = { id: at.toString(36) + Math.random().toString(36).slice(2, 7),
-    kind: 'gd_tip', at, read: false, p, link: { tab: 'chartsguide', lesson: p.ls, tip: 1 } };
+    kind: 'gd_tip', at, read: false, p, link: { tab: 'chartsguide', lesson: p.ls, tip: 1, day: p.day } };
   _ntChange(list => list.some(x => x.kind === 'gd_tip' && x.p && x.p.day === p.day) ? list
-    : [item].concat(list.filter(x => x.kind !== 'gd_tip')));
+    : _ntTrim([item].concat(list)));
 }
-// The tip card was seen in the guide: the line no longer counts as unread
-function ntGuideTipSeen() {
-  if (!ntItems.some(x => x.kind === 'gd_tip' && !x.read)) return;
-  _ntChange(list => list.map(x => x.kind === 'gd_tip' && !x.read ? Object.assign({}, x, { read: true }) : x));
+// Today's tip card was seen in the guide: today's line no longer counts as
+// unread (older days' tips weren't on screen, so they stay as they are)
+function ntGuideTipSeen(day) {
+  const isIt = x => x.kind === 'gd_tip' && !x.read && x.p && x.p.day === day;
+  if (!ntItems.some(isIt)) return;
+  _ntChange(list => list.map(x => isIt(x) ? Object.assign({}, x, { read: true }) : x));
 }
-// Daily tips switched off: the line goes too
-function ntGuideTipRemove() {
-  if (!ntItems.some(x => x.kind === 'gd_tip')) return;
-  _ntChange(list => list.filter(x => x.kind !== 'gd_tip'));
-}
-// "Turn off daily tips" on the notification itself
+// "Turn off daily tips" on the notification itself. Stops new ones only;
+// the tips already in the list stay.
 function ntGuideTipOff() {
   if (window.dcGuide && window.dcGuide.setTipNt) window.dcGuide.setTipNt(false);
-  else ntGuideTipRemove();
   if (typeof dcPlToast === 'function') dcPlToast(t('nt_gd_tip_off_done'));
+  _ntRenderList();
 }
 /* The words: the tip in the site's language when the lessons file is
    loaded, else the words saved with it (if the language is the same),
@@ -666,6 +666,10 @@ function _ntTipText(p) {
   const live = window.dcGuide && window.dcGuide.tipText ? window.dcGuide.tipText(p.ls, p.i) : null;
   const lg = typeof currentLang !== 'undefined' && currentLang ? currentLang : 'en';
   const tip = live || (p.tx && p.lg === lg ? p.tx : '');
+  // Today's says "Today's tip", the kept ones from earlier days "Tip of the day"
+  // (p.day is the guide's day number, guide.js tipDay)
+  const today = String(Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000));
+  if (p.day !== today) return tip ? t('nt_gd_tip_past', { tip }) : t('nt_gd_tip_past_plain');
   return tip ? t('nt_gd_tip', { tip }) : t('nt_gd_tip_plain');
 }
 

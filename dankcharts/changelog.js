@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 544;
+const DC_CL_I18N_V = 545;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -516,7 +516,7 @@ const DC_CHANGELOG = [
   /* ========== NOVEMBER 2026 ========== */
   { d: '2026-11-30', t: 'feature', a: 'guide',
     title: "Today's tip comes to your notifications",
-    detail: "Signed in, the Charts Guide's tip of the day now also shows up in your notifications, once a day when you open the site. Only that day's tip: days you don't visit are skipped, so they never pile up. Tapping it opens the tip's lesson, and leaving the lesson takes you to the tip in the guide. Don't want them? Turn them off with the switch under the tip in the Charts Guide, or with Turn off daily tips on the notification itself." },
+    detail: "Signed in, the Charts Guide's tip of the day now also shows up in your notifications, once a day when you open the site. Each day's tip stays in the list, but there's no catch-up: days you don't visit get no tip. Tapping it opens the tip's lesson, and leaving the lesson takes you to the tip in the guide. Don't want them? Turn them off with the switch under the tip in the Charts Guide, or with Turn off daily tips on the notification itself." },
   { d: '2026-11-30', t: 'feature', a: 'settings',
     title: "Find the deluxe editions already in your history",
     detail: "Deluxe editions you played before they could be marked still counted as plain albums. Settings → Releases → the Deluxe card now says how many releases look like a deluxe, and Find my deluxes lists them with the album each one belongs to: the ones named like a deluxe are ticked for you, the ones that only share most songs start unticked. Nothing changes until you press the button, and you see what would move first. The ones you leave unticked aren't suggested again (you can bring them back). A Marked tab lists every deluxe, where you can change which album it belongs to or undo the mark, and Fix the name renames a release that only looked like a deluxe because of a typo in your data." },
