@@ -3232,7 +3232,7 @@ window.GL_TEXT.en = {
           nav: ['Which one', 'Step to the year or month before or after, or click the name to pick one.'],
           story: ['{{t:st_story_play_all}}', 'Your period as the soundtrack of your life, track by track, to watch and share.'],
           replay: ['{{t:st_replay_title}}', 'Jumps to the replay of your top artists, week by week.'],
-          share: ['{{t:st_share_btn}}', 'Makes a picture of your soundtrack.'],
+          share: ['{{t:st_share_btn}}', 'Share the slideshow (a video, or every slide as a picture) or a share card.'],
           hero: ['The period', 'Its name, over a wall of the covers you played.'],
           mosaic: ['The covers', 'The albums of the period.'],
           stats: ['Five numbers', '{{t:st_stat_plays}}, {{t:st_stat_days}}, {{t:st_stat_artists}}, {{t:st_stat_new_discoveries}} and {{t:st_stat_peak_day}}.'],
@@ -3383,7 +3383,7 @@ window.GL_TEXT.en = {
           'Change the speed.'
         ] },
         share: { title: 'Share your soundtrack', slides: [
-          'Press {{t:st_share_btn}} (or {{t:st_card_open}} at the end).',
+          'Press {{t:st_share_btn}}, then {{t:st_share_card}} (or {{t:st_card_open}} at the end).',
           'Pick a design.',
           'And a palette.',
           'And a format.',

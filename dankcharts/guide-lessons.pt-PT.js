@@ -1997,7 +1997,7 @@ window.GL_TEXT['pt-PT'] = {
           nav: ['Qual', 'Passa ao ano ou mês anterior ou seguinte, ou clica no nome para escolheres um.'],
           story: ['{{t:st_story_play_all}}', 'O teu período como a banda sonora da tua vida, faixa a faixa, para ver e partilhar.'],
           replay: ['{{t:st_replay_title}}', 'Salta para a repetição dos teus artistas top, semana a semana.'],
-          share: ['{{t:st_share_btn}}', 'Cria uma imagem da tua banda sonora.'],
+          share: ['{{t:st_share_btn}}', 'Partilha a apresentação (um vídeo, ou cada slide como imagem) ou um cartão.'],
           hero: ['O período', 'O nome, sobre um mural das capas que ouviste.'],
           mosaic: ['As capas', 'Os álbuns do período.'],
           stats: ['Cinco números', '{{t:st_stat_plays}}, {{t:st_stat_days}}, {{t:st_stat_artists}}, {{t:st_stat_new_discoveries}} e {{t:st_stat_peak_day}}.'],
@@ -2148,7 +2148,7 @@ window.GL_TEXT['pt-PT'] = {
           'Muda a velocidade.'
         ] },
         share: { title: 'Partilhar a tua banda sonora', slides: [
-          'Carrega em {{t:st_share_btn}} (ou em {{t:st_card_open}} no fim).',
+          'Carrega em {{t:st_share_btn}} e depois em {{t:st_share_card}} (ou em {{t:st_card_open}} no fim).',
           'Escolhe um design.',
           'E uma paleta.',
           'E um formato.',

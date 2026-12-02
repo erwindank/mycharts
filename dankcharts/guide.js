@@ -32,7 +32,7 @@
   'use strict';
 
   // Bump when the lesson files or the pictures change (it's their ?v=)
-  const GUIDE_V = '52';
+  const GUIDE_V = '53';
   const STORE = 'dc_guide_progress';
   const LANG_FILES = ['es', 'pt-BR', 'pt-PT'];
 
@@ -428,7 +428,7 @@
     'st.no1':        { nav: 'soundtrack', ring: '#stNo1Section .st-no1-seg' },
     'st.bubble':     { nav: 'soundtrack', ring: '#stDiscoveriesBubbles' },
     'st.replay':     { nav: 'soundtrack', ring: '#stTopReplayBtn, #stReplayBtn' },
-    'st.card':       { nav: 'soundtrack', ring: '#soundtrackView .st-controls [onclick*="stOpenCard"]' },
+    'st.card':       { nav: 'soundtrack', ring: '#stShareBtn' },   // Share opens a menu since 2026-12-01
     'd1.week':       { nav: 'dank100', ring: '#dank100View .d100-weeknav' },
     'd1.type':       { nav: 'dank100', ring: '#dank100View .d100-seg' },
     'd1.run':        { nav: 'dank100', ring: '#dank100View .d100-row' },

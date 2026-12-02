@@ -66914,6 +66914,61 @@ function stShareCard() {
   shShareNow('stCardCanvas', 'stCardShareBtn', _stShareOpts, stDownloadCard);
 }
 
+// ── The toolbar's Share button: a small menu (2026-12-01) ──
+// "The slideshow" opens the story with its Share panel up (a video, or every
+// slide as a picture); "A share card" is the one-picture card as before.
+let _stShareMenuEl = null;
+function _stShareMenuClose() {
+  if (_stShareMenuEl) { _stShareMenuEl.remove(); _stShareMenuEl = null; }
+  document.getElementById('stShareBtn')?.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('pointerdown', _stShareMenuOutside, true);
+  document.removeEventListener('keydown', _stShareMenuKey, true);
+}
+function _stShareMenuOutside(e) {
+  if (_stShareMenuEl && !_stShareMenuEl.contains(e.target) && !e.target.closest('#stShareBtn')) _stShareMenuClose();
+}
+function _stShareMenuKey(e) {
+  if (!_stShareMenuEl) return;
+  if (e.key === 'Escape') { e.stopPropagation(); _stShareMenuClose(); document.getElementById('stShareBtn')?.focus(); return; }
+  // Up / Down move between the two choices
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const items = [..._stShareMenuEl.querySelectorAll('[role="menuitem"]')];
+    const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  }
+}
+function stShareMenu(btn) {
+  if (_stShareMenuEl) { _stShareMenuClose(); return; }   // a second click just closes it
+  if (!(_stCurrentPlays || []).length) return;
+  const m = document.createElement('div');
+  m.className = 'st-share-menu';
+  m.setAttribute('role', 'menu');
+  const item = (k, ico, title, sub) => `<button type="button" role="menuitem" class="st-share-item" data-k="${k}">` +
+    `<span class="st-share-ico" aria-hidden="true">${ico}</span><span><b>${esc(t(title))}</b><small>${esc(t(sub))}</small></span></button>`;
+  m.innerHTML =
+    item('show', '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10.5 9.5v5l4-2.5z"/></svg>', 'st_share_show', 'st_share_show_sub') +
+    item('card', '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m4 16 4.5-4.5L13 16m-1-1 2.5-2.5L20 17"/><circle cx="15.5" cy="8.5" r="1.5"/></svg>', 'st_share_card', 'st_share_card_sub');
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    _stShareMenuClose();
+    if (b.dataset.k === 'show') { if (typeof sfOpenShare === 'function') sfOpenShare(); }
+    else stOpenCard();
+  });
+  document.body.appendChild(m);
+  // under the button, its right edge lined up with the button's, kept inside the window
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+  m.style.top = top + 'px';
+  _stShareMenuEl = m;
+  btn.setAttribute('aria-expanded', 'true');
+  document.addEventListener('pointerdown', _stShareMenuOutside, true);
+  document.addEventListener('keydown', _stShareMenuKey, true);
+  m.querySelector('button')?.focus();
+}
+
 document.getElementById('stCardModal').addEventListener('click', e => {
   if (e.target === document.getElementById('stCardModal')) stCloseCard();
 });

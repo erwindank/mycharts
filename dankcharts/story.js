@@ -1419,12 +1419,52 @@
   // Safari lets these audio elements play later, after the slow lookups
   const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
   const songK = s => (s[0] + '|' + s[1]).toLowerCase();
-  function musicLookup(s) {
+  // iPhone / iPad Safari ignore .volume set from code (it stays 1), so fades
+  // can't work there: songs then switch straight over and pause outright
+  // (2026-12-01: on phones two songs played on top of each other and pausing
+  // didn't stop the music, because the fade-out never reached 0).
+  const CAN_FADE = (() => { try { const a = new Audio(); a.volume = 0.5; return Math.abs(a.volume - 0.5) < 0.01; } catch (e) { return false; } })();
+  // Lookups go two at a time, in the order the slides play (each song is up to
+  // 4 searches on Apple + Deezer). Firing ~20 songs at once made the first
+  // slides wait behind all the rest on a phone connection, and Apple's search
+  // starts refusing past ~20 calls a minute, so songs came back as "no preview".
+  const LOOK_MAX = 2;
+  let _lookQ = [], _lookN = 0;
+  function musicLookup(s, first) {
     const k = songK(s);
-    if (_prev.has(k) || typeof _ceremonyPreviewTakes !== 'function') return;
-    _prev.set(k, _ceremonyPreviewTakes({ title: s[0], artist: s[1], album: s[2] || '' }, 'song')
-      .then(takes => { _prev.set(k, takes && takes[0] && takes[0].url || null); })
-      .catch(() => { _prev.set(k, null); }));
+    if (typeof _ceremonyPreviewTakes !== 'function') return;
+    if (_prev.has(k)) {
+      // already waiting in line: the slide on screen needs it, move it to the front
+      if (first && _prev.get(k) === 'queued') { _lookQ = _lookQ.filter(x => songK(x) !== k); _lookQ.unshift(s); }
+      return;
+    }
+    _prev.set(k, 'queued');
+    if (first) _lookQ.unshift(s); else _lookQ.push(s);
+    lookNext();
+  }
+  function lookNext() {
+    while (_lookN < LOOK_MAX && _lookQ.length) {
+      const s = _lookQ.shift(), k = songK(s);
+      _lookN++;
+      const pr = _ceremonyPreviewTakes({ title: s[0], artist: s[1], album: s[2] || '' }, 'song')
+        .then(takes => { _prev.set(k, takes && takes[0] && takes[0].url || null); })
+        .catch(() => { _prev.set(k, null); })
+        .finally(() => { _lookN--; lookNext(); });
+      _prev.set(k, pr);
+    }
+  }
+  // The song the NEXT slide wants, loaded ahead into a spare player so it starts
+  // at once when that slide comes (phones fetch a preview only when asked)
+  function musicAhead() {
+    if (!P || !M.n) return;
+    for (let j = P.i + 1; j < P.slides.length; j++) {
+      const s = P.slides[j].song; if (!s) continue;
+      const v = _prev.get(songK(s));
+      if (typeof v === 'string' && v !== 'queued' && songK(s) !== M.cur && M.n.dataset.k !== songK(s)) {
+        M.n.dataset.k = songK(s); M.n.src = v; M.n.load();
+      }
+      return;
+    }
   }
   // which song this screen should play: its own, else the closest one before it
   // that has a preview, else the period's #1. undefined = still looking, wait.
@@ -1434,7 +1474,7 @@
     const t0 = P.D.topSongs[0]; list.push([t0[0], t0[1], t0[3]]);
     for (const s of list) {
       const v = _prev.get(songK(s));
-      if (v === undefined) { musicLookup(s); return undefined; }
+      if (v === undefined || v === 'queued') { musicLookup(s, true); return undefined; }   // this one first
       if (v instanceof Promise) return undefined;
       if (v) return { k: songK(s), url: v };
     }
@@ -1443,17 +1483,22 @@
   function musicStart() {
     try { M.on = localStorage.getItem(MUSIC_KEY) !== '0'; } catch (e) {}
     M.cur = null;
-    for (const x of ['a', 'b']) {
-      if (!M[x]) { M[x] = new Audio(); M[x].preload = 'auto'; }
+    // a, b: the two that cross-fade; n: the next slide's song, loading ahead
+    for (const x of ['a', 'b', 'n']) {
+      if (!M[x]) { M[x] = new Audio(); M[x].preload = 'auto'; M[x].setAttribute('playsinline', ''); }
+      M[x].dataset.k = '';
       M[x].src = SILENT; M[x].volume = 0; M[x].play().catch(() => {});
     }
-    // look up every song in the story now, in the background, so changes are quick
+    // look up every song in the story, in the background and in slide order,
+    // so changes are quick (lookNext keeps it to two at a time)
     const seen = new Set();
     for (const s of P.slides) if (s.song && !seen.has(songK(s.song))) { seen.add(songK(s.song)); musicLookup(s.song); }
   }
   function musicStop() {
-    for (const x of ['a', 'b']) if (M[x]) { M[x].pause(); M[x].removeAttribute('src'); M[x].load(); }
+    for (const x of ['a', 'b', 'n']) if (M[x]) { M[x].pause(); M[x].removeAttribute('src'); M[x].dataset.k = ''; M[x].load(); }
     M.cur = null;
+    _lookQ = [];   // lookups not started yet are dropped (results already in stay)
+    for (const [k, v] of _prev) if (v === 'queued') _prev.delete(k);
   }
   // every frame: pick the song, fade toward the level the player wants
   function musicTick(dt) {
@@ -1462,13 +1507,26 @@
     const audible = M.on && P.playing && !P.hold && !panel;
     const want = musicWant();
     if (want && want.k !== M.cur) {
-      // swap: the playing one fades out, the new one starts quiet and fades in
-      const old = M.a; M.a = M.b; M.b = old;
-      M.cur = want.k; M.a.src = want.url; M.a.loop = true; M.a.volume = 0;
+      // swap: the playing one fades out, the new one starts quiet and fades in.
+      // When the spare player already loaded this song ahead, it takes over.
+      const old = M.a;
+      if (M.n.dataset.k === want.k) { M.a = M.n; M.n = M.b; M.n.dataset.k = ''; } else { M.a = M.b; M.a.src = want.url; }
+      M.b = old;
+      M.cur = want.k; M.a.dataset.k = want.k; M.a.loop = true; M.a.volume = CAN_FADE ? 0 : MAX_VOL;
+      if (!CAN_FADE) M.b.pause();   // no fades on iPhone: the old song stops right away
       if (audible) M.a.play().catch(() => {});
+      musicAhead();
+    }
+    musicAhead();   // cheap: it only loads when the next song's address is known and new
+    const a = M.a, b = M.b;
+    if (!CAN_FADE) {
+      // play or pause outright
+      if (M.cur && audible && a.paused) a.play().catch(() => {});
+      if (M.cur && !audible && !a.paused) a.pause();
+      if (!b.paused) b.pause();
+      return;
     }
     const step = dt * MAX_VOL / FADE;
-    const a = M.a, b = M.b;
     if (M.cur) {
       const goal = audible ? MAX_VOL : 0;
       a.volume = clamp(a.volume + Math.sign(goal - a.volume) * Math.min(step, Math.abs(goal - a.volume)), 0, 1);
@@ -1599,7 +1657,13 @@
       else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
     }
   }
-  function onVis() { if (document.hidden && P && P.playing) { P.playing = false; syncPaused(); } }
+  // Hidden (phone locked, another app): the story pauses. Frames stop in the
+  // background, so the music fade never runs there: stop the songs right here.
+  function onVis() {
+    if (!document.hidden || !P) return;
+    if (P.playing) { P.playing = false; syncPaused(); }
+    for (const x of ['a', 'b']) if (M[x] && !M[x].paused) { M[x].pause(); if (CAN_FADE) M[x].volume = 0; }
+  }
   function go(i) { P.i = clamp(i, 0, P.slides.length - 1); P.t = 0; sync(); }
   function next() { if (P.i < P.slides.length - 1) go(P.i + 1); else sfClose(); }   // past the credits: done
   function prev() { if (P.t > 1.2 || P.i === 0) P.t = 0; else go(P.i - 1); }
@@ -1978,8 +2042,18 @@
           </div>
           <div class="sf-music">
             <b>${esc(t('sf_music_title'))}</b>
-            <span>${esc(t('sf_music_hint'))}</span>
-            <div class="sf-sh-row"><code class="sf-music-q">${esc(song[0] + ' ' + song[1])}</code><button type="button" class="sf-btn" data-sh="copy">${esc(t('sf_copy'))}</button></div>
+            <!-- the steps depend on the length (syncMusic): up to 60 s a Story
+                 with the music sticker, longer a Reel with Add audio -->
+            <span class="sf-music-hint">${esc(t('sf_music_hint'))}</span>
+            <div class="sf-sh-row"><code class="sf-music-q">${esc(song[0] + ' ' + song[1])}</code><button type="button" class="sf-btn" data-sh="copy" data-q="${esc(song[0] + ' ' + song[1])}">${esc(t('sf_copy'))}</button></div>
+            <!-- A song for each slide (2026-12-01): for posting the slides as
+                 pictures, one Story each. Each slide gets the song it plays in
+                 the app, in the video's order (syncMusic fills it). -->
+            <details class="sf-music-each">
+              <summary>${esc(t('sf_music_each'))}</summary>
+              <span>${esc(t('sf_music_each_hint'))}</span>
+              <ol class="sf-music-list"></ol>
+            </details>
           </div>
           <div class="sf-sh-row sf-sh-more">
             <button type="button" class="sf-btn" data-sh="slide">${esc(t('sf_save_slide', { n: cur.name }))}</button>
@@ -2048,6 +2122,24 @@
     p.querySelector('.sf-sh-note').textContent = t('sf_note_long');
     p.querySelectorAll('[data-sh="speed"]').forEach(b => { b.classList.toggle('is-on', b.dataset.v === S.speed); b.setAttribute('aria-pressed', b.dataset.v === S.speed); });
     p.querySelector('[data-sh="make"]').disabled = over || !S.picks.length || !!S.job;
+    syncMusic(p, len);
+  }
+  // The song a slide plays in the app: its own, or (like the player) the one
+  // still going from the slide before it in the story; else the period's #1.
+  function slideSong(s) {
+    for (let j = P.slides.indexOf(s); j >= 0; j--) if (P.slides[j].song) return P.slides[j].song;
+    const t0 = P.D.topSongs[0]; return [t0[0], t0[1]];
+  }
+  // The music box: Story or Reel steps for this length, and the song list
+  function syncMusic(p, len) {
+    p.querySelector('.sf-music-hint').textContent = t(len > STORY_S ? 'sf_music_hint_reel' : 'sf_music_hint');
+    const list = p.querySelector('.sf-music-list'); if (!list) return;
+    const ons = [P.slides[0], ...S.picks.map(slideById).filter(Boolean)];
+    list.innerHTML = ons.map((s, i) => {
+      const song = slideSong(s), q = song[0] + ' ' + song[1];
+      return `<li><span class="sf-ml-n">${i + 1}</span><span class="sf-ml-txt"><em>${esc(s.name)}</em>${esc(song[0])} · ${esc(song[1])}</span>` +
+        `<button type="button" class="sf-mini" data-sh="copy" data-q="${esc(q)}">${esc(t('sf_copy'))}</button></li>`;
+    }).join('');
   }
   function onPanelClick(e) {
     if (S.noClick) return;   // the end of a drag
@@ -2085,7 +2177,8 @@
     else if (k === 'cancel') { if (S.job) S.job.cancel = true; }
     else if (k === 'sharevid') shareFiles(S.file ? [S.file] : null, b);
     else if (k === 'copy') {
-      const q = document.querySelector('#sfStory .sf-music-q').textContent;
+      // every Copy button carries its own search words (the main one and each slide's)
+      const q = b.dataset.q || document.querySelector('#sfStory .sf-music-q').textContent;
       const done = () => { b.textContent = t('sf_copied'); setTimeout(() => { b.textContent = t('sf_copy'); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(q).then(done, () => {});
     }
@@ -2393,6 +2486,9 @@
   try { new MutationObserver(() => sfSeasonRender()).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) {}
 
   window.sfOpen = sfOpen;
+  // The Soundtrack page's Share menu → "The slideshow": open the story with
+  // its Share panel already up (video or the slides as pictures)
+  window.sfOpenShare = function () { sfOpen(); if (P) sfShareOpen(); };
   window.sfSeasonRender = sfSeasonRender;
   window.sfPlayPeriod = sfPlayPeriod;
   window.sfSeason = sfSeason;
