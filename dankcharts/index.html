@@ -27,13 +27,13 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1198">
+  <link rel="stylesheet" href="style.css?v=1199">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=8">
   <!-- All scripts are deferred so the page paints without waiting on them.
        defer preserves execution order, which matters: translations → Chart.js →
        hammer → zoom plugin → firebase SDKs → firebase.js → app.js (in body). -->
-  <script defer src="translations.js?v=582"></script>
+  <script defer src="translations.js?v=583"></script>
   <!-- Only the visitor's own language is downloaded (translations.js holds
        English). This writes a defer tag for the saved language right here, so
        it runs straight after translations.js and before app.js, and the page
@@ -41,7 +41,7 @@
        whenever translations.es / pt-BR / pt-PT .js change (setup-guide.html
        has the same line). -->
   <script>
-    window.DC_I18N_V = 246;
+    window.DC_I18N_V = 247;
     (function () {
       try {
         var l = localStorage.getItem('dankcharts-lang');
@@ -58,7 +58,7 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script defer src="firebase.js?v=46"></script>
+  <script defer src="firebase.js?v=47"></script>
 </head>
 
 <body>
@@ -2862,8 +2862,16 @@
       </span>
     </div>
     <!-- December, current year: the soundtrack is "so far" (January–November);
-         a quiet line says the full year comes in January (renderSoundtrack) -->
-    <p class="st-sofar-note" id="stSoFarNote" hidden></p>
+         a quiet line says the full year comes in January (renderSoundtrack).
+         2026-12-02: the switch lets the film run December–November instead,
+         like Spotify's and the other apps' year in review (stSetSoFarSpan) -->
+    <div class="st-sofar-note" id="stSoFarNote" hidden>
+      <span id="stSoFarText"></span>
+      <div class="dc-seg" id="stSoFarSpan" role="group" aria-label="Months the soundtrack covers" data-i18n-aria="st_span_aria">
+        <button type="button" data-span="jan" onclick="stSetSoFarSpan(false)" data-i18n="st_span_jan">Jan – Nov</button>
+        <button type="button" data-span="dec" onclick="stSetSoFarSpan(true)" data-i18n="st_span_dec">Dec – Nov</button>
+      </div>
+    </div>
 
     <!-- ── The chapters (phase 9 part 6). Each is a <section class="st-chap">:
          a headline band (.st-chap-head: "Chapter N · name", one big sentence,
@@ -5111,9 +5119,9 @@
        app.js so dcIco() is there when app.js draws a window -->
   <script defer src="popups.js?v=14"></script>
   <script defer src="ru-studio.js?v=5"></script>
-  <script defer src="app.js?v=920"></script>
+  <script defer src="app.js?v=921"></script>
   <!-- Play your soundtrack: the Your Soundtrack story as a film (2026-11-30) -->
-  <script defer src="story.js?v=56"></script>
+  <script defer src="story.js?v=57"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
   <script defer src="songchart.js?v=2"></script>
   <!-- The song / album / artist details side panel (phase 10 step 3); wraps app.js's open functions -->

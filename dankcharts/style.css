@@ -33075,6 +33075,11 @@ body.green-light .awards-reallife-badge.nom { color: #4338ca; border-color: #636
   margin: var(--sp-2) 0 var(--sp-3);
   font-size: 0.85rem;
   color: var(--text2);
+  /* the words, then the Jan–Nov / Dec–Nov switch; wraps under on a phone */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
 }
 .st-sofar-note[hidden] { display: none; }
 

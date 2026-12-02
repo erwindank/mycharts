@@ -62612,13 +62612,39 @@ function renderSoundtrack() {
   const _sofar = stPeriodType === 'year' && stYear === tzNow().getFullYear();
   if (storyLbl) storyLbl.textContent = stPeriodType === 'alltime' ? t('st_story_play_all') : t(_sofar ? 'st_story_play_sofar' : 'st_story_play', { period: stGetPeriodLabel() });
   // December: the film of this year runs January–November; say the full one comes in January
+  // 2026-12-02: a switch next to it lets the film run December–November
+  // instead, the stretch Spotify and the other apps' year-in-review use
   const soFarNote = document.getElementById('stSoFarNote');
   if (soFarNote) {
     const dec = _sofar && tzNow().getMonth() === 11;
     soFarNote.hidden = !dec;
-    if (dec) soFarNote.textContent = t('st_sofar_note', { y: stYear });
+    if (dec) stSoFarSpanPaint();
   }
   requestAnimationFrame(stSetupReveal);
+}
+
+// ── Year-so-far span (2026-12-02) ─────────────────────────────────
+// In December the current year's soundtrack film can cover January–November
+// (default) or December of last year through November ('dc_sf_decnov' = '1',
+// synced to the account; saved as '0', never removed, so the off reaches
+// other devices). story.js sfBuildData reads it through stDecNovOn().
+function stDecNovOn() {
+  try { return localStorage.getItem('dc_sf_decnov') === '1'; } catch (e) { return false; }
+}
+function stSetSoFarSpan(decNov) {
+  try { localStorage.setItem('dc_sf_decnov', decNov ? '1' : '0'); } catch (e) {}
+  stSoFarSpanPaint();
+}
+// the note's words and which switch button is lit
+function stSoFarSpanPaint() {
+  const on = stDecNovOn();
+  const txt = document.getElementById('stSoFarText');
+  if (txt) txt.textContent = on ? t('st_sofar_note_decnov', { p: stYear - 1, y: stYear }) : t('st_sofar_note', { y: stYear });
+  document.querySelectorAll('#stSoFarSpan [data-span]').forEach(b => {
+    const lit = (b.dataset.span === 'dec') === on;
+    b.classList.toggle('active', lit);
+    b.setAttribute('aria-pressed', lit ? 'true' : 'false');
+  });
 }
 
 // ── Number ones (2026-11-05) ──────────────────────────────────
@@ -62658,7 +62684,10 @@ function stNo1Less() { stNo1Shown = ST_NO1_LIMIT; stRenderNumberOnes(); stNumber
 // [{ k, name, artist, weeks: [period keys in the period], back }]
 // unit 'week' = weekly charts (keys are week starts), 'day' = daily charts
 // (keys are days); "weeks" holds either.
-function stNo1Reigns(type, unit) {
+// inRange (optional, 2026-12-02): (Date) => bool for a week's middle day /
+// a day, in place of "inside the period picked on the page" — the
+// December–November soundtrack uses it to reach back into last December.
+function stNo1Reigns(type, unit, inRange) {
   if (!allPlays.length) return [];
   const isDay = unit === 'day';
   const full = isDay ? (typeof dyFullRun === 'function' ? dyFullRun() : null) : _crFull('week');
@@ -62695,6 +62724,7 @@ function stNo1Reigns(type, unit) {
   const inPeriod = wk => {
     const d = new Date(wk + 'T00:00:00');
     if (!isDay) d.setDate(d.getDate() + 3);   // a week goes by its middle day
+    if (inRange) return inRange(d);
     return d.getFullYear() === stYear && (stPeriodType === 'year' || d.getMonth() + 1 === stMonth);
   };
   const out = [];

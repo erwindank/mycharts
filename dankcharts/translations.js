@@ -7075,6 +7075,12 @@ const TRANSLATIONS = {
     // the year "so far" (December): the film runs January to November, the full year comes in January
     st_sofar_note: 'Your {{y}} soundtrack covers January to November for now. Check back in January for the full year.',
     sf_full_jan: 'Full year coming in January',
+    // 2026-12-02: the so-far film can run December–November instead (the switch under Play)
+    st_sofar_note_decnov: 'Your {{y}} soundtrack runs from December {{p}} to November {{y}}, the same months Spotify Wrapped and other yearly recaps use.',
+    sf_span_decnov: 'December {{p}} – November {{y}}',
+    st_span_jan: 'Jan – Nov',
+    st_span_dec: 'Dec – Nov',
+    st_span_aria: 'Months the soundtrack covers',
     sf_ban_play: '▶ Play it',
     sf_ban_month: 'Your {{m}} soundtrack is out',
     sf_ban_month_sub: 'Last month, track by track',

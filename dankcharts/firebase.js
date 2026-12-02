@@ -29,6 +29,7 @@ const AUTO_SAVE_KEYS = [
   'dc_edit_dest',          // Edit play: save to Sheet / Last.fm
   'dc_cert_plaque',        // Certifications plaque wall options
   'dc_sxCmp',              // Stats → Compare: the current picks
+  'dc_sf_decnov',          // year-so-far soundtrack: '1' = December–November, '0' = January–November
   // Share-picture designs (template, palette, toggles)
   'dc_igSettings', 'dc_raCardSettings', 'dc_rtCardSettings', 'dc_stCardSettings', 'dc_tpCardSettings', 'dc_crIgSettings',
   // "Already seen" marks, so the same thing doesn't pop up again on every device

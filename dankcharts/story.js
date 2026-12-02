@@ -225,12 +225,23 @@
     let soFar = false;
     try { const n = tzNow(); soFar = per === 'year' && stYear === n.getFullYear() && n.getMonth() === 11; } catch (e) {}
     const inCut = d => !soFar || d.getMonth() < 11;
-    const plays = (short ? allPlays.filter(p => inRange(tzDateOf(p))) : stGetPeriodPlays().filter(p => inCut(tzDateOf(p)))).sort((a, b) => a.date - b.date);
+    // December–November (2026-12-02, the user's ask: the switch under "Play
+    // your … so far", stDecNovOn in app.js): the so-far film starts on
+    // 1 December of last year, the stretch Spotify's and the other apps'
+    // year in review cover. Last December's months count as scene -1.
+    const decNov = soFar && typeof stDecNovOn === 'function' && stDecNovOn();
+    // is d inside "year Y" the way this film counts it (Y = stYear, or the year before for the sequel)
+    const inYr = (d, Y) => decNov ? (d.getFullYear() === Y && d.getMonth() < 11) || (d.getFullYear() === Y - 1 && d.getMonth() === 11)
+      : d.getFullYear() === Y && inCut(d);
+    const plays = (short ? allPlays.filter(p => inRange(tzDateOf(p)))
+      : decNov ? allPlays.filter(p => inYr(tzDateOf(p), stYear))
+      : stGetPeriodPlays().filter(p => inCut(tzDateOf(p)))).sort((a, b) => a.date - b.date);
     if (!plays.length) return null;
     const D = { soFar, id: per, plays: plays.length, name: sfName() };
     // the facts every word is made from (sfWords): the label, inP and the
     // other words below are filled in there, in the language that is on
-    const R = D.raw = { per, rs: short ? SFP.start : null, y: stYear, m: stMonth };
+    // (dn: the film runs December–November)
+    const R = D.raw = { per, rs: short ? SFP.start : null, y: stYear, m: stMonth, dn: decNov ? 1 : 0 };
     const td = plays.map(p => tzDateOf(p));
 
     // counts
@@ -283,7 +294,8 @@
     const groups = new Map();
     plays.forEach((p, i) => {
       const d = td[i];
-      const g = per === 'year' ? d.getMonth() : per === 'month' ? Math.floor((d.getDate() - 1) / 7)
+      // (December–November: last December is -1, so it comes first)
+      const g = per === 'year' ? (decNov && d.getFullYear() < stYear ? -1 : d.getMonth()) : per === 'month' ? Math.floor((d.getDate() - 1) / 7)
         : per === 'week' ? dayIdx(d) - dayIdx(rs) : per === 'day' ? Math.floor(d.getHours() / 3) : d.getFullYear();
       (groups.get(g) || groups.set(g, []).get(g)).push(p);
     });
@@ -338,7 +350,7 @@
     D.days = dayCount.size;
     const pTop = topSongOf(peak.list);
     const first = dayIdx(td[0]), last = dayIdx(td[td.length - 1]);
-    const span = per === 'year' ? [dayIdx(new Date(stYear, 0, 1)), Math.min(last, dayIdx(new Date(stYear, soFar ? 10 : 11, soFar ? 30 : 31)))]
+    const span = per === 'year' ? [dayIdx(decNov ? new Date(stYear - 1, 11, 1) : new Date(stYear, 0, 1)),Math.min(last, dayIdx(new Date(stYear, soFar ? 10 : 11, soFar ? 30 : 31)))]
       : per === 'month' ? [dayIdx(new Date(stYear, stMonth - 1, 1)), dayIdx(new Date(stYear, stMonth, 0))]
       : per === 'week' ? [dayIdx(rs), dayIdx(rs) + 6] : [first, last];
     const nDays = span[1] - span[0] + 1, bins = Math.min(365, nDays), cells = new Array(bins).fill(0);
@@ -349,7 +361,7 @@
 
     // discoveries: artists whose first play ever falls in the period
     const fs = stGetFirstSeenArtists();
-    const inPer = d => { const z = tzDate(d); return per === 'all' || (short ? inRange(z) : (z.getFullYear() === stYear && (per === 'year' || z.getMonth() + 1 === stMonth))); };
+    const inPer = d => { const z = tzDate(d); return per === 'all' || (short ? inRange(z) : decNov ? inYr(z, stYear) : (z.getFullYear() === stYear && (per === 'year' || z.getMonth() + 1 === stMonth))); };
     const fresh = [...artMap].filter(([a]) => fs[a] && inPer(fs[a])).sort((a, b) => b[1] - a[1]);
     // (D.disc.since: sfWords, from R.since)
     if (fresh.length && per !== 'all') { D.disc = { count: fresh.length, best: fresh[0][0], plays: fresh[0][1] }; R.since = dk(tzDate(fs[fresh[0][0]])); }
@@ -386,9 +398,10 @@
     // #1 on the user's own weekly chart (year / month; needs the chart history)
     D.no1 = null;
     if ((per === 'year' || per === 'month') && typeof stNo1Reigns === 'function') {
-      let reigns = []; try { reigns = stNo1Reigns('songs', 'week'); } catch (e) {}
+      // December–November: the weeks whose middle day falls in the film's months
+      let reigns = []; try { reigns = decNov ? stNo1Reigns('songs', 'week', d => inYr(d, stYear)) : stNo1Reigns('songs', 'week'); } catch (e) {}
       // so far: drop the December weeks (a week goes by its middle day, like stNo1Reigns)
-      if (soFar) reigns = reigns.map(r => ({ ...r, weeks: r.weeks.filter(w => { const d = new Date(w + 'T00:00:00'); d.setDate(d.getDate() + 3); return inCut(d); }) })).filter(r => r.weeks.length);
+      if (soFar && !decNov) reigns = reigns.map(r => ({ ...r, weeks: r.weeks.filter(w => { const d = new Date(w + 'T00:00:00'); d.setDate(d.getDate() + 3); return inCut(d); }) })).filter(r => r.weeks.length);
       if (reigns.length) {
         const best = reigns.slice().sort((a, b) => b.weeks.length - a.weeks.length)[0];
         const weeks = [...new Set(reigns.flatMap(r => r.weeks))].sort();
@@ -421,7 +434,8 @@
     } else if (per !== 'all') {
       const py = per === 'year' ? stYear - 1 : (stMonth === 1 ? stYear - 1 : stYear), pm = per === 'year' ? 0 : (stMonth === 1 ? 12 : stMonth - 1);
       // so far: compare with the same January–November stretch of last year
-      const prev = allPlays.filter(p => { const d = tzDateOf(p); return d.getFullYear() === py && (per === 'year' || d.getMonth() + 1 === pm) && inCut(d); });
+      // (December–November: the December–November before)
+      const prev = allPlays.filter(p => { const d = tzDateOf(p); return decNov ? inYr(d, py) : d.getFullYear() === py && (per === 'year' || d.getMonth() + 1 === pm) && inCut(d); });
       if (prev.length >= 20) {
         const prevTop = topArtistOf(prev);
         R.pm = pm;
@@ -443,7 +457,7 @@
       const ac = new Map(), sc = new Map();
       for (const p of chron) {
         total++;
-        const d = tzDateOf(p), ip = short ? inRange(d) : (per === 'all' || (d.getFullYear() === stYear && (per === 'year' || d.getMonth() + 1 === stMonth))) && inCut(d);
+        const d = tzDateOf(p), ip = short ? inRange(d) : decNov ? inYr(d, stYear) : (per === 'all' || (d.getFullYear() === stYear && (per === 'year' || d.getMonth() + 1 === stMonth))) && inCut(d);
         while (oi < OVER.length && total >= OVER[oi]) { if (ip) over.push({ n: OVER[oi], d, a: '' }); oi++; }
         for (const a of artistsOf(p)) { const c = (ac.get(a) || 0) + 1; ac.set(a, c); if (ip && ART.has(c)) art.push({ n: c, d, a }); }
         const k = songKey(p), c = (sc.get(k) || 0) + 1; sc.set(k, c);
@@ -575,13 +589,13 @@
     const f = kd(R.first);
     D.first.date = per === 'all' ? dateYear(f) : per === 'day' ? (() => { try { return f.toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' }); } catch (e) { return hourLabel(f.getHours()); } })() : dateLong(f);
     // scenes and the loudest stretch
-    const lab = g => per === 'year' ? monthShort(g) : per === 'month' ? t('sf_week_short', { n: g + 1 })
+    const lab = g => per === 'year' ? monthShort((g + 12) % 12) : per === 'month' ? t('sf_week_short', { n: g + 1 })
       : per === 'week' ? weekdayShort(dayOf(g)) : per === 'day' ? hourShort(g * 3) : String(g);
     D.scenes.forEach((s, i) => { s[0] = lab(R.sk[i]); });
     const gk = R.gk, top = gk[D.bars.peak];
-    D.bars.labels = gk.map(g => per === 'year' ? monthShort(g).slice(0, 1) : per === 'month' ? t('sf_week_short', { n: g + 1 })
+    D.bars.labels = gk.map(g => per === 'year' ? monthShort((g + 12) % 12).slice(0, 1) : per === 'month' ? t('sf_week_short', { n: g + 1 })
       : per === 'week' ? weekdayShort(dayOf(g)).slice(0, 3) : per === 'day' ? hourShort(g * 3) : String(g).slice(2));
-    D.bars.title = cap(per === 'year' ? t('sf_loud_month', { m: monthLong(top) }) : per === 'month' ? t('sf_loud_week', { n: top + 1 })
+    D.bars.title = cap(per === 'year' ? t('sf_loud_month', { m: monthLong((top + 12) % 12) }) : per === 'month' ? t('sf_loud_week', { n: top + 1 })
       : per === 'week' ? t('sf_loud_day', { d: weekdayLong(dayOf(top)) })
       : per === 'day' ? t('sf_loud_hours', { h: hourShort(top * 3) }) : t('sf_loud_year', { y: top }));
     if (D.season && R.season) {
@@ -592,7 +606,7 @@
     if (D.night) D.night.hour = hourLabel(R.nh);
     if (D.peak) D.peak.date = per === 'all' ? dateYear(kd(R.peak)) : dateLong(kd(R.peak));
     if (D.disc && R.since) D.disc.since = per === 'all' ? dateYear(kd(R.since)) : dateShort(kd(R.since));
-    if (D.loyal) D.loyal.labels = gk.map(g => per === 'year' ? monthShort(g).slice(0, 1) : String(g).slice(2));
+    if (D.loyal) D.loyal.labels = gk.map(g => per === 'year' ? monthShort((g + 12) % 12).slice(0, 1) : String(g).slice(2));
     if (D.compare) D.compare.prev = per === 'week' ? t('sf_prev_week') : per === 'day' ? t('sf_prev_usual') : per === 'year' ? String(y - 1) : monthLong(R.pm - 1);
     if (D.miles && R.miles) D.miles.forEach((x, i) => {
       const r = R.miles[i];
@@ -632,6 +646,13 @@
       tagline: per === 'day' ? t('sf_cover_stats_day', { n: fmt(D.plays), s: fmt(D.songs) }) : t('sf_cover_stats', { n: fmt(D.plays), s: fmt(D.songs), d: fmt(D.days || 1) }),
     };
     return D;
+  }
+  // the so-far film's closing line: January–November says the full year
+  // comes in January; December–November is already a whole year, so it
+  // names its months instead ("December 2025 – November 2026")
+  function sfSoFarLine(D) {
+    const R = D && D.raw;
+    return R && R.dn ? t('sf_span_decnov', { p: R.y - 1, y: R.y }) : t('sf_full_jan');
   }
   // the film's name: the chip picked (in the language on) or the words typed
   // in, which are the maker's own and never translated
@@ -1728,7 +1749,7 @@
         ['t', t('sf_n_credits')],
         // the year so far: the full version comes in January — next to the
         // closing lines, where the roll comes to rest, so it is read last
-        ...(D.soFar ? [['n', t('sf_full_jan')]] : []), ['gap'], ['brand'],
+        ...(D.soFar ? [['n', sfSoFarLine(D)]] : []), ['gap'], ['brand'],
       ];
       const lh = 92, step = l => l[0] === 'gap' ? lh * 0.8 : l[0] === 'h' ? lh * 1.3 : lh;
       // The roll runs all the way to the end (2026-12-01: it used to stop with
@@ -2569,7 +2590,7 @@
     drawWordmark(g, 540, 1080, 96, ap(tt, 0.1));
     T(g, t('sf_end_line'), 540, 1220, { size: 50, w: 500, f: F.s, align: 'center', a: ap(tt, 0.3), c: 'rgba(255,255,255,.8)', maxW: 900 });
     // the year so far: the full version comes in January
-    if (P && P.D && P.D.soFar) T(g, t('sf_full_jan').toUpperCase(), 540, 1330, { size: 30, w: 600, f: F.m, ls: '5px', align: 'center', a: ap(tt, 0.45), c: '#ffbb33', maxW: 960, lines: 1 });
+    if (P && P.D && P.D.soFar) T(g, sfSoFarLine(P.D).toUpperCase(), 540, 1330, { size: 30, w: 600, f: F.m, ls: '5px', align: 'center', a: ap(tt, 0.45), c: '#ffbb33', maxW: 960, lines: 1 });
     grain(g, tt);
   } };
 
