@@ -1214,30 +1214,36 @@
       g.fillStyle = '#050608'; g.fillRect(0, 0, W, H);
       const feat = [...new Set([...D.topArtists.map(r => r[0]), ...D.scenes.map(r => splitArtists(r[2])[0])])].slice(0, 14);
       const L = [
-        ['h', D.film.title], ['s', D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })],
-        // the year so far: the full version comes in January — under the title,
-        // where the roll comes to rest, so it is the last thing you read
-        ...(D.soFar ? [['n', t('sf_full_jan')]] : []), ['gap'],
+        ['h', D.film.title], ['s', D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })], ['gap'],
         ['k', t('sf_cr_starring'), star], ['k', t('sf_cr_lead'), ta[0]], ['k', t('sf_cr_main'), ts[0]], ['k', t('sf_cr_opening'), D.first.song],
         ...(D.disc && D.id !== 'all' ? [['k', t('sf_cr_twist'), D.disc.best]] : []), ['gap'],
         ['t', t('sf_cr_featuring')], ...feat.map(a => ['c', a]), ['gap'],
         ['k', t('sf_cr_plays'), fmt(D.plays)], ['k', t('sf_cr_songs'), fmt(D.songs)], ['k', t('sf_cr_days'), fmt(D.days)], ['gap'],
-        ['t', t('sf_n_credits')], ['gap'], ['brand'],
+        ['t', t('sf_n_credits')],
+        // the year so far: the full version comes in January — next to the
+        // closing lines, where the roll comes to rest, so it is read last
+        ...(D.soFar ? [['n', t('sf_full_jan')]] : []), ['gap'], ['brand'],
       ];
-      const lh = 92, total = L.length * lh;
-      const off = RM ? Math.max(0, total - 1500) : Math.min(clamp((tt - 0.2) / 6.5) * (total + 400), Math.max(0, total - 1100));
+      const lh = 92, step = l => l[0] === 'gap' ? lh * 0.8 : l[0] === 'h' ? lh * 1.3 : lh;
+      // The roll runs all the way to the end (2026-12-01: it used to stop with
+      // the title at the top, so the stats and the logo stayed under the Share
+      // button). It comes to rest with the wordmark (290 under the brand line)
+      // at REST, clear of the player's Share button and the bottom fade.
+      const REST = 1560, brandAt = L.slice(0, L.findIndex(l => l[0] === 'brand')).reduce((a, l) => a + step(l), 0);
+      const offEnd = Math.max(0, 1500 + brandAt + 290 - REST);
+      const off = RM ? offEnd : clamp((tt - 0.2) / 6.8) * offEnd;
       let y = 1500 - off;
       L.forEach(l => {
         if (y > -100 && y < H + 400) {
           if (l[0] === 'h') T(g, l[1], 540, y, { size: fit(g, l[1], 96, 940), w: 800, align: 'center', maxW: 960 });
           else if (l[0] === 's') T(g, String(l[1]).toUpperCase(), 540, y, { size: 30, w: 600, f: F.m, ls: '5px', align: 'center', c: '#ffbb33', maxW: 960, lines: 1 });
-          else if (l[0] === 'n') T(g, l[1].toUpperCase(), 540, y - 30, { size: 26, w: 600, f: F.m, ls: '4px', align: 'center', c: 'rgba(255,255,255,.6)', maxW: 960, lines: 1 });
+          else if (l[0] === 'n') T(g, l[1].toUpperCase(), 540, y, { size: 26, w: 600, f: F.m, ls: '4px', align: 'center', c: 'rgba(255,255,255,.6)', maxW: 960, lines: 1 });
           else if (l[0] === 't') T(g, l[1].toUpperCase(), 540, y, { size: 32, w: 600, f: F.m, ls: '8px', align: 'center', c: 'rgba(255,255,255,.6)' });
           else if (l[0] === 'c') T(g, l[1], 540, y, { size: 52, w: 600, align: 'center', maxW: 940, lines: 1 });
           else if (l[0] === 'k') { T(g, l[1].toUpperCase(), 510, y, { size: 30, w: 600, f: F.m, align: 'right', c: 'rgba(255,255,255,.6)', ls: '3px', maxW: 420, lines: 1 }); T(g, l[2], 570, y, { size: 46, w: 700, maxW: 440, lines: 1 }); }
           else if (l[0] === 'brand') { drawLogo(g, 540 - 0.672 * 220 / 2, y - 40, 220, tt, { eq: RM ? 0 : 1 }); drawWordmark(g, 540, y + 290, 76); }
         }
-        y += l[0] === 'gap' ? lh * 0.8 : l[0] === 'h' ? lh * 1.3 : lh;
+        y += step(l);
       });
       const fade = (y0, y1, up) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, up ? '#050608' : 'rgba(5,6,8,0)'); gr.addColorStop(1, up ? 'rgba(5,6,8,0)' : '#050608'); g.fillStyle = gr; g.fillRect(0, y0, W, y1 - y0); };
       fade(0, 320, true); fade(1650, H, false);
