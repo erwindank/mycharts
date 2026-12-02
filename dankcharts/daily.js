@@ -1805,6 +1805,11 @@ function dyRecapSlides(h, ds) {
 }
 
 function dyOpenRecap() {
+  // Since 2026-12-02 the Recap is the day's soundtrack slideshow (story.js
+  // sfOpenDay): music, loading screen, video, per-slide clips, share link.
+  // Its old slides live on in it (the day vs your usual day, #1 song, top
+  // artist, busiest hours, highlights). The HTML recap below is the fallback.
+  if (typeof sfOpenDay === 'function') { sfOpenDay(dyViewedDay()); return; }
   const h = dyHistory(), ds = dyViewedDay();
   const slides = dyRecapSlides(h, ds);
   if (!slides.length) return;

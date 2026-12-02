@@ -30050,6 +30050,9 @@ function updateShareBtns() {
     const pdfBtn = document.getElementById(t + 'PdfBtn');
     if (pdfBtn) pdfBtn.style.display = allowed ? 'inline-flex' : 'none';
   });
+  // Play your week: the weekly chart only (2026-12-02)
+  const wsb = document.getElementById('weekStoryBtn');
+  if (wsb) wsb.style.display = show && currentPeriod === 'week' && typeof sfOpenWeek === 'function' ? 'inline-flex' : 'none';
 }
 
 // Collect current top N card data for a given type
@@ -63136,6 +63139,16 @@ function stRenderChapters() {
 // chapter story that lived here was replaced by it.)
 function stStoryOpen() {
   if (typeof sfOpen === 'function') sfOpen();
+}
+// Play this week / Play today on the Soundtrack page (2026-12-02): the
+// current chart week's or today's soundtrack slideshow (story.js)
+function stPlayShort(kind) {
+  if (kind === 'week' && typeof sfOpenWeek === 'function') {
+    // this chart week's first day (weekStartDay), in the user's time zone
+    const n = tzNow();
+    sfOpenWeek(localDateStr(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() - weekStartDay + 7) % 7))));
+  }
+  else if (kind === 'day' && typeof sfOpenDay === 'function') sfOpenDay(localDateStr(tzNow()));
 }
 
 // A language change while Your Soundtrack is open: draw it again (the
