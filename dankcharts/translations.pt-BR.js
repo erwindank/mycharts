@@ -7995,6 +7995,8 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_ban_year_full: 'A trilha sonora do seu {{y}} chegou',
     sf_ban_year_sofar: 'A trilha sonora do seu {{y}} (até agora) chegou',
     sf_ban_sub: 'Cada música do seu ano, faixa por faixa, pronta para compartilhar nos seus stories',
+    sf_ban_sub_sofar: 'De janeiro a novembro por enquanto. Volte em janeiro para ver seu ano completo',
+    sf_full_jan: 'O ano completo chega em janeiro',
     sf_ban_play: '▶ Reproduzir',
     sf_ban_month: 'A trilha sonora de {{m}} chegou',
     sf_ban_month_sub: 'O mês passado, faixa por faixa',

@@ -97,7 +97,7 @@
     const inCut = d => !soFar || d.getMonth() < 11;
     const plays = stGetPeriodPlays().filter(p => inCut(tzDateOf(p))).sort((a, b) => a.date - b.date);
     if (!plays.length) return null;
-    const D = { id: per, label: per === 'month' ? cap(monthLong(stMonth - 1)) + ' ' + stYear : stGetPeriodLabel(), plays: plays.length, name: sfName() };
+    const D = { soFar, id: per, label: per === 'month' ? cap(monthLong(stMonth - 1)) + ' ' + stYear : stGetPeriodLabel(), plays: plays.length, name: sfName() };
     D.inP = per === 'all' ? t('sf_in_all') : per === 'month' ? t('sf_in_month') : t('sf_in_year', { y: stYear });
     const td = plays.map(p => tzDateOf(p));
 
@@ -1214,7 +1214,10 @@
       g.fillStyle = '#050608'; g.fillRect(0, 0, W, H);
       const feat = [...new Set([...D.topArtists.map(r => r[0]), ...D.scenes.map(r => splitArtists(r[2])[0])])].slice(0, 14);
       const L = [
-        ['h', D.film.title], ['s', D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })], ['gap'],
+        ['h', D.film.title], ['s', D.name ? nm('sf_poster_name', { name: D.name, p: D.label }) : nm('sf_poster_you', { p: D.label })],
+        // the year so far: the full version comes in January — under the title,
+        // where the roll comes to rest, so it is the last thing you read
+        ...(D.soFar ? [['n', t('sf_full_jan')]] : []), ['gap'],
         ['k', t('sf_cr_starring'), star], ['k', t('sf_cr_lead'), ta[0]], ['k', t('sf_cr_main'), ts[0]], ['k', t('sf_cr_opening'), D.first.song],
         ...(D.disc && D.id !== 'all' ? [['k', t('sf_cr_twist'), D.disc.best]] : []), ['gap'],
         ['t', t('sf_cr_featuring')], ...feat.map(a => ['c', a]), ['gap'],
@@ -1228,6 +1231,7 @@
         if (y > -100 && y < H + 400) {
           if (l[0] === 'h') T(g, l[1], 540, y, { size: fit(g, l[1], 96, 940), w: 800, align: 'center', maxW: 960 });
           else if (l[0] === 's') T(g, String(l[1]).toUpperCase(), 540, y, { size: 30, w: 600, f: F.m, ls: '5px', align: 'center', c: '#ffbb33', maxW: 960, lines: 1 });
+          else if (l[0] === 'n') T(g, l[1].toUpperCase(), 540, y - 30, { size: 26, w: 600, f: F.m, ls: '4px', align: 'center', c: 'rgba(255,255,255,.6)', maxW: 960, lines: 1 });
           else if (l[0] === 't') T(g, l[1].toUpperCase(), 540, y, { size: 32, w: 600, f: F.m, ls: '8px', align: 'center', c: 'rgba(255,255,255,.6)' });
           else if (l[0] === 'c') T(g, l[1], 540, y, { size: 52, w: 600, align: 'center', maxW: 940, lines: 1 });
           else if (l[0] === 'k') { T(g, l[1].toUpperCase(), 510, y, { size: 30, w: 600, f: F.m, align: 'right', c: 'rgba(255,255,255,.6)', ls: '3px', maxW: 420, lines: 1 }); T(g, l[2], 570, y, { size: 46, w: 700, maxW: 440, lines: 1 }); }
@@ -1710,6 +1714,8 @@
     drawLogo(g, 540 - 0.672 * 300 / 2, 600, 300, tt, { eq: RM ? 0 : 1 });
     drawWordmark(g, 540, 1080, 96, ap(tt, 0.1));
     T(g, t('sf_end_line'), 540, 1220, { size: 50, w: 500, f: F.s, align: 'center', a: ap(tt, 0.3), c: 'rgba(255,255,255,.8)', maxW: 900 });
+    // the year so far: the full version comes in January
+    if (P && P.D && P.D.soFar) T(g, t('sf_full_jan').toUpperCase(), 540, 1330, { size: 30, w: 600, f: F.m, ls: '5px', align: 'center', a: ap(tt, 0.45), c: '#ffbb33', maxW: 960, lines: 1 });
     grain(g, tt);
   } };
 
@@ -2342,7 +2348,7 @@
         <div class="sf-ban-txt">
           <small>${esc(t('sf_ban_kicker'))}</small>
           <strong>${esc(t(s.year.sofar ? 'sf_ban_year_sofar' : 'sf_ban_year_full', { y: s.year.y }))}</strong>
-          <span>${esc(t('sf_ban_sub'))}</span>
+          <span>${esc(t(s.year.sofar ? 'sf_ban_sub_sofar' : 'sf_ban_sub'))}</span>
         </div>
         <button type="button" class="sf-ban-go" data-sfban="play" data-y="${s.year.y}">${esc(t('sf_ban_play'))}</button>
         <button type="button" class="sf-ban-x" data-sfban="hide" data-k="${esc(s.year.key)}" aria-label="${esc(t('sf_ban_hide'))}" title="${esc(t('sf_ban_hide'))}">×</button>
