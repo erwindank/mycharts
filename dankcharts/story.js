@@ -1204,6 +1204,10 @@
         const r = pool2[hash('scenes|' + D.label) % pool2.length];
         const full = D.allSongs.find(x => k(x.title, x.artist) === k(r[1], r[2]));
         scenes.song = [r[1], r[2], full ? full.album : ''];
+      } else if (D.scenes.length) {
+        // every week / month had the same #1 (the period's #1): play that one
+        const r = D.scenes[0];
+        scenes.song = [r[1], r[2], r[3] || ''];
       }
     }
     if (intro && ip) intro.song = [ip.title, ip.artist, ip.album];
