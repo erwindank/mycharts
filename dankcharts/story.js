@@ -1208,7 +1208,9 @@
         T(g, l + '  ' + fmt(v), 120, y + 72, { size: 40, w: 700, f: F.m, c: w > 500 ? tc : '#fff', a: ap(tt, 0.9 + i * 0.3) });
       });
       if (D.compare.prevTop) T(g, D.compare.same ? t('sf_seq_same', { a: ta[0] }) : t('sf_seq_new', { a: ta[0], b: D.compare.prevTop, p: D.compare.prev }), 90, 1360, { size: 54, w: 700, a: ap(tt, 1.4), maxW: 900, lines: 3 });
-    });
+    // the line at the bottom names the top artist, so their top song plays
+    // (2026-12-01, the user's ask); without that line the music carries on
+    }, { song: D.compare.prevTop ? artistSong(ta[0]) : null });
 
     add('role', nm('sf_n_role'), (g, tt) => {
       bg(g, tt, PALS[0]);
