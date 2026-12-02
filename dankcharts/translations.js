@@ -6899,8 +6899,8 @@ const TRANSLATIONS = {
     sf_ban_year_full: 'The soundtrack of your {{y}} is out',
     sf_ban_year_sofar: 'Your {{y}} soundtrack (so far) is out',
     sf_ban_sub: 'Every song of your year, track by track, ready to share to your Stories',
-    // the year "so far" (December): January to November, the full year comes in January
-    sf_ban_sub_sofar: 'January to November for now. Check back in January for your full year',
+    // the year "so far" (December): the film runs January to November, the full year comes in January
+    st_sofar_note: 'Your {{y}} soundtrack covers January to November for now. Check back in January for the full year.',
     sf_full_jan: 'Full year coming in January',
     sf_ban_play: '▶ Play it',
     sf_ban_month: 'Your {{m}} soundtrack is out',

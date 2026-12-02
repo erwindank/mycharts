@@ -33050,6 +33050,14 @@ body.green-light .awards-reallife-badge.nom { color: #4338ca; border-color: #636
 @media (max-width: 640px) {
   .st-actions { margin-left: 0; }
 }
+/* December only: "your year so far… full year in January" — small and quiet,
+   it should not compete with the toolbar or the first chapter */
+.st-sofar-note {
+  margin: var(--sp-2) 0 var(--sp-3);
+  font-size: 0.85rem;
+  color: var(--text2);
+}
+.st-sofar-note[hidden] { display: none; }
 
 /* ── Chapters (phase 9 part 6) ─────────────────────────────────
    No boxes: each section is a chapter. The band (.st-chap-head) carries

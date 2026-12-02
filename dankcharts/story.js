@@ -2348,7 +2348,7 @@
         <div class="sf-ban-txt">
           <small>${esc(t('sf_ban_kicker'))}</small>
           <strong>${esc(t(s.year.sofar ? 'sf_ban_year_sofar' : 'sf_ban_year_full', { y: s.year.y }))}</strong>
-          <span>${esc(t(s.year.sofar ? 'sf_ban_sub_sofar' : 'sf_ban_sub'))}</span>
+          <span>${esc(t('sf_ban_sub'))}</span>
         </div>
         <button type="button" class="sf-ban-go" data-sfban="play" data-y="${s.year.y}">${esc(t('sf_ban_play'))}</button>
         <button type="button" class="sf-ban-x" data-sfban="hide" data-k="${esc(s.year.key)}" aria-label="${esc(t('sf_ban_hide'))}" title="${esc(t('sf_ban_hide'))}">×</button>

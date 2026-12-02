@@ -62600,6 +62600,13 @@ function renderSoundtrack() {
   // the year still going (in December): "…so far"
   const _sofar = stPeriodType === 'year' && stYear === tzNow().getFullYear();
   if (storyLbl) storyLbl.textContent = stPeriodType === 'alltime' ? t('st_story_play_all') : t(_sofar ? 'st_story_play_sofar' : 'st_story_play', { period: stGetPeriodLabel() });
+  // December: the film of this year runs January–November; say the full one comes in January
+  const soFarNote = document.getElementById('stSoFarNote');
+  if (soFarNote) {
+    const dec = _sofar && tzNow().getMonth() === 11;
+    soFarNote.hidden = !dec;
+    if (dec) soFarNote.textContent = t('st_sofar_note', { y: stYear });
+  }
   requestAnimationFrame(stSetupReveal);
 }
 
