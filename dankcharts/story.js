@@ -90,7 +90,12 @@
   const sfTitleKey = D => 'dc_sf_title_' + D.id + '_' + (D.id === 'all' ? 'all' : D.id === 'year' ? stYear : stYear + '-' + stMonth);
   function sfBuildData() {
     const per = stPeriodType === 'alltime' ? 'all' : stPeriodType;   // year | month | all
-    const plays = stGetPeriodPlays().slice().sort((a, b) => a.date - b.date);
+    // "so far": the current year opened in December stops at 30 November —
+    // December is still being played, so it stays out of the film (2026-12-01)
+    let soFar = false;
+    try { const n = tzNow(); soFar = per === 'year' && stYear === n.getFullYear() && n.getMonth() === 11; } catch (e) {}
+    const inCut = d => !soFar || d.getMonth() < 11;
+    const plays = stGetPeriodPlays().filter(p => inCut(tzDateOf(p))).sort((a, b) => a.date - b.date);
     if (!plays.length) return null;
     const D = { id: per, label: per === 'month' ? cap(monthLong(stMonth - 1)) + ' ' + stYear : stGetPeriodLabel(), plays: plays.length, name: sfName() };
     D.inP = per === 'all' ? t('sf_in_all') : per === 'month' ? t('sf_in_month') : t('sf_in_year', { y: stYear });
@@ -188,7 +193,7 @@
     D.days = dayCount.size;
     const pTop = topSongOf(peak.list);
     const first = dayIdx(td[0]), last = dayIdx(td[td.length - 1]);
-    const span = per === 'year' ? [dayIdx(new Date(stYear, 0, 1)), Math.min(last, dayIdx(new Date(stYear, 11, 31)))]
+    const span = per === 'year' ? [dayIdx(new Date(stYear, 0, 1)), Math.min(last, dayIdx(new Date(stYear, soFar ? 10 : 11, soFar ? 30 : 31)))]
       : per === 'month' ? [dayIdx(new Date(stYear, stMonth - 1, 1)), dayIdx(new Date(stYear, stMonth, 0))] : [first, last];
     const nDays = span[1] - span[0] + 1, bins = Math.min(365, nDays), cells = new Array(bins).fill(0);
     for (const [k, e] of dayCount) { const b = Math.min(bins - 1, Math.floor((k - span[0]) / nDays * bins)); if (b >= 0) cells[b] = Math.max(cells[b], e.n); }
@@ -232,6 +237,8 @@
     D.no1 = null;
     if (per !== 'all' && typeof stNo1Reigns === 'function') {
       let reigns = []; try { reigns = stNo1Reigns('songs', 'week'); } catch (e) {}
+      // so far: drop the December weeks (a week goes by its middle day, like stNo1Reigns)
+      if (soFar) reigns = reigns.map(r => ({ ...r, weeks: r.weeks.filter(w => { const d = new Date(w + 'T00:00:00'); d.setDate(d.getDate() + 3); return inCut(d); }) })).filter(r => r.weeks.length);
       if (reigns.length) {
         const best = reigns.slice().sort((a, b) => b.weeks.length - a.weeks.length)[0];
         const weeks = [...new Set(reigns.flatMap(r => r.weeks))].sort();
@@ -245,7 +252,8 @@
     D.compare = null;
     if (per !== 'all') {
       const py = per === 'year' ? stYear - 1 : (stMonth === 1 ? stYear - 1 : stYear), pm = per === 'year' ? 0 : (stMonth === 1 ? 12 : stMonth - 1);
-      const prev = allPlays.filter(p => { const d = tzDateOf(p); return d.getFullYear() === py && (per === 'year' || d.getMonth() + 1 === pm); });
+      // so far: compare with the same January–November stretch of last year
+      const prev = allPlays.filter(p => { const d = tzDateOf(p); return d.getFullYear() === py && (per === 'year' || d.getMonth() + 1 === pm) && inCut(d); });
       if (prev.length >= 20) {
         const prevTop = topArtistOf(prev);
         D.compare = { pct: Math.round((plays.length / prev.length - 1) * 100), prevPlays: prev.length,
@@ -266,7 +274,7 @@
       const ac = new Map(), sc = new Map();
       for (const p of chron) {
         total++;
-        const d = tzDateOf(p), ip = per === 'all' || (d.getFullYear() === stYear && (per === 'year' || d.getMonth() + 1 === stMonth));
+        const d = tzDateOf(p), ip = (per === 'all' || (d.getFullYear() === stYear && (per === 'year' || d.getMonth() + 1 === stMonth))) && inCut(d);
         while (oi < OVER.length && total >= OVER[oi]) { if (ip) over.push({ n: OVER[oi], d, a: '' }); oi++; }
         for (const a of artistsOf(p)) { const c = (ac.get(a) || 0) + 1; ac.set(a, c); if (ip && ART.has(c)) art.push({ n: c, d, a }); }
         const k = songKey(p), c = (sc.get(k) || 0) + 1; sc.set(k, c);
