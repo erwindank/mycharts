@@ -42,6 +42,7 @@
   const apb = (t, a, d = 0.55) => RM ? 1 : (t <= a ? 0 : t >= a + d ? 1 : eb((t - a) / d));
   const loc = () => (typeof currentLang !== 'undefined' ? currentLang : 'en');
   const fmt = n => Math.round(n).toLocaleString(loc());
+  let sfPlaqueCv = null;   // side canvas for the plaques screen's moving collage (masked, then drawn in)
   const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const DAY = 86400000;
 
@@ -282,7 +283,11 @@
         const best = certs.slice().sort((x, y) => w(y) - w(x) || y.d - x.d)[0];
         D.certs = { gold: certs.filter(x => x.tier === 'gold').length, plat: certs.filter(x => x.tier === 'plat').length,
           diamond: certs.filter(x => x.tier === 'diamond').length, best: best.song, artist: best.artist,
-          level: best.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(best.mult) : t('sf_diamond')) : t(best.tier === 'plat' ? 'cert_plat' : 'cert_gold') };
+          level: best.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(best.mult) : t('sf_diamond')) : t(best.tier === 'plat' ? 'cert_plat' : 'cert_gold'),
+          // every song certified in the period, once, at its highest level — the
+          // moving collage at the bottom of the plaques screen
+          list: (() => { const m = new Map(); for (const x of certs) { const k = (x.song + '|' + x.artist).toLowerCase(), o = m.get(k); if (!o || w(x) > w(o)) m.set(k, x); }
+            return [...m.values()].sort((x, y) => w(y) - w(x)).slice(0, 40).map(x => [x.song, x.artist, x.tier]); })() };
       } else D.certs = null;
     } catch (e) { D.miles = null; D.certs = null; }
 
@@ -411,6 +416,7 @@
     if (D.night) { wantPic(picKey('s', D.night.song, D.night.artist)); wantPic(picKey('r', D.night.artist)); }
     // busiest day slide: that day's top song cover + its artist's photo
     if (D.peak) { wantPic(picKey('s', D.peak.what, D.peak.whatArtist)); wantPic(picKey('r', D.peak.whatArtist)); }
+    if (D.certs && D.certs.list) D.certs.list.slice(0, 30).forEach(r => wantPic(picKey('s', r[0], r[1])));
     if (D.disc) wantPic(picKey('r', D.disc.best));
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
@@ -953,26 +959,113 @@
 
     if (D.certs) add('plaques', t('sf_n_plaques'), (g, tt) => {
       bg(g, tt, PALS[3]);
-      const disc = (cx, cy, r, kind, a) => {
-        g.save(); g.globalAlpha = a; g.translate(cx, cy); g.rotate(RM ? 0 : tt * 0.4);
+      // metal of each level: [light, mid, dark, light again] for the body (2026-12-01: shinier)
+      const METAL = { diamond: ['#f2fdff', '#a6e6f8', '#4fb4d8', '#e6fbff'], plat: ['#ffffff', '#cfd4dd', '#7b8392', '#eef1f6'], gold: ['#fff1b0', '#e0aa22', '#8a5a00', '#ffd76a'] };
+      const TIER_C = { diamond: '#9be3f7', plat: '#dfe3ea', gold: '#f2c14e' };
+      // a four-point twinkle
+      const star = (x, y, s, a) => {
+        if (s <= 0 || a <= 0) return;
+        g.save(); g.globalAlpha *= a; g.translate(x, y); g.fillStyle = '#fff';
+        g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(0, 0, s, 0); g.quadraticCurveTo(0, 0, 0, s); g.quadraticCurveTo(0, 0, -s, 0); g.quadraticCurveTo(0, 0, 0, -s); g.fill();
+        g.globalAlpha *= 0.5; g.beginPath(); g.arc(0, 0, s * 0.35, 0, 7); g.fill(); g.restore();
+      };
+      const disc = (cx, cy, r, kind, a, i) => {
+        if (a <= 0) return;
+        const m = METAL[kind];
+        g.save(); g.globalAlpha = a; g.translate(cx, cy);
+        // soft glow of the metal's colour behind the record
+        const gl = g.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 1.35); gl.addColorStop(0, TIER_C[kind] + '55'); gl.addColorStop(1, TIER_C[kind] + '00');
+        g.fillStyle = gl; g.beginPath(); g.arc(0, 0, r * 1.35, 0, 7); g.fill();
+        // the spinning body: metal gradient + grooves (+ a rainbow film on diamond)
+        g.save(); g.rotate(RM ? 0 : tt * 0.4);
         const gr = g.createLinearGradient(-r, -r, r, r);
-        if (kind === 'diamond') { gr.addColorStop(0, '#e8fbff'); gr.addColorStop(0.5, '#7fd3ef'); gr.addColorStop(1, '#d9f6ff'); }
-        else if (kind === 'plat') { gr.addColorStop(0, '#f4f6fa'); gr.addColorStop(0.5, '#9aa3b2'); gr.addColorStop(1, '#e6e9ef'); }
-        else { gr.addColorStop(0, '#ffe08a'); gr.addColorStop(0.5, '#b8860b'); gr.addColorStop(1, '#ffd25e'); }
+        gr.addColorStop(0, m[0]); gr.addColorStop(0.35, m[1]); gr.addColorStop(0.65, m[2]); gr.addColorStop(1, m[3]);
         g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = gr; g.fill();
-        g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 2; for (let q = r * 0.4; q < r; q += 9) { g.beginPath(); g.arc(0, 0, q, 0, 7); g.stroke(); }
-        g.beginPath(); g.arc(0, 0, r * 0.18, 0, 7); g.fillStyle = '#111'; g.fill(); g.restore();
+        if (kind === 'diamond' && g.createConicGradient) {
+          const ir = g.createConicGradient(0, 0, 0), film = ['#ff9de255', '#9de8ff55', '#c8a8ff55', '#a8ffd855', '#ff9de255'];
+          film.forEach((c, j) => ir.addColorStop(j / (film.length - 1), c));
+          g.fillStyle = ir; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+        }
+        g.strokeStyle = 'rgba(0,0,0,.13)'; g.lineWidth = 2; for (let q = r * 0.4; q < r; q += 9) { g.beginPath(); g.arc(0, 0, q, 0, 7); g.stroke(); }
+        g.restore();
+        // light that stays put while the record turns: two bright wedges, like a lamp on real vinyl
+        g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip();
+        if (g.createConicGradient) {
+          const cg = g.createConicGradient(-0.9, 0, 0), w0 = 'rgba(255,255,255,0)';
+          [[0, w0], [0.07, 'rgba(255,255,255,.6)'], [0.15, w0], [0.5, w0], [0.57, 'rgba(255,255,255,.45)'], [0.65, w0], [1, w0]].forEach(([o, c]) => cg.addColorStop(o, c));
+          g.fillStyle = cg; g.fillRect(-r, -r, r * 2, r * 2);
+        }
+        // a glint that sweeps across every couple of seconds, each record in turn
+        const p = RM ? 0.5 : ((tt * 0.55 + i * 0.35) % 2.2), gx = (p - 0.5) * r * 3;
+        g.rotate(-0.6);
+        const lg = g.createLinearGradient(gx - r * 0.4, 0, gx + r * 0.4, 0);
+        lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,.75)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = lg; g.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+        g.restore();
+        // bright rim + the centre label in the level's colour
+        g.beginPath(); g.arc(0, 0, r - 1.5, 0, 7); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; g.stroke();
+        g.beginPath(); g.arc(0, 0, r * 0.2, 0, 7); g.fillStyle = TIER_C[kind]; g.fill();
+        g.beginPath(); g.arc(0, 0, r * 0.14, 0, 7); g.fillStyle = '#111'; g.fill();
+        // twinkles round the edge: diamond sparkles most
+        const ns = kind === 'diamond' ? 6 : kind === 'plat' ? 4 : 3;
+        for (let j = 0; j < ns; j++) {
+          const hh = hash(kind + j), ang = (hh % 628) / 100, d = r * (0.55 + ((hh >>> 9) % 60) / 100);
+          const tw = RM ? 0.6 : Math.max(0, Math.sin(tt * 2.4 + j * 1.7 + i));
+          star(Math.cos(ang) * d, Math.sin(ang) * d, (10 + (hh >>> 4) % 14) * tw, tw);
+        }
+        g.restore();
       };
       const tiers = [['diamond', D.certs.diamond, t('sf_diamond')], ['plat', D.certs.plat, t('cert_plat')], ['gold', D.certs.gold, t('cert_gold')]].filter(x => x[1] > 0);
-      const n = tiers.length, r = n === 3 ? 150 : 200, sp = W / (n + 1);
+      const n = tiers.length, r = n === 3 ? 132 : 190, sp = W / (n + 1);   // 3 records: small enough not to overlap
       tiers.forEach(([k, c, l], i) => {
         const cx = sp * (i + 1);
-        disc(cx, 700, r, k, ap(tt, 0.1 + i * 0.2, 0.6));
-        T(g, fmt(c), cx, 700 + r + 150, { size: 120, w: 800, align: 'center', a: ap(tt, 0.6 + i * 0.1) });
-        T(g, l, cx, 700 + r + 210, { size: 38, w: 500, f: F.s, align: 'center', a: ap(tt, 0.7 + i * 0.1), maxW: sp - 20, lines: 1 });
+        disc(cx, 680, r, k, ap(tt, 0.1 + i * 0.2, 0.6), i);
+        T(g, fmt(c), cx, 680 + r + 150, { size: 120, w: 800, align: 'center', a: ap(tt, 0.6 + i * 0.1) });
+        T(g, l, cx, 680 + r + 210, { size: 38, w: 500, f: F.s, align: 'center', a: ap(tt, 0.7 + i * 0.1), maxW: sp - 20, lines: 1 });
       });
-      T(g, t('sf_plaques_line'), 540, 1300, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), c: 'rgba(255,255,255,.75)', maxW: 900 });
-      T(g, t('sf_plaques_best', { s: D.certs.best, l: D.certs.level }), 540, 1420, { size: 60, w: 700, align: 'center', a: ap(tt, 1.2), maxW: 900, lines: 3 });
+      T(g, t('sf_plaques_line'), 540, 1215, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), c: 'rgba(255,255,255,.75)', maxW: 900 });
+      T(g, t('sf_plaques_best', { s: D.certs.best, l: D.certs.level }), 540, 1320, { size: 60, w: 700, align: 'center', a: ap(tt, 1.2), maxW: 900, lines: 2 });
+
+      // The collage (2026-12-01): every certified song's cover sliding left → right
+      // in three rows — the bottom row whole, coming apart upward toward the text,
+      // like the cover screen's wall. Each tile is edged in its level's colour.
+      const L = D.certs.list || [];
+      if (L.length) {
+        // drawn on a side canvas first, then faded out at both sides and the
+        // bottom with a mask, so tiles melt in and out with no hard edges
+        const main = g;
+        if (!sfPlaqueCv) { sfPlaqueCv = document.createElement('canvas'); sfPlaqueCv.width = W; sfPlaqueCv.height = H; }
+        g = sfPlaqueCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+        const ca = ap(tt, 1.0, 0.8), size = 118, cols = Math.ceil(W / size) + 2, span = cols * size;
+        const ROWS = [{ y: 1680, solid: 1, speed: 55 }, { y: 1560, solid: 0.6, speed: 70 }, { y: 1455, solid: 0.25, speed: 88 }];
+        ROWS.forEach((row, ri) => {
+          const loose = 1 - row.solid;
+          for (let c = 0; c < cols; c++) {
+            const hh = hash('pq' + ri + '|' + c), rnd = k => ((hh >>> k) % 1000) / 1000;
+            if (rnd(1) > row.solid * 0.9 + 0.1) continue;                     // gaps grow toward the top
+            const it = L[(c * 3 + ri * 7) % L.length];
+            const x = ((c * size + (RM ? 0 : tt * row.speed)) % span) - size;  // wraps round
+            const s2 = size * (1 - loose * (0.2 + rnd(3) * 0.4));
+            const dy = -loose * size * rnd(5) * 0.5 + (RM ? 0 : Math.sin(tt * 1.3 + c) * 6 * loose);
+            const rot = (rnd(7) - 0.5) * loose * 40 * Math.PI / 180;
+            g.save(); g.globalAlpha = ca * (0.95 - loose * 0.5);
+            g.translate(x + size / 2, row.y + size / 2 + dy); g.rotate(rot);
+            cover(g, picKey('s', it[0], it[1]), -s2 / 2 + 3, -s2 / 2 + 3, s2 - 6, { shadow: false });
+            g.strokeStyle = TIER_C[it[2]]; g.lineWidth = 4; g.strokeRect(-s2 / 2 + 3, -s2 / 2 + 3, s2 - 6, s2 - 6);
+            g.restore();
+          }
+        });
+        // the mask: keep the middle, fade to nothing at both sides and below the bottom row
+        g.globalCompositeOperation = 'destination-in';
+        const hx = g.createLinearGradient(0, 0, W, 0);
+        hx.addColorStop(0, 'rgba(0,0,0,0)'); hx.addColorStop(0.14, '#000'); hx.addColorStop(0.86, '#000'); hx.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = hx; g.fillRect(0, 0, W, H);
+        const vy = g.createLinearGradient(0, 1740, 0, 1850);
+        vy.addColorStop(0, '#000'); vy.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = vy; g.fillRect(0, 0, W, H);
+        g.globalCompositeOperation = 'source-over';
+        g = main; g.drawImage(sfPlaqueCv, 0, 0);
+      }
     });
 
     if (D.rating) add('critics', t('sf_n_critics'), (g, tt) => {
