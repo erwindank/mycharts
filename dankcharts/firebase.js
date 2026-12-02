@@ -29,6 +29,10 @@ const AUTO_SAVE_KEYS = [
   'dc_edit_dest',          // Edit play: save to Sheet / Last.fm
   'dc_cert_plaque',        // Certifications plaque wall options
   'dc_sxCmp',              // Stats → Compare: the current picks
+  // the site language (translations.js setLanguage). The account had 'dc_lang'
+  // in SYNC_KEYS, a key nothing writes, so each browser kept its own
+  // language: English in one, Spanish in another (fixed 2026-12-02)
+  'dankcharts-lang',
   'dc_sf_decnov',          // year-so-far soundtrack: '1' = December–November, '0' = January–November
   // Share-picture designs (template, palette, toggles)
   'dc_igSettings', 'dc_raCardSettings', 'dc_rtCardSettings', 'dc_stCardSettings', 'dc_tpCardSettings', 'dc_crIgSettings',
@@ -43,7 +47,7 @@ const SYNC_KEYS = [
   'dc_sheet_write_url', 'dc_lastfm_user', 'dc_lfm_api_key',
   'dc_lfm_api_secret', 'dc_lfm_session_key', 'dc_lfm_session_user',
   'dc_display_name', 'dc_timezone', 'dc_week_start_day', 'dc_cert_config',
-  'dc_events_artist_limit', 'dc_theme', 'dc_lang',
+  'dc_events_artist_limit', 'dc_theme',
   'dc_autocorrect_rules', 'dc_autocorrect_deleted', 'dc_compilation_albums', 'dc_release_types',
   'dc_joint_albums',   // album owners / joint albums (app.js JOINT_ALBUMS_KEY)
   'dc_album_release_dates',   // album release dates for singles counted toward albums (app.js ALBUM_RD_KEY)
@@ -1288,6 +1292,12 @@ _auth.onAuthStateChanged(async (user) => {
   if (applied && typeof dcResetAlbumReleaseDatesCache === 'function') dcResetAlbumReleaseDatesCache();
   if (applied && typeof dcApplyDisplayToggles === 'function') dcApplyDisplayToggles();
   if (applied && typeof dcApplyAllSettings    === 'function') dcApplyAllSettings();
+  // The account's language: switch this browser over when it differs
+  // (it is only written when a language is picked, so the last pick wins)
+  try {
+    const lang = localStorage.getItem('dankcharts-lang');
+    if (lang && typeof currentLang !== 'undefined' && lang !== currentLang && typeof setLanguage === 'function') setLanguage(lang);
+  } catch (e) {}
 
   // Sync playlists from Firestore and merge with any locally-saved playlists
   const remotePlaylistData = await dcLoadPlaylistsFromFirestore();

@@ -8584,7 +8584,10 @@ function setLanguage(lang) {
   }
   _dcLangWanted = lang;
   currentLang = lang;
-  try { localStorage.setItem('dankcharts-lang', lang); } catch (e) { }
+  // only written when it changes: the write is what sends it to the account
+  // (AUTO_SAVE_KEYS in firebase.js), and a page load re-applying this
+  // browser's language must not overwrite a pick made on another device
+  try { if (localStorage.getItem('dankcharts-lang') !== lang) localStorage.setItem('dankcharts-lang', lang); } catch (e) { }
   document.documentElement.lang = lang;
 
   // Update active button state
