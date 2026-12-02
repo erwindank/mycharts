@@ -1319,6 +1319,8 @@
         const r = pool2[hash('scenes|' + D.label) % pool2.length];
         const full = D.allSongs.find(x => k(x.title, x.artist) === k(r[1], r[2]));
         scenes.song = [r[1], r[2], full ? full.album : ''];
+        // backups: the other months' (weeks') #1s first, in the order they are listed
+        scenes.alts = cands.filter(x => x !== r).map(x => [x[1], x[2], x[3] || '']);
       } else if (D.scenes.length) {
         // every week / month had the same #1 (the period's #1): play that one
         const r = D.scenes[0];
@@ -1330,6 +1332,21 @@
     // opening plays as one piece (2026-12-01, the user's ask)
     const poster = S.find(x => x.id === 'poster');
     if (poster && intro && intro.song) poster.song = intro.song;
+
+    // Backups for every screen with a song, in case its song can't be found or
+    // won't load on this device (2026-12-01, the user's ask): the screen's own
+    // backups (month-by-month: the other #1s), then more songs by the same
+    // artist (the screen is about them), then the top 10. Up to 8, no repeats.
+    const kk = x => (x[0] + '|' + x[1]).toLowerCase();
+    const top10s = D.allSongs.slice(0, 10).map(x => [x.title, x.artist, x.album]);
+    S.forEach(sl => {
+      if (!sl.song) return;
+      const wa = String(sl.song[1] || '').toLowerCase();
+      const sameArtist = D.allSongs.filter(x => x.artist.toLowerCase() === wa).slice(0, 5).map(x => [x.title, x.artist, x.album]);
+      const seen = new Set([kk(sl.song)]), out = [];
+      for (const x of [...(sl.alts || []), ...sameArtist, ...top10s]) { const q = kk(x); if (!seen.has(q)) { seen.add(q); out.push(x); } }
+      sl.alts = out.slice(0, 8);
+    });
 
     return S;
   }
@@ -1531,17 +1548,31 @@
   }
   // which song this screen should play: its own, else the closest one before it
   // that has a preview, else the period's #1. undefined = still looking, wait.
+  // Backups (2026-12-01, the user's ask, after silent screens on a Xiaomi 15):
+  // each screen has its song + s.alts (built at the end of sfBuildSlides). A
+  // backup is only looked up once the songs before it turned out to have no
+  // working preview, so Apple's search isn't hit for songs that never play.
+  const songsOf = sl => sl.song ? [sl.song, ...(sl.alts || [])] : [];
   function musicWant() {
-    const list = [];
-    for (let j = P.i; j >= 0; j--) if (P.slides[j].song) list.push(P.slides[j].song);
-    const t0 = P.D.topSongs[0]; list.push([t0[0], t0[1], t0[3]]);
-    for (const s of list) {
+    const tryList = list => {
+      for (const s of list) {
+        const v = _prev.get(songK(s));
+        if (v === undefined || v === 'queued') { musicLookup(s, true); return undefined; }   // this one first
+        if (v instanceof Promise) return undefined;
+        if (v) return { k: songK(s), url: v };
+      }
+      return null;
+    };
+    // this screen: its song, then its backups in order
+    const own = tryList(songsOf(P.slides[P.i]));
+    if (own !== null) return own;                          // a song, or undefined = still looking (the last song keeps going)
+    // nothing of its own works: whatever an earlier screen played (no new lookups)
+    for (let j = P.i - 1; j >= 0; j--) for (const s of songsOf(P.slides[j])) {
       const v = _prev.get(songK(s));
-      if (v === undefined || v === 'queued') { musicLookup(s, true); return undefined; }   // this one first
-      if (v instanceof Promise) return undefined;
-      if (v) return { k: songK(s), url: v };
+      if (typeof v === 'string' && v !== 'queued') return { k: songK(s), url: v };
     }
-    return null;                                          // nothing has a preview: silence
+    const t0 = P.D.topSongs[0];
+    return tryList([[t0[0], t0[1], t0[3]]]);                // last resort: the #1; null = silence
   }
   // Makes the three players and "plays" silence on each. Phones (iPhone most of
   // all) only let an audio element play later if it first played straight from
@@ -1561,13 +1592,31 @@
   // phone won't play). Try the next take found for that song; none left → the
   // song counts as "no preview", so musicWant falls back to the song before it
   // instead of leaving the screen silent.
-  function musicErr(e) {
-    const el = e.target, k = el.dataset.k;
+  function musicErr(e) { musicFail(e.target); }
+  function musicFail(el) {
+    const k = el.dataset.k;
     if (!k || !/^https?:/.test(el.src || '')) return;   // the silent unlock sound or a cleared player: nothing to fix
     const rest = _takes.get(k) || [];
     _prev.set(k, rest.shift() || null);
     el.dataset.k = '';
     if (M.cur === k) M.cur = null;   // musicTick picks again on the next frame
+  }
+  // play(), remembering whether the phone refused it (no tap yet): a refused
+  // song isn't broken, so the stall check below leaves it alone
+  function tryPlay(el) {
+    const pr = el.play();
+    if (pr && pr.then) pr.then(() => { M.blocked = false; }, err => { if (err && err.name === 'NotAllowedError') M.blocked = true; });
+  }
+  // A song that never starts: some phones neither load the file nor report an
+  // error. Audible, allowed to play, but still not ready after 6 s → treat it
+  // like a broken file (next take, then the screen's backups).
+  const STALL_S = 6;
+  function musicStall(dt, audible) {
+    const a = M.a;
+    if (audible && M.cur && !M.blocked && a.readyState < 3 && !a.error && navigator.onLine !== false) {
+      M.stall = (M.stall || 0) + dt;
+      if (M.stall > STALL_S) { M.stall = 0; musicFail(a); }
+    } else M.stall = 0;
   }
   // A tap on the story while the song should be playing but isn't (the phone
   // blocked it): start it from this tap, which phones always allow
@@ -1605,14 +1654,16 @@
       M.b = old;
       M.cur = want.k; M.a.dataset.k = want.k; M.a.loop = true; M.a.volume = CAN_FADE ? 0 : MAX_VOL;
       if (!CAN_FADE) M.b.pause();   // no fades on iPhone: the old song stops right away
-      if (audible) M.a.play().catch(() => {});
+      M.stall = 0;
+      if (audible) tryPlay(M.a);
       musicAhead();
     }
     musicAhead();   // cheap: it only loads when the next song's address is known and new
+    musicStall(dt, audible);
     const a = M.a, b = M.b;
     if (!CAN_FADE) {
       // play or pause outright
-      if (M.cur && audible && a.paused) a.play().catch(() => {});
+      if (M.cur && audible && a.paused) tryPlay(a);
       if (M.cur && !audible && !a.paused) a.pause();
       if (!b.paused) b.pause();
       return;
@@ -1621,7 +1672,7 @@
     if (M.cur) {
       const goal = audible ? MAX_VOL : 0;
       a.volume = clamp(a.volume + Math.sign(goal - a.volume) * Math.min(step, Math.abs(goal - a.volume)), 0, 1);
-      if (audible && a.paused) a.play().catch(() => {});
+      if (audible && a.paused) tryPlay(a);
       if (!audible && a.volume === 0 && !a.paused) a.pause();
     }
     if (!b.paused) { b.volume = Math.max(0, b.volume - step); if (b.volume === 0) b.pause(); }
