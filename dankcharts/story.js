@@ -282,7 +282,7 @@
         const w = x => x.tier === 'diamond' ? 2 + x.mult : x.tier === 'plat' ? 2 : 1;
         const best = certs.slice().sort((x, y) => w(y) - w(x) || y.d - x.d)[0];
         D.certs = { gold: certs.filter(x => x.tier === 'gold').length, plat: certs.filter(x => x.tier === 'plat').length,
-          diamond: certs.filter(x => x.tier === 'diamond').length, best: best.song, artist: best.artist,
+          diamond: certs.filter(x => x.tier === 'diamond').length, best: best.song, artist: best.artist, tier: best.tier,
           level: best.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(best.mult) : t('sf_diamond')) : t(best.tier === 'plat' ? 'cert_plat' : 'cert_gold'),
           // every song certified in the period, once, at its highest level — the
           // moving collage at the bottom of the plaques screen
@@ -416,6 +416,7 @@
     if (D.night) { wantPic(picKey('s', D.night.song, D.night.artist)); wantPic(picKey('r', D.night.artist)); }
     // busiest day slide: that day's top song cover + its artist's photo
     if (D.peak) { wantPic(picKey('s', D.peak.what, D.peak.whatArtist)); wantPic(picKey('r', D.peak.whatArtist)); }
+    if (D.certs) { wantPic(picKey('s', D.certs.best, D.certs.artist)); wantPic(picKey('r', D.certs.artist)); }   // the top plaque's cover + artist
     if (D.certs && D.certs.list) D.certs.list.slice(0, 30).forEach(r => wantPic(picKey('s', r[0], r[1])));
     if (D.disc) wantPic(picKey('r', D.disc.best));
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
@@ -1051,8 +1052,19 @@
         T(g, fmt(c), cx, 680 + r + 150, { size: 120, w: 800, align: 'center', a: ap(tt, 0.6 + i * 0.1) });
         T(g, l, cx, 680 + r + 210, { size: 38, w: 500, f: F.s, align: 'center', a: ap(tt, 0.7 + i * 0.1), maxW: sp - 20, lines: 1 });
       });
-      T(g, t('sf_plaques_line'), 540, 1215, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), c: 'rgba(255,255,255,.75)', maxW: 900 });
-      T(g, t('sf_plaques_best', { s: D.certs.best, l: D.certs.level }), 540, 1320, { size: 60, w: 700, align: 'center', a: ap(tt, 1.2), maxW: 900, lines: 2 });
+      T(g, t('sf_plaques_line'), 540, 1150, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), c: 'rgba(255,255,255,.75)', maxW: 900 });
+      // The top plaque (2026-12-01): its cover, edged in its level's colour, then
+      // "X went Double Diamond" and the artist (with photo) beside it
+      const bk = D.certs.tier || 'gold', ba = ap(tt, 1.2, 0.6), bs = 170, bx = 90, by = 1205;
+      g.save(); g.globalAlpha = ba; g.translate((1 - ba) * -50, 0);
+      cover(g, picKey('s', D.certs.best, D.certs.artist), bx, by, bs);
+      g.strokeStyle = TIER_C[bk]; g.lineWidth = 5; g.strokeRect(bx, by, bs, bs);
+      g.restore();
+      const btx = bx + bs + 34, btw = 990 - btx;
+      const yb = T(g, t('sf_plaques_best', { s: D.certs.best, l: D.certs.level }), btx, by + 58, { size: 50, w: 700, a: ap(tt, 1.35), maxW: btw, lines: 2 });
+      const par = 24, pay = yb + 52;
+      g.save(); g.globalAlpha = ap(tt, 1.5); cover(g, picKey('r', D.certs.artist), btx, pay - par - 9, par * 2, { round: true, shadow: false }); g.restore();
+      T(g, D.certs.artist, btx + par * 2 + 14, pay, { size: 36, w: 500, f: F.s, c: 'rgba(255,255,255,.85)', a: ap(tt, 1.5), maxW: btw - par * 2 - 14, lines: 1 });
 
       // The collage (2026-12-01): every certified song's cover sliding left → right
       // in three rows — the bottom row whole, coming apart upward toward the text,
