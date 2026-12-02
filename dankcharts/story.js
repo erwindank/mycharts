@@ -626,6 +626,19 @@
       const hit = D.allSongs.find(x => x.artist.toLowerCase() === want || splitArtists(x.artist).some(a => a.toLowerCase() === want));
       return hit ? [hit.title, hit.artist, hit.album] : null;
     };
+    // a screen about an album plays that album's most-played song of the period
+    // (2026-12-01, the user's ask). The albums are rolled up, so a song tagged
+    // "REBECCA (Deluxe)" still counts for "REBECCA": names are compared with the
+    // (…) / […] / " - …" edition tags taken off. No song found → the artist's top song.
+    const albumSong = (album, artist) => {
+      const base = s => String(s || '').toLowerCase().replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim();
+      const want = base(album), wa = String(artist || '').toLowerCase();
+      const byArtist = x => x.artist.toLowerCase() === wa || splitArtists(x.artist).some(a => a.toLowerCase() === wa);
+      const hit = D.allSongs.find(x => x.album && byArtist(x) && String(x.album).toLowerCase() === String(album).toLowerCase())
+        || D.allSongs.find(x => x.album && byArtist(x) && base(x.album) === want)
+        || D.allSongs.find(x => x.album && base(x.album) === want);
+      return hit ? [hit.title, hit.artist, hit.album] : artistSong(artist);
+    };
 
     // Studio intro: the logo draws itself, the bars bounce, "presents"
     add('intro', t('sf_n_intro'), (g, tt) => {
@@ -867,7 +880,7 @@
     }, { best: true });
 
     if (D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true, song: tsSong, action: { label: t('sf_top_pl_btn'), run: () => sfTopPlOpen(D) } });
-    if (D.topAlbums.length >= 3) add('records', t('sf_n_records'), (g, tt) => { bg(g, tt, PALS[1]); rankRows(g, D.topAlbums, tt, 400, 'album'); }, { long: true });
+    if (D.topAlbums.length >= 3) add('records', t('sf_n_records'), (g, tt) => { bg(g, tt, PALS[1]); rankRows(g, D.topAlbums, tt, 400, 'album'); }, { long: true, song: albumSong(D.topAlbums[0][0], D.topAlbums[0][1]) });
 
     if (D.no1) add('topper', t('sf_n_topper'), (g, tt) => {
       bg(g, tt, PALS[2]);
@@ -961,7 +974,7 @@
       const y1 = T(g, D.rating.album, 90, 1060, { size: fit(g, D.rating.album, 120, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
       const y2 = T(g, D.rating.artist, 90, y1 + 60, { size: 48, w: 400, f: F.s, a: ap(tt, 0.9), c: 'rgba(255,255,255,.8)', lines: 1 });
       T(g, t('sf_critics_line'), 90, y2 + 110, { size: 44, w: 500, f: F.s, a: ap(tt, 1.2), c: 'rgba(255,255,255,.7)', maxW: 900 });
-    });
+    }, { song: albumSong(D.rating.album, D.rating.artist) });
 
     if (D.awards) add('awards', t('sf_n_awards'), (g, tt) => {
       bg(g, tt, PALS[3]);
