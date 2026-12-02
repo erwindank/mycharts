@@ -6806,6 +6806,12 @@ const TRANSLATIONS = {
     sf_cr_plays: 'Plays',
     sf_cr_songs: 'Different songs',
     sf_paused: 'Paused',
+    // story loading screen (story.js LOADING SCREEN)
+    sf_loading: 'Getting your soundtrack ready…',
+    sf_loading_pics: 'Finding the covers',
+    sf_loading_music: 'Finding the songs',
+    sf_loading_almost: 'Almost ready',
+    sf_loading_skip: 'Tap to start now',
     sf_pause: 'Pause',
     sf_play: 'Play',
     sf_mute: 'Mute music',

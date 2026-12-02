@@ -7928,6 +7928,12 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_cr_plays: 'Reproduções',
     sf_cr_songs: 'Músicas diferentes',
     sf_paused: 'Pausado',
+    // story loading screen (story.js LOADING SCREEN)
+    sf_loading: 'Preparando sua trilha sonora…',
+    sf_loading_pics: 'Buscando as capas',
+    sf_loading_music: 'Buscando as músicas',
+    sf_loading_almost: 'Quase pronto',
+    sf_loading_skip: 'Toque para começar agora',
     sf_pause: 'Pausar',
     sf_play: 'Reproduzir',
     sf_mute: 'Silenciar música',

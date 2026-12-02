@@ -1564,7 +1564,7 @@
   function musicTick(dt) {
     if (!P || !M.a) return;
     const panel = document.querySelector('#sfStory .sf-share:not([hidden]), #sfStory .sf-pl:not([hidden])');
-    const audible = M.on && P.playing && !P.hold && !panel;
+    const audible = M.on && P.playing && !P.hold && !panel && !P.loading;   // silent on the loading screen
     const want = musicWant();
     if (want && want.k !== M.cur) {
       // swap: the playing one fades out, the new one starts quiet and fades in.
@@ -1601,7 +1601,79 @@
     if (M.on && M.a && M.cur && P && P.playing) M.a.play().catch(() => {});   // straight from the tap, for Safari
     syncPaused();
   }
-  let P = null;   // { D, slides, i, t, playing, hold, last, raf, lastFocus }
+  /* ════════════════════════════════════════════════════════════════════
+     LOADING SCREEN (2026-12-01, the user's ask) — before the first slide:
+     the logo with its bouncing bars, the site name and a progress bar,
+     while everything the story needs gets ready, so it then plays smooth
+     and with music from the start:
+       1. the covers and photos (sfWantPics),
+       2. the songs of the first screens (musicLookup; the rest keep
+          loading in the background while the story plays),
+       3. the first song itself (as far as the phone lets it load),
+       4. a warm-up: every slide drawn once off screen, so the phone has
+          its pictures decoded before they show.
+     Never waits forever: starts anyway after LOAD_MAX seconds, and a tap
+     (or → / Space) starts it straight away ("Tap to start now" from 4 s).
+     ════════════════════════════════════════════════════════════════════ */
+  const LOAD_MIN = 1.6, LOAD_MAX = 15, LOAD_SONGS = 4;
+  function loadStart() {
+    // the songs that have to be ready: the first LOAD_SONGS in slide order + the #1 (musicWant's fallback)
+    const keys = [], seen = new Set();
+    for (const s of P.slides) if (s.song && !seen.has(songK(s.song)) && keys.length < LOAD_SONGS) { seen.add(songK(s.song)); keys.push(songK(s.song)); }
+    const t0 = P.D.topSongs[0]; if (t0) keys.push(songK([t0[0], t0[1]]));
+    P.loading = { t: 0, shown: 0, keys, warm: 0, cv: null, audioT: 0, fonts: false, skip: false };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (P && P.loading) P.loading.fonts = true; }); else P.loading.fonts = true;
+  }
+  // how far along it is, 0..1, and which step it is on
+  function loadState(L, dt) {
+    let picsN = 0, picsDone = 0;
+    for (const e of _pics.values()) { picsN++; if (e.done) picsDone++; }
+    const picsF = picsN ? picsDone / picsN : 1;
+    const songsDone = L.keys.filter(k => { const v = _prev.get(k); return v === null || (typeof v === 'string' && v !== 'queued'); }).length;
+    const songsF = L.keys.length ? songsDone / L.keys.length : 1;
+    // the first song: wait until it can play (max 3 s: iPhones only load audio once it plays)
+    let audioF = 1;
+    if (songsF === 1 && M.on && M.cur && M.a && M.a.readyState < 3) { L.audioT += dt; audioF = L.audioT > 3 ? 1 : 0; }
+    else if (songsF < 1) audioF = 0;
+    const warmF = L.warm / P.slides.length;
+    const f = picsF * 0.45 + songsF * 0.25 + audioF * 0.1 + warmF * 0.2;
+    const step = picsF < 1 ? 'sf_loading_pics' : songsF < 1 || audioF < 1 ? 'sf_loading_music' : 'sf_loading_almost';
+    return { f, picsF, songsF, audioF, step };
+  }
+  // one frame of the loading screen; returns true once the story can start
+  function loadTick(c, dt) {
+    const L = P.loading; L.t += dt;
+    const st = loadState(L, dt);
+    // warm-up: once the pictures are in, draw one slide per frame off screen
+    if (st.picsF === 1 && L.warm < P.slides.length) {
+      if (!L.cv) { L.cv = document.createElement('canvas'); L.cv.width = c.width; L.cv.height = c.height; }
+      LITE = P.lite; try { drawSlide(L.cv.getContext('2d'), P.slides[L.warm], 2.5, L.cv.width / W); } catch (e) {} LITE = false;
+      L.warm++;
+    }
+    L.shown += (st.f - L.shown) * Math.min(1, dt * 5);   // the bar glides instead of jumping
+    const ready = st.f >= 0.999 && L.fonts;
+    if (L.skip || L.t > LOAD_MAX || (ready && L.shown > 0.97 && L.t > LOAD_MIN)) return true;
+    const g = c.getContext('2d');
+    g.setTransform(c.width / W, 0, 0, c.width / W, 0, 0); g.globalAlpha = 1; g.shadowColor = 'transparent';
+    g.fillStyle = '#07090f'; g.fillRect(0, 0, W, H);
+    const rg = g.createRadialGradient(540, 820, 0, 540, 820, 900); rg.addColorStop(0, '#1c2350'); rg.addColorStop(1, '#07090f00');
+    g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    drawLogo(g, 540 - 0.672 * 320 / 2, 560, 320, L.t, { eq: RM ? 0 : 1 });   // the bars bounce while it loads
+    drawWordmark(g, 540, 1060, 96, ap(L.t, 0.1));
+    T(g, t('sf_loading'), 540, 1200, { size: 46, w: 500, f: F.s, align: 'center', a: ap(L.t, 0.25), c: 'rgba(255,255,255,.85)', maxW: 900 });
+    // progress bar
+    const bx = 290, bw = 500, by = 1290;
+    rr(g, bx, by, bw, 12, 6); g.fillStyle = 'rgba(255,255,255,.14)'; g.fill();
+    const fw = Math.max(12, bw * clamp(L.shown));
+    const pg = g.createLinearGradient(bx, 0, bx + bw, 0); pg.addColorStop(0, '#72bbff'); pg.addColorStop(1, '#b146ff');
+    rr(g, bx, by, fw, 12, 6); g.fillStyle = pg; g.fill();
+    T(g, t(st.step).toUpperCase(), 540, 1370, { size: 28, w: 600, f: F.m, ls: '5px', align: 'center', a: ap(L.t, 0.4), c: 'rgba(255,255,255,.55)', maxW: 960, lines: 1 });
+    if (L.t > 4) T(g, t('sf_loading_skip'), 540, 1720, { size: 34, w: 500, f: F.s, align: 'center', a: ap(L.t, 4, 0.6) * 0.7, c: '#fff', maxW: 900, lines: 1 });
+    return false;
+  }
+  function loadSkip() { if (P && P.loading) P.loading.skip = true; }
+
+  let P = null;   // { D, slides, i, t, playing, hold, last, raf, lastFocus, loading }
   const dur = s => s.id === 'intro' ? 3.2 : s.id === 'credits' ? 8 : s.long ? 6.5 : 5.2;
   // player speed (2026-12-01): slower or faster slides inside the app, remembered
   // (dc_sf_rate). It runs the whole screen at that pace; the music is untouched.
@@ -1643,12 +1715,13 @@
     frame.addEventListener('pointerdown', e => {
       if (e.target.closest('button')) return;
       downOnFrame = true; downY = e.clientY; downX = e.clientX;
-      timer = setTimeout(() => { if (P) { P.hold = true; syncPaused(); } }, 230);
+      timer = setTimeout(() => { if (P && !P.loading) { P.hold = true; syncPaused(); } }, 230);
     });
     frame.addEventListener('pointerup', e => {
       if (!downOnFrame || e.target.closest('button')) return;
       downOnFrame = false; clearTimeout(timer);
       if (!P) return;
+      if (P.loading) { loadSkip(); musicNudge(); return; }   // a tap on the loading screen starts the story now (and its song, from this tap)
       musicNudge();   // any tap also starts a song the phone held back
       const wasHold = P.hold; P.hold = false; syncPaused();
       if (e.clientY - downY > 90 && Math.abs(e.clientX - downX) < 80) { sfClose(); return; }   // swipe down
@@ -1707,6 +1780,8 @@
       return;
     }
     if (e.key === 'Escape') { e.preventDefault(); sfClose(); }
+    // loading screen: → or Space starts the story now instead of skipping a slide
+    else if (P.loading && (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); loadSkip(); }
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
     else if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); togglePlay(); }
@@ -1784,6 +1859,18 @@
     // dt up to 0.25 s: with the old 0.1 s cap a phone drawing 5 frames a second
     // lost half of every second, so the whole story ran in slow motion
     const dt = P.last ? Math.min(0.25, (now - P.last) / 1000) : 0; P.last = now;
+    // the loading screen comes first: the story's clock waits until it is done
+    if (P.loading) {
+      musicTick(dt);   // picks + loads the first song (silent while loading)
+      const ov = document.getElementById('sfStory');
+      if (loadTick(ov.querySelector('.sf-canvas'), dt)) {
+        if (P.loading.cv) { P.loading.cv.width = P.loading.cv.height = 0; }   // free the warm-up canvas
+        P.loading = null; P.t = 0; ov.classList.remove('sf-loading');
+        musicNudge();   // a tap that skipped the loading can start the song right here
+      }
+      P.raf = requestAnimationFrame(frameLoop);
+      return;
+    }
     const s = P.slides[P.i];
     if (P.playing && !P.hold) { P.t += dt * RATE; if (P.t >= dur(s)) next(); }
     if (!P) return;
@@ -1827,6 +1914,8 @@
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('resize', sizeCanvas);
     musicStart();
+    loadStart();   // the loading screen first (logo, progress) — see LOADING SCREEN
+    ov.classList.add('sf-loading');
     wakeOn();   // no screen sleep while the story plays
     sizeCanvas(); sync(); syncPaused();
     ov.querySelector('[data-sf="close"]').focus();
@@ -2583,7 +2672,7 @@
   window.sfOpen = sfOpen;
   // The Soundtrack page's Share menu → "The slideshow": open the story with
   // its Share panel already up (video or the slides as pictures)
-  window.sfOpenShare = function () { sfOpen(); if (P) sfShareOpen(); };
+  window.sfOpenShare = function () { sfOpen(); if (P) { P.loading = null; document.getElementById('sfStory').classList.remove('sf-loading'); sfShareOpen(); } };   // straight to Share: no loading screen (the panel waits for the pictures itself)
   window.sfSeasonRender = sfSeasonRender;
   window.sfPlayPeriod = sfPlayPeriod;
   window.sfSeason = sfSeason;

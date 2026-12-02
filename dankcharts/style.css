@@ -35561,6 +35561,9 @@ body.sf-open { overflow: hidden; }
   pointer-events: none;
 }
 .sf-bars { display: flex; gap: 3px; }
+/* loading screen (story.js LOADING SCREEN): only the close button stays;
+   the bars, title line, speed/sound/pause and Share come in with the story */
+.sf-story.sf-loading .sf-bars, .sf-story.sf-loading .sf-meta-txt, .sf-story.sf-loading .sf-ib:not([data-sf="close"]), .sf-story.sf-loading .sf-bottom { visibility: hidden; }
 .sf-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
 .sf-bars i b { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left; }
 .sf-meta { display: flex; align-items: center; gap: 6px; color: #fff; font: 500 0.72rem var(--font-mono, ui-monospace, monospace); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
