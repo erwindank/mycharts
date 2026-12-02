@@ -7979,6 +7979,7 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_pick_best: 'Sugeridos',
     sf_pick_clear: 'Tirar todos',
     sf_pick_all: 'Incluir todos',
+    sf_pick_order: 'Todos, em ordem',
     sf_drop_here: 'Arraste slides para cá, ou toque em um abaixo',
     sf_all_in: 'Todos os slides estão no seu vídeo',
     sf_th_tip_on: 'Arraste para mover · clique para tirar',

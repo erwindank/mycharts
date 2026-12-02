@@ -6861,6 +6861,7 @@ const TRANSLATIONS = {
     sf_pick_best: 'Suggested',
     sf_pick_clear: 'Clear all',
     sf_pick_all: 'Add all',
+    sf_pick_order: 'All, in order',
     sf_drop_here: 'Drag slides here, or tap one below',
     sf_all_in: 'Every slide is in your video',
     sf_th_tip_on: 'Drag to move · click to take out',

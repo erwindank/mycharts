@@ -7978,6 +7978,7 @@ TRANSLATIONS['es'] = Object.assign({
     sf_pick_best: 'Sugeridas',
     sf_pick_clear: 'Quitar todas',
     sf_pick_all: 'Añadir todas',
+    sf_pick_order: 'Todas, en orden',
     sf_drop_here: 'Arrastra diapositivas aquí, o toca una de abajo',
     sf_all_in: 'Todas las diapositivas están en tu vídeo',
     sf_th_tip_on: 'Arrastra para mover · clic para quitar',

@@ -1931,6 +1931,8 @@
             <span class="sf-sh-sec-hint">${esc(t(coarse() ? 'sf_in_hint_touch' : 'sf_in_hint'))}</span>
             <span class="sf-sh-tools">
               <button type="button" class="sf-mini" data-sh="best">${esc(t('sf_pick_best'))}</button>
+              <!-- every slide, in the order the slideshow plays them (2026-12-01) -->
+              <button type="button" class="sf-mini" data-sh="order">${esc(t('sf_pick_order'))}</button>
               <button type="button" class="sf-mini" data-sh="clear">${esc(t('sf_pick_clear'))}</button>
             </span>
           </div>
@@ -2058,11 +2060,13 @@
     const b = e.target.closest('[data-sh]'); if (!b) return;
     const k = b.dataset.sh;
     if (k === 'close') sfShareClose();
-    // quick picks: the suggested set, every slide, or none
-    else if (k === 'best' || k === 'all' || k === 'clear') {
+    // quick picks: the suggested set, every slide (added after yours, or the
+    // whole slideshow in its own order), or none
+    else if (k === 'best' || k === 'all' || k === 'order' || k === 'clear') {
       const ids = P.slides.map(s => s.id).filter(id => id !== 'intro');
       if (k === 'best') S.picks = P.slides.filter(s => s.best && s.id !== 'intro').map(s => s.id);
       else if (k === 'all') S.picks = [...S.picks, ...ids.filter(id => !S.picks.includes(id))];
+      else if (k === 'order') S.picks = ids;
       else S.picks = [];
       savePicks(); drawThumbs(); syncLen();
     }
