@@ -2114,7 +2114,9 @@
   function sfSeasonRender() {
     const box = document.getElementById('sfSeason');
     const s = sfSeason();
-    document.body.classList.toggle('sf-season', !!s.year);
+    // body class is sf-season-on, NOT sf-season: that one is the banner box's own
+    // class, and on <body> its display:grid rule made the whole page wider than phones (2026-12-01)
+    document.body.classList.toggle('sf-season-on', !!s.year);
     // the dot on More and its Soundtrack item while either season is on
     const dot = !!(s.year || s.month);
     document.querySelectorAll('.tb-more-item[data-go="soundtrack"]').forEach(b => { b.classList.toggle('has-dot', dot); if (dot) b.title = t('sf_tab_new'); });

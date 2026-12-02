@@ -35733,8 +35733,24 @@ body:not(:is([data-view="day"], [data-view="week"], [data-view="month"], [data-v
 .sf-ban--mini .sf-ban-txt span { color: var(--text2, var(--text)); opacity: 1; }
 .sf-ban--mini .sf-ban-go { background: var(--accent); color: var(--on-accent, #fff); padding: 8px 14px; font-size: 0.85rem; }
 .sf-ban--mini .sf-ban-x { background: transparent; color: var(--text2, var(--text)); }
+/* phones (2026-12-01): both banners on one compact line each — title + a
+   small play button side by side, no extra line of text — so the chart
+   still shows on the first screen */
+@media (max-width: 600px) {
+  .sf-season { gap: var(--sp-2); }
+  .sf-ban { flex-wrap: nowrap; gap: var(--sp-3); padding: var(--sp-3) 40px var(--sp-3) var(--sp-4); }
+  .sf-ban-txt { flex: 1 1 auto; gap: 2px; }
+  .sf-ban-txt small { font-size: 0.62rem; letter-spacing: 0.1em; }
+  .sf-ban-txt strong { font-size: 1.05rem; line-height: 1.15; }
+  .sf-ban-txt span { display: none; }
+  .sf-ban-go { flex: none; padding: 8px 12px; font-size: 0.82rem; border-radius: 10px; }
+  .sf-ban--mini { padding: var(--sp-2) 36px var(--sp-2) var(--sp-4); }
+  .sf-ban--mini .sf-ban-txt strong { font-size: 0.95rem; }
+  .sf-ban--mini .sf-ban-go { padding: 6px 10px; font-size: 0.8rem; }
+  .sf-ban-x { top: 6px; right: 6px; width: 24px; height: 24px; font-size: 0.95rem; }
+}
 /* the season tab (top bar) and the More dot */
-body:not(.sf-season) .tb-season-tab { display: none !important; }
+body:not(.sf-season-on) .tb-season-tab { display: none !important; }
 .tb-more-btn.has-sf-dot, .bt-more-btn.has-sf-dot { position: relative; }
 .tb-more-btn.has-sf-dot::after, .bt-more-btn.has-sf-dot::after {
   content: ''; position: absolute; top: 6px; right: 2px; width: 7px; height: 7px; border-radius: 50%;

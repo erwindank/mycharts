@@ -27,7 +27,7 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1187">
+  <link rel="stylesheet" href="style.css?v=1189">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=8">
   <!-- All scripts are deferred so the page paints without waiting on them.
@@ -337,7 +337,7 @@
         <button class="tb-tab" data-go="graphs"><svg data-gico="stats"></svg><span data-i18n="tab_stats">Stats</span></button>
         <button class="tb-tab" data-go="events"><svg data-gico="events"></svg><span data-i18n="nav_events">Events</span></button>
         <button class="tb-tab" data-go="playlists"><svg data-gico="lists"></svg><span data-i18n="tab_playlists">Playlists</span></button>
-        <!-- Shown only in the soundtrack season (body.sf-season, story.js) -->
+        <!-- Shown only in the soundtrack season (body.sf-season-on, story.js) -->
         <button class="tb-tab tb-season-tab" data-go="soundtrack"><svg data-gico="sound"></svg><span data-i18n="tab_soundtrack">Soundtrack</span></button>
         <div class="ctrl-group tb-more" id="moreCtrlGroup">
           <button class="ctrl-group-btn tb-tab tb-more-btn" aria-haspopup="true">
@@ -5101,7 +5101,7 @@
   <script defer src="ru-studio.js?v=5"></script>
   <script defer src="app.js?v=914"></script>
   <!-- Play your soundtrack: the Your Soundtrack story as a film (2026-11-30) -->
-  <script defer src="story.js?v=31"></script>
+  <script defer src="story.js?v=32"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
   <script defer src="songchart.js?v=2"></script>
   <!-- The song / album / artist details side panel (phase 10 step 3); wraps app.js's open functions -->
