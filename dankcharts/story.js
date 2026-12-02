@@ -409,6 +409,8 @@
     if (D.season) wantPic(picKey('s', D.season.song, D.season.artist));
     // late nights slide: the song's cover in the clock + the artist's photo
     if (D.night) { wantPic(picKey('s', D.night.song, D.night.artist)); wantPic(picKey('r', D.night.artist)); }
+    // busiest day slide: that day's top song cover + its artist's photo
+    if (D.peak) { wantPic(picKey('s', D.peak.what, D.peak.whatArtist)); wantPic(picKey('r', D.peak.whatArtist)); }
     if (D.disc) wantPic(picKey('r', D.disc.best));
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
@@ -790,14 +792,28 @@
     add('peak', t('sf_n_peak'), (g, tt) => {
       bg(g, tt, PALS[1]);
       T(g, D.peak.date, 90, 470, { size: fit(g, D.peak.date, 150, 900), w: 800, a: ap(tt, 0.1) });
-      T(g, t('sf_peak_line', { n: fmt(D.peak.plays) }), 90, 590, { size: 56, w: 600, a: ap(tt, 0.3), maxW: 900 });
+      const yl = T(g, t('sf_peak_line', { n: fmt(D.peak.plays) }), 90, 590, { size: 56, w: 600, a: ap(tt, 0.3), maxW: 900 });
+      // Bars: a little shorter than before so the song gets its own block below
+      const base = 1180, top = Math.max(820, yl + 90), bh = base - top;
       const n = D.peak.cells.length, bw = 900 / n, mx = Math.max(...D.peak.cells, 1);
       for (let i = 0; i < n; i++) {
-        const h = 520 * (D.peak.cells[i] / mx) * ap(tt, 0.4 + (i / n) * 0.8, 0.4);
+        const h = bh * (D.peak.cells[i] / mx) * ap(tt, 0.4 + (i / n) * 0.8, 0.4);
         g.fillStyle = i === D.peak.idx ? '#28d2c4' : 'rgba(255,255,255,.28)';
-        g.fillRect(90 + i * bw, 1300 - h, Math.max(1.5, bw - (n > 60 ? 0.6 : 6)), h);
+        g.fillRect(90 + i * bw, base - h, Math.max(1.5, bw - (n > 60 ? 0.6 : 6)), h);
       }
-      T(g, t('sf_peak_what', { s: D.peak.what, n: fmt(D.peak.whatPlays) }), 90, 1460, { size: 50, w: 700, a: ap(tt, 1.4), maxW: 900, lines: 3 });
+      // The song of that day: cover on the left, title in the peak bar's teal so
+      // it jumps out, artist photo + name and its play count underneath
+      const sa = ap(tt, 1.2, 0.6), cs = 250, cy0 = 1330;
+      T(g, t('sf_peak_mostly').toUpperCase(), 90, 1272, { size: 32, w: 700, f: F.m, ls: '8px', c: '#28d2c4', a: sa, maxW: 900, lines: 1 });
+      g.save(); g.globalAlpha = sa; g.translate((1 - sa) * -60, 0);
+      cover(g, picKey('s', D.peak.what, D.peak.whatArtist), 90, cy0, cs);
+      g.restore();
+      const tx = 90 + cs + 40, tw = 990 - tx, sb = ap(tt, 1.4, 0.6);
+      const ys = T(g, D.peak.what, tx, cy0 + 62, { size: Math.max(46, fit(g, D.peak.what, 66, tw)), w: 800, c: '#5ff0e2', a: sb, maxW: tw, lines: 2 });
+      const ar = 26, ay = ys + 58;
+      g.save(); g.globalAlpha = sb; cover(g, picKey('r', D.peak.whatArtist), tx, ay - ar - 10, ar * 2, { round: true, shadow: false }); g.restore();
+      T(g, D.peak.whatArtist, tx + ar * 2 + 16, ay, { size: 38, w: 500, f: F.s, c: 'rgba(255,255,255,.85)', a: sb, maxW: tw - ar * 2 - 16, lines: 1 });
+      T(g, t('sf_n_plays', { n: fmt(D.peak.whatPlays) }), tx, ay + 62, { size: 36, w: 700, f: F.m, c: 'rgba(255,255,255,.65)', a: sb, maxW: tw, lines: 1 });
     }, { best: true, song: [D.peak.what, D.peak.whatArtist] });
 
     if (D.disc) add('twist', t('sf_n_twist'), (g, tt) => {

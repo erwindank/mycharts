@@ -7877,6 +7877,7 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_night_title: 'Enquanto todo mundo dormia, suas madrugadas soavam assim…',
     sf_peak_line: '{{n}} músicas. Acontecesse o que acontecesse naquele dia, isto tocava ao fundo.',
     sf_peak_what: 'Mais que tudo {{s}}, {{n}} vezes',
+    sf_peak_mostly: 'No repeat naquele dia',
     sf_twist: 'Em {{d}} você encontrou {{a}}',
     sf_twist_all: 'Em {{d}} você encontrou {{a}} e nunca mais largou',
     sf_twist_since: '{{n}} reproduções depois…',

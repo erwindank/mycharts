@@ -6759,6 +6759,7 @@ const TRANSLATIONS = {
     sf_night_title: 'While everyone slept, your late nights sounded like this…',
     sf_peak_line: '{{n}} songs. Whatever happened that day, this was playing in the background.',
     sf_peak_what: 'Mostly {{s}}, {{n}} times',
+    sf_peak_mostly: 'On repeat that day',
     sf_twist: 'On {{d}} you found {{a}}',
     sf_twist_all: 'On {{d}} you found {{a}}, and never let go',
     sf_twist_since: '{{n}} plays later…',
