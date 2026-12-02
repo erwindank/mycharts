@@ -101,6 +101,78 @@
   const hourShort = h => { try { return new Date(2000, 0, 1, h).toLocaleTimeString(loc(), { hour: 'numeric' }); } catch (e) { return h + 'h'; } };
   const weekdayShort = d => { try { return cap(d.toLocaleDateString(loc(), { weekday: 'short' }).replace('.', '')); } catch (e) { return String(d.getDay()); } };
   const weekdayLong = d => { try { return cap(d.toLocaleDateString(loc(), { weekday: 'long' })); } catch (e) { return String(d.getDay()); } };
+  // A chart week's key (YYYY-MM-DD of its first day) n weeks before rs
+  const wkKeyBack = (rs, n) => localDateStr(new Date(rs.getFullYear(), rs.getMonth(), rs.getDate() - 7 * n));
+  const dayMonth = d => { try { return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }).replace('.', ''); } catch (e) { return (d.getMonth() + 1) + '/' + d.getDate(); } };
+
+  // The week as a chart show: this week's song / artist / album charts with how
+  // each one moved since last week, the climber, the debut, who left, and the
+  // week's plays next to the 7 weeks before it. Reads _crFull('week') — the
+  // same full-history run the Weekly chart tab ranks from — so nothing here
+  // can disagree with the chart. null when the run has nothing for the week.
+  function sfWeekChart(rs) {
+    if (typeof _crFull !== 'function') return null;
+    const full = _crFull('week'), wk = SFP.start, pwk = wkKeyBack(rs, 1);
+    if (!full || !full.periodMap || !full.periodMap[wk]) return null;
+    // the album chart shows albums proper; singles / EPs split off into their
+    // own charts stay out, as on the Albums chart (and the soundtrack's top albums)
+    const sep = new Set(typeof separatedTypes === 'function' ? separatedTypes() : []);
+    const albumOk = d => !sep.size || !sep.has(albumBucketOf(d._album, d._artist));
+    const chart = (type, keep) => {
+      const list = []; let dropped = 0, lastTop = null;
+      const src = full.result[type] || {};
+      for (const k in src) {
+        const d = src[k], E = d.entries;
+        if (keep && !keep(d)) continue;
+        // the last entry up to this week (entries run oldest → newest)
+        let i = E.length - 1; while (i >= 0 && E[i].periodKey > wk) i--;
+        if (i < 0) continue;
+        const e = E[i], p = i > 0 ? E[i - 1] : null;
+        // last week's #1, whether it is still on the chart or not
+        const pe = e.periodKey === pwk ? e : (p && p.periodKey === pwk ? p : null);
+        if (pe && pe.rank === 1) lastTop = { k, name: d._title || d._album || k, artist: d._artist || '' };
+        if (e.periodKey !== wk) { if (e.periodKey === pwk) dropped++; continue; }   // on last week, gone this week
+        // the move: places up (+) / down (-) / 'new' (first week ever) / 're' (back after a gap)
+        const mv = !p ? 'new' : p.periodKey === pwk ? p.rank - e.rank : 're';
+        let wks1 = 0, peak = e.rank; for (let j = 0; j <= i; j++) { if (E[j].rank === 1) wks1++; if (E[j].rank < peak) peak = E[j].rank; }
+        // its last 6 chart weeks (null = not on the chart that week), oldest first
+        const byWk = new Map(E.slice(Math.max(0, i - 6), i + 1).map(x => [x.periodKey, x.rank]));
+        const run = [5, 4, 3, 2, 1, 0].map(n => byWk.get(wkKeyBack(rs, n)) || null);
+        list.push({ k, rank: e.rank, plays: e.plays, mv, last: typeof mv === 'number' ? p.rank : null, lastPlays: typeof mv === 'number' ? p.plays : 0,
+          woc: i + 1, wks1, peak, run, title: d._title || d._album || k, artist: d._artist || '', album: '' });
+      }
+      list.sort((a, b) => a.rank - b.rank);
+      return { list, dropped, lastTop };
+    };
+    const S = chart('songs'), A = chart('artists'), B = chart('albums', albumOk);
+    if (!S.list.length) return null;
+    // the climber: the biggest jump of 2+ places anywhere on the chart (ties: the higher one)
+    // (#1 is left out of both: the #1 screen already tells its story)
+    const climber = S.list.filter(x => x.rank > 1 && typeof x.mv === 'number' && x.mv >= 2).sort((a, b) => b.mv - a.mv || a.rank - b.rank)[0] || null;
+    const news = S.list.filter(x => x.mv === 'new'), res = S.list.filter(x => x.mv === 're');
+    // the debut: the highest brand-new song; with none, the highest one back after a gap
+    const debut = news.find(x => x.rank > 1) || res.find(x => x.rank > 1) || null;
+
+    // plays per chart week: this week and the 7 before it
+    const tot = new Map();
+    for (const k in full.periodMap) { let n = 0; const sm = full.periodMap[k].songs; for (const s in sm) n += sm[s].count; tot.set(k, n); }
+    const trend = [7, 6, 5, 4, 3, 2, 1, 0].map(n => { const k = wkKeyBack(rs, n); return { lab: dayMonth(ymd(k)), v: tot.get(k) || 0 }; });
+    const cur = trend[7].v, prev = trend[6].v;
+    const before = trend.slice(3, 7).map(x => x.v), avg4 = before.reduce((a, b) => a + b, 0) / 4;
+    // weeks in a row with more plays than the week before, ending this week
+    let upRun = 0; for (let j = 7; j > 0 && trend[j].v > trend[j - 1].v && trend[j - 1].v > 0; j--) upRun++;
+    let rank = 1; for (const n of tot.values()) if (n > cur) rank++;
+    return {
+      songs: S.list, top10: S.list.slice(0, 10), no1: S.list[0], lastNo1: S.lastTop, dropped: S.dropped,
+      climber, debut, newCount: news.length, reCount: res.length,
+      artists: A.list.slice(0, 5), artistNo1: A.list[0] || null, lastArtistNo1: A.lastTop,
+      albums: B.list.slice(0, 5),
+      trend, plays: cur, prevPlays: prev,
+      pct: prev > 0 ? Math.round((cur / prev - 1) * 100) : null,
+      avgPct: avg4 > 0 ? Math.round((cur / avg4 - 1) * 100) : null,
+      upRun, rank, weeks: tot.size,
+    };
+  }
   // where a period's chosen film title is kept (this device)
   const sfTitleKey = D => 'dc_sf_title_' + D.id + '_' + (D.id === 'all' ? 'all' : D.id === 'year' ? stYear : D.id === 'month' ? stYear + '-' + stMonth : SFP ? SFP.start : '');
   function sfBuildData() {
@@ -367,8 +439,10 @@
     const gf = typeof _stFacts !== 'undefined' && _stFacts.grammys;
     // 2026-12-01: the awards track counts real-life wins only; your own My
     // Grammys picks get their own track, once that year's ballot is finished
-    D.awards = !short && gf && gf.real && gf.real.n ? { n: gf.real.n, list: gf.real.list || [] } : null;   // awards are a year thing: not in a week or day
-    D.myAwards = !short && gf && gf.mine && gf.mine.n ? { n: gf.mine.n, list: gf.mine.list || [] } : null;
+    // Awards are for the year's soundtrack only (2026-12-02, the user's ask):
+    // never in a month, week or day
+    D.awards = per === 'year' && gf && gf.real && gf.real.n ? { n: gf.real.n, list: gf.real.list || [] } : null;
+    D.myAwards = per === 'year' && gf && gf.mine && gf.mine.n ? { n: gf.mine.n, list: gf.mine.list || [] } : null;
 
     // genres: the song's genre through the app's shared genre flow (sheet / picks /
     // MusicBrainz / Last.fm …), counted over up to 3,000 of the period's plays
@@ -406,6 +480,16 @@
         D.highs = { newSongs, rank, total: tally.size };
       } catch (e) { D.highs = null; }
     }
+
+    // A week told like a chart show (2026-12-02, the user's ask: the weekly
+    // soundtrack was the year's slideshow in miniature). It reads the app's own
+    // weekly chart, so every position and ▲▼ / NEW / RE matches the Weekly
+    // chart tab, and lines the week up against the weeks before it.
+    D.wk = null;
+    if (per === 'week') { try { D.wk = sfWeekChart(rs); } catch (e) { D.wk = null; } }
+    // the run keeps title + artist only: each song's album comes from this
+    // week's plays (same song key), for the music lookups
+    if (D.wk) D.wk.songs.forEach(x => { const s = songMap.get(x.k); if (s) x.album = s.album; });
 
     // who you were: time-of-day trait + listening kind → role, film genre and title
     const time = nightShare > 0.22 ? 'night' : morningShare > 0.25 ? 'morning' : 'day';
@@ -502,6 +586,13 @@
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
     if (D.rating) wantPic(picKey('a', D.rating.album, D.rating.artist));
+    // the week's chart screens: the countdown's covers, climber, debut, charted artists + albums
+    if (D.wk) {
+      D.wk.top10.forEach(x => wantPic(picKey('s', x.title, x.artist)));
+      [D.wk.climber, D.wk.debut].forEach(x => x && wantPic(picKey('s', x.title, x.artist)));
+      D.wk.artists.forEach(x => wantPic(picKey('r', x.title)));
+      D.wk.albums.forEach(x => wantPic(picKey('a', x.title, x.artist)));
+    }
   }
   function tile(key) {
     if (_tiles.has(key)) return _tiles.get(key);
@@ -724,19 +815,43 @@
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.stroke();
     g.restore();
   }
-  // top-5 lists, built from #5 up to #1
-  function rankRows(g, rows, tt, y0, kind) {
-    const max = rows[0][kind === 'artist' ? 1 : 2];
+  // A chart move as a pill, like the Weekly chart's: ▲3 green, ▼2 red, NEW
+  // gold, RE blue, = grey. The arrows are drawn, not typed, so every font
+  // shows them. (x, y) = top-left; returns the pill's width.
+  function moveBadge(g, mv, x, y, h = 44) {
+    const num = typeof mv === 'number';
+    const txt = mv === 'new' ? t('badge_new') : mv === 're' ? t('badge_re') : num && mv !== 0 ? String(Math.abs(mv)) : '=';
+    const [bgc, fg] = mv === 'new' ? ['#ffbb33', '#1a1200'] : mv === 're' ? ['#4da5eb', '#06121d'] : num && mv > 0 ? ['#9be15d', '#0f1d0c'] : num && mv < 0 ? ['#ff5a7a', '#24060c'] : ['rgba(255,255,255,.22)', '#fff'];
+    const fs = Math.round(h * 0.6), arrow = num && mv !== 0 ? h * 0.42 : 0;
+    g.save(); g.font = `800 ${fs}px ${F.m}`; const tw = g.measureText(txt).width; g.restore();
+    const w = Math.round(tw + arrow + (arrow ? h * 0.18 : 0) + h * 0.6);
+    g.fillStyle = bgc; rr(g, x, y, w, h, h / 2); g.fill();
+    if (arrow) {
+      const ax = x + h * 0.3, cy = y + h / 2, s = arrow;
+      g.fillStyle = fg; g.beginPath();
+      if (mv > 0) { g.moveTo(ax, cy + s * 0.42); g.lineTo(ax + s, cy + s * 0.42); g.lineTo(ax + s / 2, cy - s * 0.48); }
+      else { g.moveTo(ax, cy - s * 0.42); g.lineTo(ax + s, cy - s * 0.42); g.lineTo(ax + s / 2, cy + s * 0.48); }
+      g.closePath(); g.fill();
+    }
+    T(g, txt, x + h * 0.3 + (arrow ? arrow + h * 0.18 : 0), y + h * 0.72, { size: fs, w: 800, f: F.m, c: fg });
+    return w;
+  }
+  // top-5 lists, built from #5 up to #1. moves (a week's chart): one move per
+  // row, drawn as a badge under the rank number
+  // subs (optional): a line per row in place of the plays / artist line
+  function rankRows(g, rows, tt, y0, kind, moves, subs) {
+    const max = Math.max(...rows.map(r => r[kind === 'artist' ? 1 : 2]), 1);
     rows.forEach((r, i) => {
       const a = ap(tt, 0.35 + (rows.length - 1 - i) * 0.32, 0.45); if (a <= 0) return;
       const y = y0 + i * 230;
       g.save(); g.globalAlpha = a; g.translate((1 - a) * 140, 0);
       T(g, String(i + 1), 90, y + 120, { size: i === 0 ? 120 : 92, w: 800, c: i === 0 ? '#fff' : 'rgba(255,255,255,.55)' });
+      if (moves && moves[i] != null) moveBadge(g, moves[i], 90, y + 146, 40);
       const key = kind === 'artist' ? picKey('r', r[0]) : kind === 'album' ? picKey('a', r[0], r[1]) : picKey('s', r[0], r[1]);
       cover(g, key, 210, y + 20, 150, { round: kind === 'artist' });
       const val = kind === 'artist' ? r[1] : r[2];
       T(g, r[0], 400, y + 82, { size: fit(g, r[0], 62, 600, 700), w: 700, maxW: 600, lines: 1 });
-      T(g, kind === 'artist' ? t('sf_n_plays', { n: fmt(val) }) : r[1], 400, y + 132, { size: 34, w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: 600, lines: 1 });
+      T(g, subs && subs[i] ? subs[i] : kind === 'artist' ? t('sf_n_plays', { n: fmt(val) }) : r[1], 400, y + 132, { size: 34, w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: 600, lines: 1 });
       g.fillStyle = 'rgba(255,255,255,.14)'; rr(g, 400, y + 160, 590, 12, 6); g.fill();
       g.fillStyle = '#fff'; rr(g, 400, y + 160, 590 * (val / max) * ap(tt, 0.5 + (rows.length - 1 - i) * 0.32, 0.7), 12, 6); g.fill();
       g.restore();
@@ -767,6 +882,10 @@
     const ta = D.topArtists[0], ts = D.topSongs[0];
     const kTs = picKey('s', ts[0], ts[1]);
     const tsSong = [ts[0], ts[1], ts[3]];   // the song of the period, for the music
+    // a week with its chart (sfWeekChart): told like a chart show, so the
+    // year-style screens it replaces (song of the week, top songs, the
+    // busiest-day bars, You vs. last week, highlights) are left out below
+    const W8 = D.id === 'week' && D.wk ? D.wk : null;
     // a screen about an artist plays that artist's most-played song of the period
     // (2026-12-01, the user's ask); credits like "A & B" count for both
     const artistSong = name => {
@@ -876,7 +995,7 @@
       T(g, D.first.artist + ' · ' + D.first.date, 90, y1 + 50, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
     }, { song: [D.first.song, D.first.artist, D.first.album] });
 
-    add('main', nm('sf_n_main'), (g, tt) => {
+    if (!W8) add('main', nm('sf_n_main'), (g, tt) => {
       bg(g, tt, PALS[3]);
       record(g, 540 + 170 * ap(tt, 0.6, 0.8), 820, 330, tt, kTs);
       cover(g, kTs, 170 - (1 - ap(tt, 0.1, 0.6)) * 300, 470, 700, { a: ap(tt, 0.1, 0.6) });
@@ -896,6 +1015,13 @@
       T(g, t('sf_who_q'), 540, 1480, { size: 58, w: 500, f: F.s, align: 'center', a: ap(tt, 1.5), maxW: 900 });
     }, { song: artistSong(ta[0]) });
 
+    // the week's #1 artist on your artist chart, as one line under the star's numbers
+    const starWk = (() => {
+      const A = W8 && W8.artistNo1, L = W8 && W8.lastArtistNo1;
+      if (!A || A.title !== ta[0]) return '';
+      if (A.wks1 === 1) return L && L.k !== A.k ? t('sf_wk_art_new', { a: L.name }) : t('sf_wk_art_first');
+      return L && L.k === A.k ? t('sf_wk_art_stay', { n: A.wks1 }) : t('sf_wk_art_back', { n: A.wks1 });
+    })();
     add('star', nm('sf_n_star'), (g, tt) => {
       bg(g, tt, PALS[6]); rays(g, 540, 820, tt, '#fff');
       const a = apb(tt, 0.15, 0.7);
@@ -904,10 +1030,20 @@
       cover(g, picKey('r', ta[0]), -310, -310, 620, { round: true }); g.restore();
       T(g, t('sf_lead').toUpperCase(), 540, 1250, { size: 40, w: 600, f: F.m, ls: '14px', align: 'center', a: ap(tt, 0.6), c: 'rgba(255,255,255,.8)' });
       const y1 = T(g, ta[0], 540, 1390, { size: fit(g, ta[0], 130, 900), w: 800, align: 'center', a: ap(tt, 0.7), maxW: 940, lines: 2 });
-      T(g, t('sf_star_line', { n: fmt(ta[1]), p: Math.max(1, Math.round(ta[1] / D.plays * 100)) }), 540, y1 + 60, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), maxW: 860, c: 'rgba(255,255,255,.8)' });
+      const ys = T(g, t('sf_star_line', { n: fmt(ta[1]), p: Math.max(1, Math.round(ta[1] / D.plays * 100)) }), 540, y1 + 60, { size: 40, w: 400, f: F.s, align: 'center', a: ap(tt, 1.0), maxW: 860, c: 'rgba(255,255,255,.8)' });
+      // a week: where they stand on your artist chart (new #1 / week N on top)
+      if (starWk) T(g, starWk, 540, ys + 70, { size: 42, w: 700, align: 'center', a: ap(tt, 1.3), maxW: 900, lines: 2, c: '#ffbb33' });
     }, { best: true, long: true, song: artistSong(ta[0]) });
 
-    if (D.topArtists.length >= 3) add('cast', nm('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true, song: artistSong(ta[0]) });
+    // a week: your artist chart, with each artist's move since last week and
+    // how many plays more or fewer than last week ("49 plays (+8)": short,
+    // so it fits next to long words in every language)
+    const wkSubs = W8 ? W8.artists.map(x => {
+      const pl = t('sf_n_plays', { n: fmt(x.plays) }), d = x.plays - x.lastPlays;
+      return typeof x.mv === 'number' && d ? pl + ' (' + (d > 0 ? '+' : '−') + fmt(Math.abs(d)) + ')' : pl;
+    }) : null;
+    if (W8 && W8.artists.length >= 3) add('cast', t('sf_n_wk_artists'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, W8.artists.map(x => [x.title, x.plays]), tt, 400, 'artist', W8.artists.map(x => x.mv), wkSubs); }, { best: true, long: true, song: artistSong(W8.artists[0].title) });
+    else if (D.topArtists.length >= 3) add('cast', nm('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true, song: artistSong(ta[0]) });
 
     // Scene by scene: the heart of it — one theme song per month / week / year
     if (D.scenes.length >= 2) add('scenes', nm('sf_n_scenes'), (g, tt) => {
@@ -1039,8 +1175,9 @@
       }
     }, { best: true });
 
-    if (D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true, song: tsSong, action: { label: t('sf_top_pl_btn'), run: () => sfTopPlOpen(D) } });
-    if (D.topAlbums.length >= 3) add('records', t('sf_n_records'), (g, tt) => { bg(g, tt, PALS[1]); rankRows(g, D.topAlbums, tt, 400, 'album'); }, { long: true, song: albumSong(D.topAlbums[0][0], D.topAlbums[0][1]) });
+    if (!W8 && D.topSongs.length >= 3) add('hits', t('sf_n_hits'), (g, tt) => { bg(g, tt, PALS[5]); rankRows(g, D.topSongs, tt, 400, 'song'); }, { long: true, song: tsSong, action: { label: t('sf_top_pl_btn'), run: () => sfTopPlOpen(D) } });
+    if (W8 && W8.albums.length >= 3) add('records', t('sf_n_wk_albums'), (g, tt) => { bg(g, tt, PALS[1]); rankRows(g, W8.albums.map(x => [x.title, x.artist, x.plays]), tt, 400, 'album', W8.albums.map(x => x.mv)); }, { long: true, song: albumSong(W8.albums[0].title, W8.albums[0].artist) });
+    else if (!W8 && D.topAlbums.length >= 3) add('records', t('sf_n_records'), (g, tt) => { bg(g, tt, PALS[1]); rankRows(g, D.topAlbums, tt, 400, 'album'); }, { long: true, song: albumSong(D.topAlbums[0][0], D.topAlbums[0][1]) });
 
     if (D.no1) add('topper', t('sf_n_topper'), (g, tt) => {
       bg(g, tt, PALS[2]);
@@ -1055,7 +1192,7 @@
       T(g, t(D.no1.count === 1 ? 'sf_topper_count_one' : 'sf_topper_count', { n: D.no1.count, p: D.inP }), 90, 1560, { size: 46, w: 500, f: F.s, a: ap(tt, 1.6), maxW: 900 });
     }, { song: [D.no1.song, D.no1.artist] });
 
-    if (D.bars.values.length >= 2) add('loudest', nm('sf_n_loudest'), (g, tt) => {
+    if (!W8 && D.bars.values.length >= 2) add('loudest', nm('sf_n_loudest'), (g, tt) => {
       bg(g, tt, PALS[3]);
       T(g, D.bars.title, 90, 430, { size: 86, w: 800, a: ap(tt, 0.1), maxW: 900 });
       const n = D.bars.values.length, max = Math.max(...D.bars.values), gap = 14, bw = (900 - gap * (n - 1)) / n;
@@ -1258,7 +1395,7 @@
     if (D.awards) add('awards', t('sf_n_awards'), awardsScreen(D.awards, '🏆', 'sf_awards_one', 'sf_awards_line', 3), { song: D.awards.list[0] ? artistSong(D.awards.list[0].artist) : null });
     if (D.myAwards) add('myawards', t('sf_n_myawards'), awardsScreen(D.myAwards, '⭐', 'sf_myawards_one', 'sf_myawards_line', 6), { song: D.myAwards.list[0] ? artistSong(D.myAwards.list[0].artist) : null });
 
-    if (D.compare) add('sequel', t('sf_n_sequel', { p: D.compare.prev }), (g, tt) => {
+    if (!W8 && D.compare) add('sequel', t('sf_n_sequel', { p: D.compare.prev }), (g, tt) => {
       bg(g, tt, PALS[5]);
       const up = D.compare.pct >= 0, pct = Math.abs(D.compare.pct);
       T(g, (up ? '+' : '−') + Math.round(pct * (RM ? 1 : clamp((tt - 0.2) / 1))) + '%', 90, 640, { size: 260, w: 800 });
@@ -1278,8 +1415,143 @@
     // (2026-12-01, the user's ask); without that line the music carries on
     }, { song: D.compare.prevTop ? artistSong(ta[0]) : null });
 
+    /* ── THE WEEK AS A CHART SHOW (2026-12-02) ──
+       The user found the weekly soundtrack too much like the year's. A week
+       now plays like a chart countdown on the radio: how the week grew next to
+       the ones before, the countdown from #10 with every move since last week,
+       the #1 reveal, the biggest climber and the hottest debut. The fun facts
+       (late nights, the weekend, new artists…) follow after. */
+    if (W8) {
+      // Week over week: this week's plays next to the 7 weeks before it
+      add('wk_growth', t('sf_n_wk_growth'), (g, tt) => {
+        bg(g, tt, PALS[3]);
+        const pc = W8.pct, up = pc == null || pc >= 0;
+        if (pc != null) {
+          T(g, (up ? '+' : '−') + Math.round(Math.abs(pc) * (RM ? 1 : clamp((tt - 0.2) / 1))) + '%', 90, 600, { size: 220, w: 800, c: up ? '#9be15d' : '#ff8a9e' });
+          T(g, t(up ? 'sf_seq_more' : 'sf_seq_less', { p: t('sf_prev_week') }), 90, 700, { size: 50, w: 600, a: ap(tt, 0.3), maxW: 900, lines: 2 });
+        } else {
+          // no plays the week before: the week's own number instead
+          T(g, fmt(W8.plays), 90, 600, { size: 220, w: 800 });
+          T(g, t('sf_wk_plays_week'), 90, 700, { size: 54, w: 600, a: ap(tt, 0.3), maxW: 900, lines: 1 });
+        }
+        // the bars: this week gold, last week brighter than the rest
+        const n = W8.trend.length, gap = 16, bw = (900 - gap * (n - 1)) / n, base = 1290, mh = 420;
+        const mx = Math.max(...W8.trend.map(x => x.v), 1);
+        W8.trend.forEach((x, i) => {
+          const cur = i === n - 1, last = i === n - 2, bx = 90 + i * (bw + gap);
+          const h = Math.max(6, mh * (x.v / mx)) * ap(tt, 0.5 + i * 0.09, 0.5);
+          g.fillStyle = cur ? '#ffbb33' : last ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.25)';
+          rr(g, bx, base - h, bw, h, 14); g.fill();
+          if (cur || last) T(g, fmt(x.v), bx + bw / 2, base - h - 22, { size: 32, w: 700, f: F.m, align: 'center', a: ap(tt, 1.2), c: cur ? '#ffbb33' : '#fff' });
+          T(g, x.lab, bx + bw / 2, base + 50, { size: 24, w: cur ? 800 : 600, f: F.m, align: 'center', c: cur ? '#ffbb33' : 'rgba(255,255,255,.65)', maxW: bw + gap, lines: 1 });
+        });
+        // up to three lines about the week, as outlined pills
+        const lines = [];
+        lines.push('#' + fmt(W8.rank) + ' ' + t('sf_hi_rank_week', { n: fmt(W8.weeks) }));
+        if (W8.upRun >= 2) lines.push(t('sf_wk_uprun', { n: W8.upRun }));
+        else if (W8.avgPct != null && W8.avgPct !== 0) lines.push(t(W8.avgPct > 0 ? 'sf_wk_avg_up' : 'sf_wk_avg_down', { p: Math.abs(W8.avgPct) }));
+        if (D.highs && D.highs.newSongs) lines.push(fmt(D.highs.newSongs) + ' ' + t(D.highs.newSongs === 1 ? 'sf_hi_new_one' : 'sf_hi_new'));
+        lines.forEach((s, i) => {
+          const a = ap(tt, 1.4 + i * 0.25, 0.4), y = 1420 + i * 105;
+          g.save(); g.globalAlpha = a; g.font = `600 40px ${F.s}`; const w = Math.min(900, g.measureText(s).width + 70);
+          rr(g, 90, y, w, 82, 41); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.stroke();
+          T(g, s, 125, y + 56, { size: 40, w: 600, f: F.s, maxW: 830, lines: 1 }); g.restore();
+        });
+      }, { best: true, song: artistSong(ta[0]) });
+
+      // The countdown: #10 up to #2, each with its move; #1 stays a secret
+      const cd = W8.top10;
+      if (cd.length >= 3) add('wk_countdown', t('sf_n_wk_countdown'), (g, tt) => {
+        bg(g, tt, PALS[0]);
+        const n = cd.length, step = 122, y0 = 370, cs = 100;
+        cd.forEach((x, i) => {
+          // revealed from the bottom up; #1 last of all, as a mystery row
+          const a = ap(tt, 0.3 + (n - 1 - i) * 0.3, 0.4); if (a <= 0) return;
+          const y = y0 + i * step, mid = y + cs / 2;
+          g.save(); g.globalAlpha = a; g.translate((1 - a) * 120, 0);
+          T(g, String(x.rank), 175, mid + 20, { size: 56, w: 800, align: 'right', c: i === 0 ? '#ffbb33' : '#fff' });
+          if (i === 0) {
+            // the #1 row: a dark card with a question mark, revealed on the next screen
+            g.fillStyle = 'rgba(0,0,0,.35)'; rr(g, 200, y, 790, cs, 22); g.fill();
+            g.strokeStyle = '#ffbb33'; g.lineWidth = 3; g.stroke();
+            T(g, '?', 260, mid + 30, { size: 80, w: 800, align: 'center', c: '#ffbb33' });
+            T(g, t('sf_wk_mystery'), 330, mid + 14, { size: 40, w: 700, maxW: 640, lines: 1, c: 'rgba(255,255,255,.85)' });
+          } else {
+            moveBadge(g, x.mv, 200, mid - 20, 40);
+            cover(g, picKey('s', x.title, x.artist), 340, y, cs, { shadow: false });
+            T(g, x.title, 465, mid - 4, { size: fit(g, x.title, 40, 360, 700), w: 700, maxW: 360, lines: 1 });
+            T(g, x.artist, 465, mid + 38, { size: 28, w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: 360, lines: 1 });
+            T(g, fmt(x.plays), 990, mid + 4, { size: 40, w: 800, f: F.m, align: 'right' });
+            T(g, t(x.woc === 1 ? 'sf_wk_woc_short_one' : 'sf_wk_woc_short', { n: x.woc }), 990, mid + 40, { size: 22, w: 600, f: F.m, align: 'right', c: 'rgba(255,255,255,.6)', maxW: 150, lines: 1 });
+          }
+          g.restore();
+        });
+        // who came, who came back, who left
+        T(g, t('sf_wk_cd_foot', { n: fmt(W8.newCount), r: fmt(W8.reCount), d: fmt(W8.dropped) }), 90, y0 + n * step + 50, { size: 34, w: 500, f: F.s, a: ap(tt, 0.3 + n * 0.3), c: 'rgba(255,255,255,.75)', maxW: 900, lines: 1 });
+      }, { best: true, long: true, song: cd[1] ? [cd[1].title, cd[1].artist, cd[1].album] : tsSong, action: { label: t('sf_top_pl_btn'), run: () => sfTopPlOpen(D) } });
+
+      // The #1 reveal: the record, the song, how it got there and its chart run
+      const n1 = W8.no1, L1 = W8.lastNo1, k1 = picKey('s', n1.title, n1.artist);
+      const n1Line = n1.mv === 'new' ? t('sf_wk_top_debut')
+        : n1.wks1 === 1 ? (L1 && L1.k !== n1.k ? t('sf_wk_top_new', { s: L1.name }) : t('sf_wk_top_first'))
+        : L1 && L1.k === n1.k ? t('sf_wk_top_stay', { n: n1.wks1 }) : t('sf_wk_top_back', { n: n1.wks1 });
+      add('wk_top', t('sf_n_wk_top'), (g, tt) => {
+        bg(g, tt, PALS[6]); rays(g, 540, 660, tt, '#ffbb33');
+        record(g, 540 + 150 * ap(tt, 0.6, 0.8), 660, 270, tt, k1);
+        cover(g, k1, 260 - (1 - ap(tt, 0.1, 0.6)) * 300, 380, 560, { a: ap(tt, 0.1, 0.6) });
+        const y1 = T(g, n1.title, 90, 1100, { size: fit(g, n1.title, 120, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
+        const y2 = T(g, n1.artist, 90, y1 + 56, { size: 46, w: 400, f: F.s, a: ap(tt, 0.9), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
+        const y3 = T(g, n1Line, 90, y2 + 80, { size: 50, w: 700, a: ap(tt, 1.2), c: '#ffbb33', maxW: 900, lines: 2 });
+        const y4 = T(g, t(n1.woc === 1 ? 'sf_wk_woc_one' : 'sf_wk_woc', { n: n1.woc }) + '  ·  ' + t('sf_n_plays', { n: fmt(n1.plays) }), 90, y3 + 56, { size: 36, w: 500, f: F.s, a: ap(tt, 1.3), c: 'rgba(255,255,255,.75)', maxW: 900, lines: 1 });
+        // its chart run: the last 6 weeks, this one in gold ("–" = not on the chart)
+        const by = Math.min(1640, y4 + 40), bw = (900 - 5 * 14) / 6;
+        n1.run.forEach((r, i) => {
+          const a = ap(tt, 1.5 + i * 0.1, 0.3); if (a <= 0) return;
+          const cur = i === n1.run.length - 1, bx = 90 + i * (bw + 14);
+          g.save(); g.globalAlpha = a;
+          g.fillStyle = cur ? '#ffbb33' : r ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)'; rr(g, bx, by, bw, 84, 18); g.fill();
+          T(g, r ? '#' + r : '–', bx + bw / 2, by + 58, { size: 40, w: 800, f: F.m, align: 'center', c: cur ? '#1a1200' : r ? '#fff' : 'rgba(255,255,255,.4)' });
+          g.restore();
+        });
+      }, { best: true, long: true, song: [n1.title, n1.artist, n1.album] });
+
+      // The biggest climber: places gained, from where to where
+      const cl = W8.climber;
+      if (cl) add('wk_climb', t('sf_n_wk_climb'), (g, tt) => {
+        bg(g, tt, PALS[1]);
+        const a0 = ap(tt, 0.1, 0.6), s = 150;
+        // a big drawn arrow and the places gained, counting up
+        g.save(); g.globalAlpha = a0; g.translate(0, (1 - a0) * 60); g.fillStyle = '#9be15d';
+        g.beginPath(); g.moveTo(90, 600); g.lineTo(90 + s, 600); g.lineTo(90 + s / 2, 600 - s * 0.95); g.closePath(); g.fill(); g.restore();
+        T(g, fmt(Math.max(1, Math.round(cl.mv * (RM ? 1 : clamp((tt - 0.2) / 0.9))))), 280, 600, { size: 220, w: 800, c: '#9be15d' });
+        T(g, t('sf_wk_climb', { a: cl.last, b: cl.rank }), 90, 700, { size: 56, w: 700, a: ap(tt, 0.4), maxW: 900, lines: 1 });
+        const ca = ap(tt, 0.6, 0.6);
+        g.save(); g.globalAlpha = ca; g.translate(540, 1060 + (1 - ca) * 120); g.rotate(-0.03);
+        cover(g, picKey('s', cl.title, cl.artist), -260, -260, 520); g.restore();
+        const y1 = T(g, cl.title, 90, 1440, { size: fit(g, cl.title, 96, 900), w: 800, a: ap(tt, 1.0), maxW: 900, lines: 1 });
+        const y2 = T(g, cl.artist, 90, y1 + 52, { size: 44, w: 400, f: F.s, a: ap(tt, 1.1), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
+        T(g, t('sf_wk_climb_plays', { n: fmt(cl.plays), m: fmt(cl.lastPlays) }), 90, y2 + 62, { size: 38, w: 600, f: F.s, a: ap(tt, 1.3), c: '#c9f59e', maxW: 900, lines: 1 });
+      }, { best: true, song: [cl.title, cl.artist, cl.album] });
+
+      // The hottest debut (or, with no new songs, the highest one back)
+      const db = W8.debut;
+      if (db) add('wk_debut', t(db.mv === 'new' ? 'sf_n_wk_debut' : 'sf_n_wk_back'), (g, tt) => {
+        bg(g, tt, PALS[7]);
+        g.save(); g.globalAlpha = ap(tt, 0.1); moveBadge(g, db.mv, 90, 400, 96); g.restore();
+        T(g, t(db.mv === 'new' ? 'sf_wk_debut' : 'sf_wk_back', { r: db.rank }), 90, 660, { size: fit(g, t(db.mv === 'new' ? 'sf_wk_debut' : 'sf_wk_back', { r: db.rank }), 140, 900), w: 800, a: ap(tt, 0.3) });
+        const a = ap(tt, 0.5, 0.7);
+        g.save(); g.translate(540, 1010); g.rotate((1 - a) * 0.3 + 0.04); g.globalAlpha = a;
+        cover(g, picKey('s', db.title, db.artist), -270, -270, 540); g.restore();
+        const y1 = T(g, db.title, 90, 1420, { size: fit(g, db.title, 96, 900), w: 800, a: ap(tt, 0.9), maxW: 900, lines: 1 });
+        const y2 = T(g, db.artist + ' · ' + t('sf_n_plays', { n: fmt(db.plays) }), 90, y1 + 52, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
+        const foot = db.mv === 'new' ? t(W8.newCount > 1 ? 'sf_wk_debut_more' : 'sf_wk_debut_only', { n: fmt(W8.newCount) })
+          : W8.reCount > 1 ? t('sf_wk_back_more', { n: fmt(W8.reCount) }) : '';
+        if (foot) T(g, foot, 90, y2 + 64, { size: 38, w: 600, f: F.s, a: ap(tt, 1.2), c: '#ffd98a', maxW: 900, lines: 2 });
+      }, { best: true, song: [db.title, db.artist, db.album] });
+    }
+
     // a week's / day's highlights (from the Daily tab's old Recap)
-    if (D.highs) add('highs', nm('sf_n_highs'), (g, tt) => {
+    if (!W8 && D.highs) add('highs', nm('sf_n_highs'), (g, tt) => {
       bg(g, tt, PALS[6]);
       const H = D.highs, rows = [];
       rows.push([fmt(H.rank), t(D.id === 'week' ? 'sf_hi_rank_week' : 'sf_hi_rank_day', { n: fmt(H.total) })]);
@@ -1375,6 +1647,15 @@
       fade(0, 320, true); fade(1650, H, false);
       grain(g, tt);
     }, { best: true, long: true, track: false, song: tsSong });
+
+    // A week runs in chart-show order: the numbers and the countdown first,
+    // then the artists and albums, then the week's stories (2026-12-02)
+    if (W8) {
+      const ORDER = ['intro', 'poster', 'opening', 'wk_growth', 'wk_countdown', 'wk_top', 'wk_climb', 'wk_debut', 'who', 'star', 'cast', 'records',
+        'scenes', 'season', 'night', 'peak', 'twist', 'replay', 'genre', 'keyscenes', 'plaques', 'critics', 'runtime', 'role', 'album', 'credits'];
+      const at = id => { const i = ORDER.indexOf(id); return i < 0 ? ORDER.indexOf('role') - 0.5 : i; };   // anything new lands before "who you were"
+      S.sort((a, b) => at(a.id) - at(b.id));
+    }
 
     // The intro plays something other than the #1 song, which already comes
     // back on lots of screens (2026-12-01, the user's ask): a random pick from
