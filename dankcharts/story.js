@@ -1188,6 +1188,24 @@
     const top10 = D.allSongs.slice(1, 10), fresh = top10.filter(x => !used.has((x.title + '|' + x.artist).toLowerCase()));
     const pool = fresh.length ? fresh : top10, ip = pool[hash('intro|' + D.label) % pool.length];   // same pick on every rebuild
     const intro = S.find(x => x.id === 'intro');
+
+    // Week by week / month by month: play one of the other theme songs — a song
+    // that was a week's (or month's) #1 but isn't the period's #1, which plays a
+    // lot already (2026-12-01, the user's ask). Prefers one no other screen
+    // plays; the pick is fixed per period. Only #1 everywhere → leave as is.
+    const scenes = S.find(x => x.id === 'scenes');
+    if (scenes) {
+      const k = (a, b) => (a + '|' + b).toLowerCase(), topK = k(ts[0], ts[1]), seen = new Set();
+      const cands = D.scenes.filter(r => { const kk = k(r[1], r[2]); if (kk === topK || seen.has(kk)) return false; seen.add(kk); return true; });
+      // not the intro's song either (that one opens the show)
+      const freshS = cands.filter(r => !used.has(k(r[1], r[2])) && !(ip && k(ip.title, ip.artist) === k(r[1], r[2])));
+      const pool2 = freshS.length ? freshS : cands;
+      if (pool2.length) {
+        const r = pool2[hash('scenes|' + D.label) % pool2.length];
+        const full = D.allSongs.find(x => k(x.title, x.artist) === k(r[1], r[2]));
+        scenes.song = [r[1], r[2], full ? full.album : ''];
+      }
+    }
     if (intro && ip) intro.song = [ip.title, ip.artist, ip.album];
     // ...and the cover collage right after it keeps that same song going, so the
     // opening plays as one piece (2026-12-01, the user's ask)
@@ -1397,7 +1415,7 @@
   // player speed (2026-12-01): slower or faster slides inside the app, remembered
   // (dc_sf_rate). It runs the whole screen at that pace; the music is untouched.
   const RATES = [0.75, 1, 1.5];
-  let RATE = 1;
+  let RATE = 0.75;   // default 0.75× (2026-12-01, the user's ask); a saved pick still wins
   try { const r = +localStorage.getItem('dc_sf_rate'); if (RATES.includes(r)) RATE = r; } catch (e) {}
   const rateTxt = r => String(r).replace('.', (0.5).toLocaleString(loc()).charAt(1)) + '×';
   function rateToggle() {
