@@ -1548,7 +1548,19 @@
     }
     const sh = document.querySelector('#sfStory .sf-share');
     if (sh && !sh.hidden) {
-      if (e.key === 'Escape') { e.preventDefault(); sfShareClose(); }
+      const th = e.target.closest && e.target.closest('.sf-th');
+      if (e.key === 'Escape' && G) { e.preventDefault(); dragCancel(); }   // Esc first drops a drag in progress
+      else if (e.key === 'Escape') { e.preventDefault(); sfShareClose(); }
+      // Shift + ← / → moves the focused slide one place (no mouse needed)
+      else if (th && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.picks.includes(th.dataset.id)) {
+        e.preventDefault();
+        const id = th.dataset.id, i = S.picks.indexOf(id), j = i + (e.key === 'ArrowLeft' ? -1 : 1);
+        if (j >= 0 && j < S.picks.length) {
+          [S.picks[i], S.picks[j]] = [S.picks[j], S.picks[i]];
+          savePicks(); drawThumbs(); syncLen();
+          document.querySelector(`#sfStory .sf-th[data-id="${CSS.escape(id)}"]`)?.focus();
+        }
+      }
       else if (e.key === 'Tab') {
         const f = [...sh.querySelectorAll('button:not([disabled]), video, [data-mv]')].filter(x => x.offsetParent !== null);
         const i = f.indexOf(document.activeElement);
@@ -1719,15 +1731,161 @@
     p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
     ov.appendChild(p);
     p.addEventListener('click', onPanelClick);
-    p.addEventListener('dragstart', e => { const b = e.target.closest('.sf-th'); if (b) { S.drag = b.dataset.id; b.classList.add('is-drag'); } });
-    p.addEventListener('dragend', e => { const b = e.target.closest('.sf-th'); if (b) b.classList.remove('is-drag'); });
-    p.addEventListener('dragover', e => { if (S.drag) e.preventDefault(); });
-    p.addEventListener('drop', e => {
-      e.preventDefault(); const b = e.target.closest('.sf-th'); if (!b || !S.drag) return;
-      const to = S.picks.indexOf(b.dataset.id); if (to < 0 || b.dataset.id === S.drag) { S.drag = null; return; }
-      S.picks = S.picks.filter(x => x !== S.drag); S.picks.splice(to, 0, S.drag); S.drag = null; savePicks(); drawThumbs(); syncLen();
-    });
+    dragInit(p);
     return p;
+  }
+
+  // ── Drag a slide to any spot ──
+  // Pointer events, so mouse, pen and touch all work (the old HTML5
+  // drag-and-drop did nothing on phones). Mouse/pen: the drag starts once the
+  // pointer moves 6px. Touch: hold ~250 ms first, so a normal swipe still
+  // scrolls the panel. While dragging, the tile's spot (the "hole") moves
+  // live through the "In your video" row, or down into "More slides" to take
+  // the slide out; letting go saves that order.
+  let G = null;   // the drag in progress
+  const onGrid = () => document.querySelector('#sfStory .sf-sh-thumbs[data-zone="on"]');
+  const offGrid = () => document.querySelector('#sfStory .sf-sh-thumbs[data-zone="off"]');
+  function dragInit(p) {
+    p.addEventListener('pointerdown', dragDown);
+    // once a touch drag is on, the finger must not scroll the page
+    p.addEventListener('touchmove', e => { if (G && G.on) e.preventDefault(); }, { passive: false });
+    // a long press would open the phone's own menu
+    p.addEventListener('contextmenu', e => { if (G) e.preventDefault(); });
+  }
+  function dragDown(e) {
+    if (G || e.button !== 0 || S.job) return;
+    const th = e.target.closest('.sf-th');
+    if (!th || th.dataset.id === 'intro' || e.target.closest('[data-mv]')) return;
+    G = { id: th.dataset.id, el: th, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', on: false };
+    if (G.touch) G.timer = setTimeout(() => { if (G && !G.on) dragStart(); }, 250);
+    window.addEventListener('pointermove', dragMove);
+    window.addEventListener('pointerup', dragUp);
+    window.addEventListener('pointercancel', dragCancel);
+  }
+  function dragMove(e) {
+    if (!G) return;
+    G.x = e.clientX; G.y = e.clientY;
+    if (!G.on) {
+      if (Math.hypot(G.x - G.x0, G.y - G.y0) < 6) return;
+      if (G.touch) { dragEnd(); return; }   // the finger moved before the hold: it's a scroll
+      dragStart();
+    }
+    dragGhostTo();
+    dragPlace();
+  }
+  function dragStart() {
+    const ov = document.getElementById('sfStory'), r = G.el.getBoundingClientRect();
+    G.on = true;
+    G.offX = G.x0 - r.left; G.offY = G.y0 - r.top;
+    if (G.touch && navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+    // the floating copy under the pointer (a copy of the tile's picture)
+    const gh = document.createElement('div');
+    gh.className = 'sf-th-ghost';
+    gh.style.width = r.width + 'px'; gh.style.height = r.height + 'px';
+    const c = document.createElement('canvas'); c.width = 135; c.height = 240;
+    const src = G.el.querySelector('canvas'); if (src) c.getContext('2d').drawImage(src, 0, 0);
+    gh.appendChild(c);
+    ov.appendChild(gh); G.ghost = gh;
+    G.el.classList.add('is-hole');
+    ov.querySelector('.sf-share').classList.add('is-dragging');
+    dragGhostTo();
+    G.raf = requestAnimationFrame(dragAutoScroll);
+  }
+  function dragGhostTo() {
+    if (!G || !G.ghost) return;
+    const o = document.getElementById('sfStory').getBoundingClientRect();
+    G.ghost.style.transform = `translate(${G.x - o.left - G.offX}px, ${G.y - o.top - G.offY}px) rotate(-3deg) scale(1.06)`;
+  }
+  // near the top or bottom edge, the panel scrolls by itself
+  function dragAutoScroll() {
+    if (!G || !G.on) return;
+    const sc = document.querySelector('#sfStory .sf-share'), r = sc.getBoundingClientRect(), edge = 70;
+    let v = 0;
+    if (G.y < r.top + edge) v = -Math.ceil((r.top + edge - G.y) / 5);
+    else if (G.y > r.bottom - edge) v = Math.ceil((G.y - (r.bottom - edge)) / 5);
+    if (v) { const before = sc.scrollTop; sc.scrollTop += v; if (sc.scrollTop !== before) dragPlace(); }
+    G.raf = requestAnimationFrame(dragAutoScroll);
+  }
+  // move the hole to where the pointer is
+  function dragPlace() {
+    const on = onGrid(), off = offGrid(), hole = G.el;
+    if (!on || !off) return;
+    const secOn = on.closest('.sf-sh-sec').getBoundingClientRect();
+    const secOff = off.closest('.sf-sh-sec').getBoundingClientRect();
+    let zone = G.y < secOn.bottom + 8 ? 'on' : G.y >= secOff.top - 8 ? 'off' : (hole.parentNode === on ? 'on' : 'off');
+    let parent, before = null;
+    if (zone === 'on') {
+      parent = on;
+      // the first tile the pointer is above, or left of the middle of in its row
+      const tiles = [...on.children].filter(c => c !== hole && c.classList.contains('sf-th') && c.dataset.id !== 'intro');
+      for (const c of tiles) {
+        const r = c.getBoundingClientRect();
+        if (G.y < r.top || (G.y <= r.bottom && G.x < r.left + r.width / 2)) { before = c; break; }
+      }
+    } else {
+      // out of the video: back to its own spot in the story's order
+      parent = off;
+      const order = P.slides.map(s => s.id), mine = order.indexOf(G.id);
+      before = [...off.children].find(c => c !== hole && c.classList.contains('sf-th') && order.indexOf(c.dataset.id) > mine) || null;
+    }
+    if (hole.parentNode === parent && (before ? hole.nextElementSibling === before : !hole.nextElementSibling)) return;
+    flip(() => parent.insertBefore(hole, before));
+    hole.classList.toggle('is-on', zone === 'on');
+    renumber();
+  }
+  // FLIP: tiles glide to their new spots instead of jumping
+  function flip(change) {
+    const tiles = [...document.querySelectorAll('#sfStory .sf-sh-thumbs .sf-th')];
+    const was = new Map(tiles.map(c => [c, c.getBoundingClientRect()]));
+    change();
+    if (RM) return;
+    tiles.forEach(c => {
+      const a = was.get(c), b = c.getBoundingClientRect();
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
+  // the order numbers, section counts and empty notes, from the tiles as they stand now
+  function renumber() {
+    const on = onGrid(), off = offGrid(); if (!on || !off) return;
+    const ons = [...on.querySelectorAll('.sf-th')];
+    ons.forEach((c, i) => { c.querySelector('.sf-th-tick').textContent = i + 1; c.setAttribute('aria-pressed', 'true'); });
+    off.querySelectorAll('.sf-th').forEach(c => { c.querySelector('.sf-th-tick').textContent = '+'; c.setAttribute('aria-pressed', 'false'); });
+    const p = document.querySelector('#sfStory .sf-share');
+    p.querySelector('[data-count="on"]').textContent = ons.length;
+    p.querySelector('[data-count="off"]').textContent = off.querySelectorAll('.sf-th').length || '';
+    on.classList.toggle('is-empty', ons.length < 2);
+    off.classList.toggle('is-empty', !off.querySelector('.sf-th'));
+  }
+  function dragUp() {
+    if (!G) return;
+    if (!G.on) { dragEnd(); return; }   // a plain tap: the click handler adds/removes it
+    S.picks = [...onGrid().querySelectorAll('.sf-th')].map(c => c.dataset.id).filter(id => id !== 'intro');
+    // the click that follows this pointerup is the end of the drag, not a tap
+    S.noClick = true; setTimeout(() => { S.noClick = false; }, 0);
+    const id = G.id;
+    dragEnd();
+    savePicks(); drawThumbs(); syncLen();
+    document.querySelector(`#sfStory .sf-th[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }
+  // Esc or a lost pointer: put everything back as it was
+  function dragCancel() {
+    if (!G) return;
+    const was = G.on;
+    dragEnd();
+    if (was) drawThumbs();
+  }
+  function dragEnd() {
+    if (!G) return;
+    clearTimeout(G.timer); cancelAnimationFrame(G.raf);
+    if (G.ghost) G.ghost.remove();
+    G.el.classList.remove('is-hole');
+    document.querySelector('#sfStory .sf-share')?.classList.remove('is-dragging');
+    window.removeEventListener('pointermove', dragMove);
+    window.removeEventListener('pointerup', dragUp);
+    window.removeEventListener('pointercancel', dragCancel);
+    G = null;
+    if (S.redraw) { S.redraw = false; drawThumbs(); }
   }
   function sfShareOpen() {
     if (!P) return;
@@ -1751,7 +1909,29 @@
           </div>
           <input type="text" class="sf-title-in" maxlength="60" placeholder="${esc(t('sf_title_own_ph'))}" value="${esc(D.titleCustom)}" aria-label="${esc(t('sf_title_own'))}" hidden>
         </div>
-        <div class="sf-sh-thumbs" role="list"></div>
+        <!-- The slides in the video (in order), then the ones left out.
+             Tiles are dragged between and within the two (dragPlace). -->
+        <section class="sf-sh-sec" data-sec="on">
+          <div class="sf-sh-sec-head">
+            <h3>${esc(t('sf_in_video'))} <span class="sf-sh-count" data-count="on"></span></h3>
+            <span class="sf-sh-sec-hint">${esc(t(coarse() ? 'sf_in_hint_touch' : 'sf_in_hint'))}</span>
+            <span class="sf-sh-tools">
+              <button type="button" class="sf-mini" data-sh="best">${esc(t('sf_pick_best'))}</button>
+              <button type="button" class="sf-mini" data-sh="clear">${esc(t('sf_pick_clear'))}</button>
+            </span>
+          </div>
+          <div class="sf-sh-thumbs" data-zone="on" role="list" data-empty="${esc(t('sf_drop_here'))}"></div>
+        </section>
+        <section class="sf-sh-sec" data-sec="off">
+          <div class="sf-sh-sec-head">
+            <h3>${esc(t('sf_more_slides'))} <span class="sf-sh-count" data-count="off"></span></h3>
+            <span class="sf-sh-sec-hint">${esc(t('sf_more_hint'))}</span>
+            <span class="sf-sh-tools">
+              <button type="button" class="sf-mini" data-sh="all">${esc(t('sf_pick_all'))}</button>
+            </span>
+          </div>
+          <div class="sf-sh-thumbs" data-zone="off" role="list" data-empty="${esc(t('sf_all_in'))}"></div>
+        </section>
         <div class="sf-sh-box">
           <div class="sf-sh-row"><span>${esc(t('sf_speed'))}</span>
             <div class="sf-seg" role="group" aria-label="${esc(t('sf_speed'))}">
@@ -1801,25 +1981,36 @@
     if (p) { p.hidden = true; const v = p.querySelector('.sf-vid-video'); if (v && v.src) { URL.revokeObjectURL(v.src); v.removeAttribute('src'); } }
     document.querySelector('#sfStory [data-sf="share"]')?.focus();
   }
+  // phones and tablets (hold-to-drag there, so the hint says so)
+  const coarse = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  // The two rows of tiles: "In your video" (intro first, then the picks in
+  // order) and "More slides" (the rest, in the story's own order).
   function drawThumbs() {
-    const box = document.querySelector('#sfStory .sf-sh-thumbs'); if (!box || !P) return;
-    const order = [P.slides[0], ...S.picks.map(slideById), ...P.slides.filter(s => s.id !== 'intro' && !S.picks.includes(s.id))];
+    const onBox = onGrid(), offBox = offGrid(); if (!onBox || !offBox || !P) return;
+    if (G) { S.redraw = true; return; }   // never rebuild under a drag; it redraws when the drag ends
+    const ons = [P.slides[0], ...S.picks.map(slideById).filter(Boolean)];
+    const offs = P.slides.filter(s => s.id !== 'intro' && !S.picks.includes(s.id));
     const off = drawThumbs.off || (drawThumbs.off = Object.assign(document.createElement('canvas'), { width: 270, height: 480 }));
-    box.innerHTML = '';
-    order.forEach(s => {
-      const on = s.id === 'intro' || S.picks.includes(s.id), idx = S.picks.indexOf(s.id);
+    const tile = (s, on) => {
+      const fixed = s.id === 'intro';
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'sf-th' + (on ? ' is-on' : '') + (s.id === 'intro' ? ' is-fixed' : '');
-      b.dataset.id = s.id; b.draggable = on && s.id !== 'intro'; b.setAttribute('role', 'listitem');
-      b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', s.name);
+      b.type = 'button'; b.className = 'sf-th' + (on ? ' is-on' : '') + (fixed ? ' is-fixed' : '');
+      b.dataset.id = s.id; b.setAttribute('role', 'listitem');
+      b.setAttribute('aria-label', s.name);
+      if (!fixed) b.title = on ? t('sf_th_tip_on') : t('sf_th_tip_off');
       const c = document.createElement('canvas'); c.width = 135; c.height = 240;
       drawSlide(off.getContext('2d'), s, 99, off.width / W);
       c.getContext('2d').drawImage(off, 0, 0, 135, 240);
       b.appendChild(c);
-      b.insertAdjacentHTML('beforeend', `<span class="sf-th-tick">${s.id === 'intro' ? 1 : on ? idx + 2 : ''}</span><span class="sf-th-name">${esc(s.name)}</span>` +
-        (on && s.id !== 'intro' ? `<span class="sf-th-mv"><span data-mv="-1" role="button" aria-label="${esc(t('sf_earlier'))}">‹</span><span data-mv="1" role="button" aria-label="${esc(t('sf_later'))}">›</span></span>` : ''));
-      box.appendChild(b);
-    });
+      b.insertAdjacentHTML('beforeend', `<span class="sf-th-tick"></span><span class="sf-th-name">${esc(s.name)}</span>` +
+        // ‹ › stay for anyone who'd rather not drag (shown on hover with a mouse)
+        (on && !fixed ? `<span class="sf-th-mv"><span data-mv="-1" role="button" aria-label="${esc(t('sf_earlier'))}">‹</span><span data-mv="1" role="button" aria-label="${esc(t('sf_later'))}">›</span></span>` : ''));
+      return b;
+    };
+    onBox.innerHTML = ''; offBox.innerHTML = '';
+    ons.forEach(s => onBox.appendChild(tile(s, true)));
+    offs.forEach(s => offBox.appendChild(tile(s, false)));
+    renumber();
   }
   function syncLen() {
     const p = document.querySelector('#sfStory .sf-share'); if (!p) return;
@@ -1837,6 +2028,7 @@
     p.querySelector('[data-sh="make"]').disabled = over || !S.picks.length || !!S.job;
   }
   function onPanelClick(e) {
+    if (S.noClick) return;   // the end of a drag
     const th = e.target.closest('.sf-th');
     if (th) {
       if (th.dataset.id === 'intro') return;
@@ -1845,12 +2037,21 @@
       else if (S.picks.includes(id)) S.picks = S.picks.filter(x => x !== id);
       else S.picks.push(id);
       savePicks(); drawThumbs(); syncLen();
+      // a tile that just changed rows stays in view (focus scrolls it there)
       document.querySelector(`#sfStory .sf-th[data-id="${CSS.escape(id)}"]`)?.focus();
       return;
     }
     const b = e.target.closest('[data-sh]'); if (!b) return;
     const k = b.dataset.sh;
     if (k === 'close') sfShareClose();
+    // quick picks: the suggested set, every slide, or none
+    else if (k === 'best' || k === 'all' || k === 'clear') {
+      const ids = P.slides.map(s => s.id).filter(id => id !== 'intro');
+      if (k === 'best') S.picks = P.slides.filter(s => s.best && s.id !== 'intro').map(s => s.id);
+      else if (k === 'all') S.picks = [...S.picks, ...ids.filter(id => !S.picks.includes(id))];
+      else S.picks = [];
+      savePicks(); drawThumbs(); syncLen();
+    }
     else if (k === 'speed') { S.speed = b.dataset.v; savePicks(); syncLen(); }
     else if (k === 'title') {
       if (b.dataset.k === 'custom') { const tin = document.querySelector('#sfStory .sf-title-in'); tin.hidden = false; tin.focus(); setTitle('custom', tin.value); }
@@ -1893,6 +2094,9 @@
     const p = document.querySelector('#sfStory .sf-share'); if (!p || !P) return;
     p.querySelectorAll('[data-sh="title"]').forEach(b => { const on = b.dataset.k === P.D.titleKind; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
     const tin = p.querySelector('.sf-title-in'); if (tin && P.D.titleKind === 'custom') tin.hidden = false;
+    // phones show the chips as one swipeable row: keep the chosen one in sight
+    const on = p.querySelector('.sf-chip.is-on'), row = on && on.parentNode;
+    if (row && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 16 - (row.clientWidth - on.offsetWidth) / 2);
   }
 
   // ── files: share sheet on phones (needs a fresh tap: files are made
