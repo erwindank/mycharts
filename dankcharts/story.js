@@ -276,7 +276,7 @@
       }
       // the biggest milestones: your largest overall one + the three largest artist ones, in date order
       const pick = [...over.slice(-1), ...art.sort((x, y) => y.n - x.n).slice(0, 3)].sort((x, y) => x.d - y.d);
-      D.miles = pick.length >= 2 ? pick.map(m => ({ date: per === 'all' ? dateYear(m.d) : dateShort(m.d), text: m.a ? t('sf_ms_artist', { n: fmt(m.n), a: m.a }) : t('sf_ms_all', { n: fmt(m.n) }) })) : null;
+      D.miles = pick.length >= 2 ? pick.map(m => ({ date: per === 'all' ? dateYear(m.d) : dateShort(m.d), text: m.a ? t('sf_ms_artist', { n: fmt(m.n), a: m.a }) : t('sf_ms_all', { n: fmt(m.n) }), a: m.a })) : null;
       if (certs.length) {
         const w = x => x.tier === 'diamond' ? 2 + x.mult : x.tier === 'plat' ? 2 : 1;
         const best = certs.slice().sort((x, y) => w(y) - w(x) || y.d - x.d)[0];
@@ -640,6 +640,18 @@
       return hit ? [hit.title, hit.artist, hit.album] : artistSong(artist);
     };
 
+    // milestones screen: a random song of the period by one of the artists it
+    // names (2026-12-01, the user's ask). Only "your play number N" ones, with
+    // no artist → null, so whatever was playing keeps going.
+    const milesSong = () => {
+      const names = (D.miles || []).filter(m => m.a).map(m => m.a.toLowerCase());
+      if (!names.length) return null;
+      const pool = D.allSongs.filter(x => names.includes(x.artist.toLowerCase()) || splitArtists(x.artist).some(a => names.includes(a.toLowerCase())));
+      // a fixed "random" pick per period, so a rebuild (language change etc.) mid-show keeps the same song
+      const hit = pool[hash('miles|' + D.label) % pool.length];
+      return hit ? [hit.title, hit.artist, hit.album] : null;
+    };
+
     // Studio intro: the logo draws itself, the bars bounce, "presents"
     add('intro', t('sf_n_intro'), (g, tt) => {
       g.fillStyle = '#07090f'; g.fillRect(0, 0, W, H);
@@ -937,7 +949,7 @@
         T(g, m.date, 230, y - 10, { size: 34, w: 600, f: F.m, c: 'rgba(255,255,255,.7)' });
         T(g, m.text, 230, y + 60, { size: 54, w: 700, maxW: 760, lines: 2 }); g.restore();
       });
-    });
+    }, { song: milesSong() });
 
     if (D.certs) add('plaques', t('sf_n_plaques'), (g, tt) => {
       bg(g, tt, PALS[3]);
@@ -1075,6 +1087,15 @@
       fade(0, 320, true); fade(1650, H, false);
       grain(g, tt);
     }, { best: true, long: true, track: false, song: tsSong });
+
+    // The intro plays something other than the #1 song, which already comes
+    // back on lots of screens (2026-12-01, the user's ask): a random pick from
+    // the top 10, keeping off songs other screens play where it can.
+    const used = new Set(S.filter(x => x.song).map(x => (x.song[0] + '|' + x.song[1]).toLowerCase()));
+    const top10 = D.allSongs.slice(1, 10), fresh = top10.filter(x => !used.has((x.title + '|' + x.artist).toLowerCase()));
+    const pool = fresh.length ? fresh : top10, ip = pool[hash('intro|' + D.label) % pool.length];   // same pick on every rebuild
+    const intro = S.find(x => x.id === 'intro');
+    if (intro && ip) intro.song = [ip.title, ip.artist, ip.album];
 
     return S;
   }
