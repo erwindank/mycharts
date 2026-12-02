@@ -35870,6 +35870,12 @@ body:not(:is([data-view="day"], [data-view="week"], [data-view="month"], [data-v
 }
 /* the season tab (top bar) and the More dot */
 body:not(.sf-season-on) .tb-season-tab { display: none !important; }
+/* In the season the top bar ran out of room with the extra Soundtrack tab and
+   started dropping the tab icons (2026-12-02, the user's ask): Stats steps
+   into More until the season ends, so the others keep their icons. The phone
+   bottom bar has no season tab, so it keeps Stats. */
+body.sf-season-on .topbar-nav > .tb-tab[data-go="graphs"] { display: none !important; }
+body:not(.sf-season-on) .tb-season-stats { display: none !important; }
 .tb-more-btn.has-sf-dot, .bt-more-btn.has-sf-dot { position: relative; }
 .tb-more-btn.has-sf-dot::after, .bt-more-btn.has-sf-dot::after {
   content: ''; position: absolute; top: 6px; right: 2px; width: 7px; height: 7px; border-radius: 50%;

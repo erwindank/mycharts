@@ -3027,7 +3027,11 @@
     const s = sfSeason();
     // body class is sf-season-on, NOT sf-season: that one is the banner box's own
     // class, and on <body> its display:grid rule made the whole page wider than phones (2026-12-01)
+    const was = document.body.classList.contains('sf-season-on');
     document.body.classList.toggle('sf-season-on', !!s.year);
+    // the season swaps Stats for Soundtrack in the top bar (style.css): measure
+    // the bar again, so it drops its squeezed look (no tab icons) when it fits
+    if (was !== !!s.year && typeof dcFitTopbar === 'function') requestAnimationFrame(() => dcFitTopbar());
     // the dot on More and its Soundtrack item while either season is on
     const dot = !!(s.year || s.month);
     document.querySelectorAll('.tb-more-item[data-go="soundtrack"]').forEach(b => { b.classList.toggle('has-dot', dot); if (dot) b.title = t('sf_tab_new'); });

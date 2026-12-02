@@ -27,7 +27,7 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1196">
+  <link rel="stylesheet" href="style.css?v=1197">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=8">
   <!-- All scripts are deferred so the page paints without waiting on them.
@@ -347,6 +347,9 @@
           <div class="ctrl-group-panel tb-more-panel">
           <!-- Order by how often people likely go there (2026-11-09): the guides first,
                then Records and Awards (out of the top bar), then the rest -->
+          <!-- Stats moves in here during the soundtrack season, when its top-bar
+               tab makes room for Soundtrack (body.sf-season-on, 2026-12-02) -->
+          <button class="tb-more-item tb-season-stats" data-go="graphs"><svg data-gico="stats"></svg><span data-i18n="tab_stats">Stats</span></button>
           <button class="tb-more-item" data-go="chartsguide"><svg data-gico="guide"></svg><span data-i18n="nav_chartsguide">Charts Guide</span></button>
           <!-- Setup Guide (2026-11-07): its own page, so a link, not a tab -->
           <a class="tb-more-item" href="setup-guide.html" target="_blank" rel="noopener"><svg data-gico="start"></svg><span data-i18n="nav_setup_guide">Setup Guide</span></a>
@@ -5110,7 +5113,7 @@
   <script defer src="ru-studio.js?v=5"></script>
   <script defer src="app.js?v=919"></script>
   <!-- Play your soundtrack: the Your Soundtrack story as a film (2026-11-30) -->
-  <script defer src="story.js?v=52"></script>
+  <script defer src="story.js?v=53"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
   <script defer src="songchart.js?v=2"></script>
   <!-- The song / album / artist details side panel (phase 10 step 3); wraps app.js's open functions -->
