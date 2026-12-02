@@ -847,6 +847,21 @@
 
     if (D.topArtists.length >= 3) add('cast', nm('sf_n_cast'), (g, tt) => { bg(g, tt, PALS[4]); rankRows(g, D.topArtists, tt, 400, 'artist'); }, { best: true, long: true, song: artistSong(ta[0]) });
 
+    // The month-by-month (week-by-week, year-by-year) screen plays one of the
+    // songs it lists (2026-12-01, the user's ask: it played nothing): the one
+    // that won the most months, leaving out the period's #1 (it plays on many
+    // screens already); the later month wins a tie. Only the #1 won? Then the #1.
+    function scenesSong() {
+      const won = new Map();
+      D.scenes.forEach((r, i) => {
+        const k = (r[1] + '|' + r[2]).toLowerCase();
+        const e = won.get(k) || { n: 0, last: 0, song: [r[1], r[2], r[3]] };
+        e.n++; e.last = i; won.set(k, e);
+      });
+      const tsK = (ts[0] + '|' + ts[1]).toLowerCase();
+      const best = [...won.entries()].filter(([k]) => k !== tsK).map(([, e]) => e).sort((a, b) => b.n - a.n || b.last - a.last)[0];
+      return best ? best.song : tsSong;
+    }
     // Scene by scene: the heart of it — one theme song per month / week / year
     if (D.scenes.length >= 2) add('scenes', nm('sf_n_scenes'), (g, tt) => {
       bg(g, tt, PALS[0]);
@@ -861,7 +876,7 @@
         T(g, r[2], 220 + cs + 30, y + cs * 0.86, { size: Math.min(34, cs * 0.3), w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: 760 - cs, lines: 1 });
         g.restore();
       });
-    }, { best: true, long: true });
+    }, { best: true, long: true, song: scenesSong() });
 
     if (D.season) add('season', D.season.name, (g, tt) => {
       bg(g, tt, PALS[7]);
