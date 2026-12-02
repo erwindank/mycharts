@@ -7991,7 +7991,7 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_vid_done: 'Seu vídeo está pronto: {{s}} segundos, {{mb}} MB, MP4.',
     sf_vid_webm: 'Este navegador só cria vídeos WebM, que o Instagram não aceita. Tente Chrome, Edge ou Safari, ou salve os slides como imagens.',
     sf_end_line: 'Crie sua própria trilha sonora no dankcharts.fm',
-    sf_ban_kicker: 'Tocando agora: seu ano',
+    sf_ban_kicker: 'Dê play no seu ano',
     sf_ban_year_full: 'A trilha sonora do seu {{y}} chegou',
     sf_ban_year_sofar: 'A trilha sonora do seu {{y}} (até agora) chegou',
     sf_ban_sub: 'Cada música do seu ano, faixa por faixa, pronta para compartilhar nos seus stories',

@@ -6895,7 +6895,7 @@ const TRANSLATIONS = {
     sf_t_songs: '{{n}} Songs Deep',
     sf_t_nothoughts: 'No Thoughts, Just Music',
     sf_t_am3: '3 AM Thoughts',
-    sf_ban_kicker: 'Now playing: your year',
+    sf_ban_kicker: 'Press play on your year',
     sf_ban_year_full: 'The soundtrack of your {{y}} is out',
     sf_ban_year_sofar: 'Your {{y}} soundtrack (so far) is out',
     sf_ban_sub: 'Every song of your year, track by track, ready to share to your Stories',
