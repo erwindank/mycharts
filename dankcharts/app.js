@@ -66030,8 +66030,9 @@ function stRenderGrammys(plays) {
     .map(w => { const e = [...w.entries].sort((x, y) => y.year - x.year)[0]; return { artist: w.artist, category: e.category, show: e.show, year: e.year, title: e.title || '', wins: w.entries.length }; });
   const realFilm = filmList(e => e.real), mineFilm = filmList(e => !e.real && ballotDone(e.year));
   _stFacts.grammys = { n: withAwards.length, top: withAwards[0].artist,
-    real: { n: realFilm.length, list: realFilm.slice(0, 3) },
-    mine: { n: mineFilm.length, list: mineFilm.slice(0, 3) } };
+    // up to 5 winners each (2026-12-01: 3 left the slide half empty)
+    real: { n: realFilm.length, list: realFilm.slice(0, 5) },
+    mine: { n: mineFilm.length, list: mineFilm.slice(0, 5) } };
   const shown = withAwards.slice(0, 8);
   el.innerHTML = `<div class="st-grammy-grid">${shown.map((item, i) => {
     // Real wins and your own My Grammys picks are told apart everywhere: the

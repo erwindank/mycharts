@@ -1130,12 +1130,13 @@
     // Each winner row has the artist's photo; the screen plays the first winner's top song.
     const awardsScreen = (A, emoji, oneKey, manyKey, pal) => (g, tt) => {
       bg(g, tt, PALS[pal]);
-      T(g, emoji, 90, 560, { size: 170, f: 'sans-serif', a: ap(tt, 0.1) });
-      const y1 = T(g, t(A.n === 1 ? oneKey : manyKey, { n: fmt(A.n) }), 90, 760, { size: 86, w: 800, a: ap(tt, 0.3), maxW: 900, lines: 3 });
+      // a little higher than before so five winner rows fit above the corner mark
+      T(g, emoji, 90, 530, { size: 150, f: 'sans-serif', a: ap(tt, 0.1) });
+      const y1 = T(g, t(A.n === 1 ? oneKey : manyKey, { n: fmt(A.n) }), 90, 700, { size: 86, w: 800, a: ap(tt, 0.3), maxW: 900, lines: 3 });
       A.list.forEach((l, i) => {
-        const a = ap(tt, 0.9 + i * 0.25, 0.4), y = Math.max(1180, y1 + 200) + i * 150;
-        g.save(); g.globalAlpha = a; g.fillStyle = 'rgba(0,0,0,.25)'; rr(g, 90, y - 90, 900, 130, 24); g.fill();
-        cover(g, picKey('r', l.artist), 110, y - 75, 100, { round: true, shadow: false });
+        const a = ap(tt, 0.9 + i * 0.22, 0.4), y = Math.max(1080, y1 + 180) + i * 140;
+        g.save(); g.globalAlpha = a; g.fillStyle = 'rgba(0,0,0,.25)'; rr(g, 90, y - 85, 900, 122, 24); g.fill();
+        cover(g, picKey('r', l.artist), 110, y - 72, 96, { round: true, shadow: false });
         T(g, l.artist, 235, y - 30, { size: 42, w: 700, maxW: 730, lines: 1 });
         T(g, `${l.category} · ${l.show} ${l.year}`, 235, y + 16, { size: 30, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: 730, lines: 1 }); g.restore();
       });
