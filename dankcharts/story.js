@@ -947,7 +947,7 @@
       T(g, t(D.no1.count === 1 ? 'sf_topper_count_one' : 'sf_topper_count', { n: D.no1.count, p: D.inP }), 90, 1560, { size: 46, w: 500, f: F.s, a: ap(tt, 1.6), maxW: 900 });
     }, { song: [D.no1.song, D.no1.artist] });
 
-    if (D.bars.values.length >= 2) add('loudest', t('sf_n_loudest'), (g, tt) => {
+    if (D.bars.values.length >= 2) add('loudest', nm('sf_n_loudest'), (g, tt) => {
       bg(g, tt, PALS[3]);
       T(g, D.bars.title, 90, 430, { size: 86, w: 800, a: ap(tt, 0.1), maxW: 900 });
       const n = D.bars.values.length, max = Math.max(...D.bars.values), gap = 14, bw = (900 - gap * (n - 1)) / n;
