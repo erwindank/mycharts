@@ -10,6 +10,22 @@ service cloud.firestore {
     // Anyone holding the link can open it — no account needed — but nobody can
     // list the collection, and only the account that made a copy can change or
     // delete it. The size check keeps a document from being used as free storage.
+    // Shared soundtrack slideshows (story.js "Send it to friends"): public by
+    // id, never listable; the slideshow is one JSON string under ~900 KB.
+    match /sharedSoundtracks/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+                    && request.resource.data.owner == request.auth.uid
+                    && request.resource.data.data is string
+                    && request.resource.data.data.size() < 900000;
+      allow update: if request.auth != null
+                    && resource.data.owner == request.auth.uid
+                    && request.resource.data.owner == request.auth.uid
+                    && request.resource.data.data is string
+                    && request.resource.data.data.size() < 900000;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
     match /sharedCeremonies/{id} {
       allow get: if true;
       allow list: if false;

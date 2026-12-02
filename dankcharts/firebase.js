@@ -1024,6 +1024,47 @@ async function dcBackupRead(id) {
   }
 }
 
+/* ── Shared soundtracks (2026-12-02) ─────────────────────────────────────────
+   "Send it to friends" in the soundtrack slideshow's Share panel: a frozen copy
+   of one period's slideshow (the finished numbers and lists the slides are
+   drawn from, never the plays themselves) in a public collection, opened with
+   ?soundtrack=<id> (sfOpenShared in story.js). The slideshow data is stored
+   as one JSON string (`data`): Firestore can't hold arrays inside arrays, and
+   the top lists are exactly that. Same rules as the ceremonies: anyone can
+   read one by its id, only its owner can write or delete it.               */
+function _sharedSoundtrackRef(id) {
+  return _db.collection('sharedSoundtracks').doc(id);
+}
+async function dcShareSoundtrack(id, payload) {
+  if (!_currentUser) return null;
+  await _ensureDb();
+  const shareId = id || _newShareId();
+  try {
+    await _sharedSoundtrackRef(shareId).set({ ...payload, owner: _currentUser.uid, updatedAt: Date.now() });
+    return shareId;
+  } catch (err) {
+    console.warn('[dankcharts] Soundtrack share error:', err);
+    return null;
+  }
+}
+// Public read — works signed out. null = never existed or taken down.
+async function dcLoadSharedSoundtrack(id) {
+  await _ensureDb();
+  try {
+    const snap = await _sharedSoundtrackRef(id).get();
+    return snap.exists ? snap.data() : null;
+  } catch (err) {
+    console.warn('[dankcharts] Shared soundtrack load error:', err);
+    return null;
+  }
+}
+async function dcUnshareSoundtrack(id) {
+  if (!_currentUser || !id) return false;
+  await _ensureDb();
+  try { await _sharedSoundtrackRef(id).delete(); return true; }
+  catch (err) { console.warn('[dankcharts] Soundtrack unshare error:', err); return false; }
+}
+
 /* ── Shared ceremonies ──────────────────────────────────────────────────────
    A shared ceremony is a frozen copy of one year's awards, written to a public
    collection so a friend can watch it from a link without an account or any

@@ -1618,6 +1618,10 @@
       if (M.stall > STALL_S) { M.stall = 0; musicFail(a); }
     } else M.stall = 0;
   }
+  // A shared link starts from a tap on its loading screen: every player plays
+  // silence inside that tap (so the songs may play after it) and the song is
+  // picked again on the next frame
+  function musicTapStart() { musicUnlock(); M.cur = null; }
   // A tap on the story while the song should be playing but isn't (the phone
   // blocked it): start it from this tap, which phones always allow
   function musicNudge() {
@@ -1734,7 +1738,11 @@
     }
     L.shown += (st.f - L.shown) * Math.min(1, dt * 5);   // the bar glides instead of jumping
     const ready = st.f >= 0.999 && L.fonts;
-    if (L.skip || L.t > LOAD_MAX || (ready && L.shown > 0.97 && L.t > LOAD_MIN)) return true;
+    const done = L.t > LOAD_MAX || (ready && L.shown > 0.97 && L.t > LOAD_MIN);
+    if (L.skip || (done && !P.viewer)) return true;
+    // a shared link waits for a tap once it is ready: phones only allow sound
+    // after one, and a friend should hear the music from the first slide
+    const tapNow = P.viewer && done;
     const g = c.getContext('2d');
     g.setTransform(c.width / W, 0, 0, c.width / W, 0, 0); g.globalAlpha = 1; g.shadowColor = 'transparent';
     g.fillStyle = '#07090f'; g.fillRect(0, 0, W, H);
@@ -1749,8 +1757,17 @@
     const fw = Math.max(12, bw * clamp(L.shown));
     const pg = g.createLinearGradient(bx, 0, bx + bw, 0); pg.addColorStop(0, '#72bbff'); pg.addColorStop(1, '#b146ff');
     rr(g, bx, by, fw, 12, 6); g.fillStyle = pg; g.fill();
-    T(g, t(st.step).toUpperCase(), 540, 1370, { size: 28, w: 600, f: F.m, ls: '5px', align: 'center', a: ap(L.t, 0.4), c: 'rgba(255,255,255,.55)', maxW: 960, lines: 1 });
-    if (L.t > 4) T(g, t('sf_loading_skip'), 540, 1720, { size: 34, w: 500, f: F.s, align: 'center', a: ap(L.t, 4, 0.6) * 0.7, c: '#fff', maxW: 900, lines: 1 });
+    T(g, t(tapNow ? 'sf_loading_ready' : st.step).toUpperCase(), 540, 1370, { size: 28, w: 600, f: F.m, ls: '5px', align: 'center', a: ap(L.t, 0.4), c: 'rgba(255,255,255,.55)', maxW: 960, lines: 1 });
+    if (tapNow) {
+      // a play button that breathes, and the words under it
+      const pulse = RM ? 1 : 1 + Math.sin(L.t * 3) * 0.04;
+      g.save(); g.translate(540, 1560); g.scale(pulse, pulse);
+      g.beginPath(); g.arc(0, 0, 90, 0, 7); g.fillStyle = '#ffbb33'; g.fill();
+      g.beginPath(); g.moveTo(-26, -40); g.lineTo(44, 0); g.lineTo(-26, 40); g.closePath(); g.fillStyle = '#1a1203'; g.fill();
+      g.restore();
+      T(g, t('sf_tap_play'), 540, 1720, { size: 44, w: 700, f: F.s, align: 'center', c: '#fff', maxW: 900, lines: 1 });
+    }
+    else if (L.t > 4) T(g, t('sf_loading_skip'), 540, 1720, { size: 34, w: 500, f: F.s, align: 'center', a: ap(L.t, 4, 0.6) * 0.7, c: '#fff', maxW: 900, lines: 1 });
     return false;
   }
   function loadSkip() { if (P && P.loading) P.loading.skip = true; }
@@ -1803,7 +1820,7 @@
       if (!downOnFrame || e.target.closest('button')) return;
       downOnFrame = false; clearTimeout(timer);
       if (!P) return;
-      if (P.loading) { loadSkip(); musicNudge(); return; }   // a tap on the loading screen starts the story now (and its song, from this tap)
+      if (P.loading) { if (P.viewer) musicTapStart(); loadSkip(); musicNudge(); return; }   // a tap on the loading screen starts the story now (and its song, from this tap)
       musicNudge();   // any tap also starts a song the phone held back
       const wasHold = P.hold; P.hold = false; syncPaused();
       if (e.clientY - downY > 90 && Math.abs(e.clientX - downX) < 80) { sfClose(); return; }   // swipe down
@@ -1826,6 +1843,11 @@
     if (!P) return;
     // let a pop-up opened on top (the playlist picker) keep its keys
     if (e.target && e.target.closest && !e.target.closest('#sfStory') && e.target !== document.body) return;
+    // Keys meant for the story stop here: the chart pages behind it have their
+    // own shortcuts (arrows = previous/next week, 1–9 = tabs), and pressing →
+    // through the slides also moved the charts and set off a guide challenge
+    // (2026-12-02). Typing in the story's own boxes still reaches them.
+    if (!(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) e.stopPropagation();
     // the top-songs playlist sheet: Esc closes it, Tab stays inside, typing is left alone
     const pl = document.querySelector('#sfStory .sf-pl');
     if (pl && !pl.hidden) {
@@ -1863,7 +1885,7 @@
     }
     if (e.key === 'Escape') { e.preventDefault(); sfClose(); }
     // loading screen: → or Space starts the story now instead of skipping a slide
-    else if (P.loading && (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); loadSkip(); }
+    else if (P.loading && (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); if (P.viewer) musicTapStart(); loadSkip(); }
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
     else if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); togglePlay(); }
@@ -1981,18 +2003,25 @@
   function sfOpen() {
     const D = sfBuildData();
     if (!D) return;
+    sfStart(D, false);
+  }
+  // viewer = a friend watching a shared link (sfOpenShared): no Share panel, no
+  // playlist buttons, "Tap to play" before it starts, an end screen after it
+  function sfStart(D, viewer) {
     RM = reduced();
     sfWantPics(D);
     const ov = el();
     // lite / q / ms / n: the phone speed-ups (frameLoop, sizeCanvas)
     P = { D, slides: sfBuildSlides(D), i: 0, t: 0, playing: true, hold: false, last: 0, raf: 0, lastFocus: document.activeElement,
-          lite: coarse(), q: 1, ms: 0, n: 0 };
+          lite: coarse(), q: 1, ms: 0, n: 0, viewer: !!viewer };
+    ov.classList.toggle('sf-viewer', !!viewer);
+    ov.querySelector('.sf-end')?.remove();
     ov.querySelector('[data-sf="close"]').innerHTML = ICO.close;
     ov.querySelector('[data-sf="share"]').innerHTML = ICO.share + '<span>' + esc(t('sf_share')) + '</span>';
     ov.querySelector('[data-sf="close"]').setAttribute('aria-label', t('set_close'));
     ov.hidden = false;
     document.body.classList.add('sf-open');
-    document.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);   // capture: ahead of the page's own shortcuts (see onKey)
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('resize', sizeCanvas);
     musicStart();
@@ -2004,12 +2033,14 @@
     P.raf = requestAnimationFrame(frameLoop);
   }
   function sfClose() {
+    // a shared link has nothing behind the story: show the end screen instead
+    if (P && P.viewer) { sfViewerEnd(); return; }
     if (document.querySelector('#sfStory .sf-share:not([hidden])')) sfShareClose();
     sfTopPlClose();
     const ov = document.getElementById('sfStory');
     if (ov) ov.hidden = true;
     document.body.classList.remove('sf-open');
-    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('keydown', onKey, true);
     document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('resize', sizeCanvas);
     const back = P && P.lastFocus;
@@ -2022,6 +2053,7 @@
   // Language changed while the story is open: rebuild the words, keep the track
   function sfOnLanguageChange() {
     if (!P) return;
+    if (P.viewer) { const i = P.i; P.slides = sfBuildSlides(P.D); P.i = Math.min(i, P.slides.length - 1); sync(); syncPaused(); return; }   // a shared copy: no plays to rebuild from
     const i = P.i, tt = P.t, D = sfBuildData();
     if (!D) { sfClose(); return; }
     P.D = D; P.slides = sfBuildSlides(D); P.i = Math.min(i, P.slides.length - 1); P.t = tt;
@@ -2264,6 +2296,13 @@
           </div>
           <input type="text" class="sf-title-in" maxlength="60" placeholder="${esc(t('sf_title_own_ph'))}" value="${esc(D.titleCustom)}" aria-label="${esc(t('sf_title_own'))}" hidden>
         </div>
+        <!-- Send it to friends (2026-12-02): a link that plays this slideshow,
+             with its music, for anyone (linkRender / linkMake) -->
+        <section class="sf-link">
+          <b>${esc(t('sf_link_title'))}</b>
+          <span>${esc(t('sf_link_hint'))}</span>
+          <div class="sf-link-body"></div>
+        </section>
         <!-- The slides in the video (in order), then the ones left out.
              Tiles are dragged between and within the two (dragPlace). -->
         <section class="sf-sh-sec" data-sec="on">
@@ -2345,7 +2384,7 @@
       </div>`;
     p.hidden = false;
     p.querySelector('[data-sh="close"]').focus();
-    drawThumbs(); syncLen(); syncTitle();
+    drawThumbs(); syncLen(); syncTitle(); linkRender();
     const tin = p.querySelector('.sf-title-in');
     tin.addEventListener('input', () => setTitle('custom', tin.value));
     tin.addEventListener('keydown', e => e.stopPropagation());   // typing never moves the story
@@ -2469,6 +2508,14 @@
       if (S.slideFile) shareFiles([S.slideFile], b);
       else { b.disabled = true; prepSlide(P.slides[P.i]).then(() => { b.disabled = false; if (canShareFiles()) b.textContent = t('sf_tap_to_share'); else shareFiles([S.slideFile], b); }); }
     }
+    else if (k === 'linkin') { if (typeof dcSignIn === 'function') Promise.resolve(dcSignIn()).then(() => linkRender(), () => linkRender()); }
+    else if (k === 'linkmake') linkMake();
+    else if (k === 'linkcopy') {
+      const url = linkUrl(linkId()), done = () => { b.textContent = t('sf_copied'); setTimeout(() => { b.textContent = t('sf_copy'); }, 1800); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => {});
+    }
+    else if (k === 'linkshare') navigator.share({ title: P.D.film.title, text: t('sf_link_share_text'), url: linkUrl(linkId()) }).catch(() => {});
+    else if (k === 'linkstop') linkStop();
     else if (k === 'cliplen') {
       if (S.job && S.job.clipBtn) return;   // not while clips are being made
       S.clipLen = +b.dataset.v;
@@ -2500,6 +2547,110 @@
       prepImages().then(files => { S.imgFiles = files; b.disabled = false;
         if (canShareFiles(files)) b.textContent = t('sf_tap_to_share'); else { b.textContent = t('sf_save_images'); shareFiles(files, b, true); } });
     }
+  }
+
+  /* -- Send it to friends (2026-12-02, the user's ask) -------------------
+     A link to this slideshow that friends open on the site, no account
+     needed, and watch with its music (the same song previews the app plays).
+     Saved as a frozen copy of P.D (the finished numbers and lists the slides
+     are drawn from, never the plays) in Firestore sharedSoundtracks (see
+     firebase.js; rules in firestore.rules, pasted into the console by hand).
+     Making one needs Google sign-in, so only its maker can update or remove
+     it. The link id is kept per period on this device (dc_sf_link_*). */
+  const linkKey = () => 'dc_sf_link_' + P.D.id + '_' + P.D.label;
+  const linkId = () => { try { return localStorage.getItem(linkKey()) || ''; } catch (e) { return ''; } };
+  const linkUrl = id => `${location.origin}${location.pathname}?soundtrack=${encodeURIComponent(id)}`;
+  function linkRender(note) {
+    const box = document.querySelector('#sfStory .sf-link-body'); if (!box || !P) return;
+    const noteH = note ? `<p class="sf-link-note">${esc(note)}</p>` : '';
+    if (S.linkBusy) { box.innerHTML = `<p class="sf-link-note">${esc(t('sf_link_saving'))}</p>`; return; }
+    const signed = typeof dcIsSignedIn === 'function' && dcIsSignedIn(), id = linkId();
+    if (!signed) box.innerHTML = `<button type="button" class="sf-btn sf-btn-main" data-sh="linkin">${esc(t('sf_link_signin'))}</button>${noteH}`;
+    else if (!id) box.innerHTML = `<button type="button" class="sf-btn sf-btn-main" data-sh="linkmake">${esc(t('sf_link_make'))}</button>${noteH}`;
+    else box.innerHTML = `
+      <div class="sf-sh-row"><code class="sf-link-url">${esc(linkUrl(id))}</code><button type="button" class="sf-btn" data-sh="linkcopy">${esc(t('sf_copy'))}</button></div>
+      <div class="sf-sh-row sf-link-acts">
+        ${navigator.share ? `<button type="button" class="sf-btn sf-btn-main" data-sh="linkshare">${esc(t('sf_link_send'))}</button>` : ''}
+        <button type="button" class="sf-btn" data-sh="linkmake">${esc(t('sf_link_update'))}</button>
+        <button type="button" class="sf-btn sf-link-stop" data-sh="linkstop">${esc(t('sf_link_stop'))}</button>
+      </div>
+      <span>${esc(t('sf_link_live'))}</span>${noteH}`;
+  }
+  // Create the link, or refresh the one already sent (same id, same address)
+  async function linkMake() {
+    if (S.linkBusy || !P || typeof dcShareSoundtrack !== 'function') return;
+    S.linkBusy = true; linkRender();
+    let id = null;
+    try {
+      const D = JSON.parse(JSON.stringify(P.D));
+      // allSongs (every song of the period) only feeds the music picks and the
+      // playlist button, which a friend doesn't get: the top 500 is plenty
+      D.allSongs = (D.allSongs || []).slice(0, 500);
+      let data = JSON.stringify(D);
+      if (data.length > 850000) { D.allSongs = D.allSongs.slice(0, 100); data = JSON.stringify(D); }
+      id = await dcShareSoundtrack(linkId() || null, { v: 1, data, lang: loc(), title: (D.film && D.film.title) || '', label: D.label || '', name: D.name || '' });
+    } catch (e) { console.warn('soundtrack link', e); }
+    S.linkBusy = false;
+    if (!id) { linkRender(t('sf_link_err')); return; }
+    const isNew = id !== linkId();
+    try { localStorage.setItem(linkKey(), id); } catch (e) {}
+    linkRender(isNew ? t('sf_link_made') : t('sf_link_updated'));
+  }
+  // Taking it down deletes the copy: everyone who has the link loses it
+  function linkStop() {
+    const id = linkId(); if (!id || S.linkBusy) return;
+    const go = async () => {
+      S.linkBusy = true; linkRender();
+      const ok = typeof dcUnshareSoundtrack === 'function' && await dcUnshareSoundtrack(id);
+      S.linkBusy = false;
+      if (ok) { try { localStorage.removeItem(linkKey()); } catch (e) {} }
+      linkRender(ok ? t('sf_link_stopped') : t('sf_link_err'));
+    };
+    // the site's own warning window, never the browser's confirm()
+    if (typeof window.dcConfirmBox === 'function') window.dcConfirmBox(t('sf_link_stop_title'), t('sf_link_stop_text'), t('sf_link_stop'), go); else go();
+  }
+
+  /* -- Watching a shared link ---------------------------------------------
+     dankcharts.fm/?soundtrack=<id> (app.js boot, instead of the normal
+     start): load the copy, then the usual loading screen, "Tap to play",
+     the slideshow, and at the end (or on the close button) the end screen. */
+  async function sfOpenShared(id) {
+    const ov = el(); ov.hidden = false; document.body.classList.add('sf-open');
+    ov.classList.add('sf-viewer');
+    const w = document.createElement('div'); w.className = 'sf-wait';
+    w.innerHTML = `${typeof dcLogoSpinner === 'function' ? dcLogoSpinner(44) : ''}<p>${esc(t('sf_view_loading'))}</p>`;
+    ov.appendChild(w);
+    const snap = /^[A-Za-z0-9]{6,40}$/.test(id) && typeof dcLoadSharedSoundtrack === 'function' ? await dcLoadSharedSoundtrack(id) : null;
+    let D = null; try { D = snap && typeof snap.data === 'string' ? JSON.parse(snap.data) : null; } catch (e) {}
+    if (!D || !Array.isArray(D.topSongs) || !D.topSongs.length || !D.film) {
+      w.innerHTML = `<p>${esc(t('sf_view_gone'))}</p><a class="sf-btn sf-btn-main" href="${esc(location.pathname)}">${esc(t('sf_view_site'))}</a>`;
+      return;
+    }
+    w.remove();
+    document.title = `${D.film.title} · ${D.label} · dankcharts.fm`;
+    sfStart(D, true);
+  }
+  function sfViewerEnd() {
+    const ov = document.getElementById('sfStory'); if (!ov || !P) return;
+    P.playing = false; P.loading = null; ov.classList.remove('sf-loading');
+    for (const x of ['a', 'b', 'n']) if (M[x] && !M[x].paused) M[x].pause();
+    let end = ov.querySelector('.sf-end');
+    if (!end) { end = document.createElement('div'); end.className = 'sf-end'; ov.appendChild(end); }
+    const D = P.D;
+    end.innerHTML = `<div class="sf-end-in">
+        <p class="sf-end-k">${esc(D.label)}</p>
+        <h2>${esc(D.film.title)}</h2>
+        ${D.name ? `<p class="sf-end-by">${esc(t('sf_view_by', { n: D.name }))}</p>` : ''}
+        <button type="button" class="sf-btn sf-btn-main" data-end="again">${esc(t('sf_view_again'))}</button>
+        <a class="sf-btn" href="${esc(location.pathname)}">${esc(t('sf_view_own'))}</a>
+      </div>`;
+    end.querySelector('[data-end="again"]').addEventListener('click', () => {
+      end.remove();
+      musicTapStart();   // inside this tap, so the music may start again
+      P.playing = true; go(0); syncPaused();
+    });
+    syncPaused(); ov.querySelector('.sf-paused').hidden = true;
+    end.querySelector('[data-end="again"]').focus();
   }
 
   // A new film title: saved for the period, every track that shows it redrawn
@@ -2837,6 +2988,7 @@
   try { new MutationObserver(() => sfSeasonRender()).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) {}
 
   window.sfOpen = sfOpen;
+  window.sfOpenShared = sfOpenShared;   // app.js boot: ?soundtrack=<id>
   // The Soundtrack page's Share menu → "The slideshow": open the story with
   // its Share panel already up (video or the slides as pictures)
   window.sfOpenShare = function () { sfOpen(); if (P) { P.loading = null; document.getElementById('sfStory').classList.remove('sf-loading'); sfShareOpen(); } };   // straight to Share: no loading screen (the panel waits for the pictures itself)

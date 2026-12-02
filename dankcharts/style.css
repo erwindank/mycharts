@@ -35741,6 +35741,28 @@ body.sf-open { overflow: hidden; }
 .sf-vid-note { margin: 0; color: #a9b6c9; font-size: 0.85rem; }
 .sf-music { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: #0c1320; border: 1px solid #22324a; font-size: 0.85rem; color: #a9b6c9; }
 .sf-music b { color: #fff; }
+/* Send it to friends (story.js linkRender): the link box in the Share panel */
+.sf-link { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: #0c1320; border: 1px solid #22324a; font-size: 0.85rem; color: #a9b6c9; }
+.sf-link b { color: #fff; font-size: 0.95rem; }
+.sf-link-body { display: grid; gap: 8px; }
+.sf-link-body > .sf-btn { justify-self: start; }
+.sf-link-url { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; background: #1a2638; color: #fff; font-family: var(--font-mono, monospace); overflow-wrap: anywhere; user-select: all; }
+.sf-link-acts { flex-wrap: wrap; }
+.sf-link-stop { color: #ff8a8a; }
+.sf-link-note { margin: 0; color: #ffbb33; font-weight: 600; }
+/* A friend watching a shared link: no Share panel, no playlist buttons */
+.sf-story.sf-viewer [data-sf="share"], .sf-story.sf-viewer [data-sf="act"] { display: none; }
+/* the copy loading, or a link that no longer works */
+.sf-wait { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; color: #fff; background: #07090f; font-size: 1rem; }
+.sf-wait p { margin: 0; max-width: 32ch; }
+.sf-wait .dc-logo-load { height: 44px; }
+/* the end of a shared slideshow: watch again, or make your own */
+.sf-end { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 24px; background: rgba(5, 6, 8, 0.86); }
+.sf-end-in { display: grid; gap: 12px; justify-items: center; text-align: center; color: #fff; max-width: 360px; }
+.sf-end-in h2 { margin: 0; font-size: 1.8rem; line-height: 1.1; }
+.sf-end-k { margin: 0; font: 600 0.75rem var(--font-mono, monospace); letter-spacing: 0.14em; text-transform: uppercase; color: #a9b6c9; }
+.sf-end-by { margin: 0 0 8px; color: #a9b6c9; }
+.sf-end-in .sf-btn { width: 100%; text-align: center; text-decoration: none; }
 .sf-music code { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; background: #1a2638; color: #fff; font-family: var(--font-mono, monospace); overflow-wrap: anywhere; user-select: all; }
 /* A song for each slide: a fold-out list, numbered like the saved pictures */
 .sf-music-each { margin-top: 4px; border-top: 1px solid #22324a; padding-top: 8px; }

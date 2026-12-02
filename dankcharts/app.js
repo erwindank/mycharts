@@ -11293,6 +11293,14 @@ window.addEventListener('load', async () => {
   // landing screen, no charts. Checked first so neither ever flashes up.
   const sharedCeremony = new URLSearchParams(location.search).get(CER_SHARE_PARAM);
   if (sharedCeremony) { openSharedCeremony(sharedCeremony); return; }
+  // A shared soundtrack slideshow link (story.js "Send it to friends", 2026-12-02):
+  // the slideshow with its music and nothing else, no account needed
+  const sharedSoundtrack = new URLSearchParams(location.search).get('soundtrack');
+  if (sharedSoundtrack && typeof sfOpenShared === 'function') {
+    window.dcCeremonyViewer = true;   // firebase.js skips its background sync for this visit
+    sfOpenShared(sharedSoundtrack);
+    return;
+  }
 
   updateMastheadDynamic();
   updateLfmAuthStatus();
