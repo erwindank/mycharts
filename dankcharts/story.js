@@ -1189,6 +1189,10 @@
     const pool = fresh.length ? fresh : top10, ip = pool[hash('intro|' + D.label) % pool.length];   // same pick on every rebuild
     const intro = S.find(x => x.id === 'intro');
     if (intro && ip) intro.song = [ip.title, ip.artist, ip.album];
+    // ...and the cover collage right after it keeps that same song going, so the
+    // opening plays as one piece (2026-12-01, the user's ask)
+    const poster = S.find(x => x.id === 'poster');
+    if (poster && intro && intro.song) poster.song = intro.song;
 
     return S;
   }
