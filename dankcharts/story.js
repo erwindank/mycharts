@@ -1460,6 +1460,7 @@
   const MUSIC_KEY = 'dc_sf_music';
   const MAX_VOL = 0.8, FADE = 0.7;                       // loudest level, seconds for a full fade
   const _prev = new Map();                               // song key → preview url | null (none) | Promise (looking)
+  const _takes = new Map();                              // song key → the other preview urls found, best first (musicErr)
   const M = { on: true, a: null, b: null, cur: null };   // a = the song playing, b = the one fading out
   // a short silent WAV: played straight from the tap that opened the story, so
   // Safari lets these audio elements play later, after the slow lookups
@@ -1504,7 +1505,12 @@
       const s = _lookQ.shift(), k = songK(s);
       _lookN++;
       const pr = _ceremonyPreviewTakes({ title: s[0], artist: s[1], album: s[2] || '' }, 'song')
-        .then(takes => { _prev.set(k, takes && takes[0] && takes[0].url || null); })
+        .then(takes => {
+          // the best take plays; the others wait in _takes in case its file won't load (musicErr)
+          const urls = (takes || []).map(x => x && x.url).filter(Boolean);
+          _takes.set(k, urls.slice(1));
+          _prev.set(k, urls[0] || null);
+        })
         .catch(() => { _prev.set(k, null); })
         .finally(() => { _lookN--; lookNext(); });
       _prev.set(k, pr);
@@ -1545,10 +1551,23 @@
   function musicUnlock() {
     // a, b: the two that cross-fade; n: the next slide's song, loading ahead
     for (const x of ['a', 'b', 'n']) {
-      if (!M[x]) { M[x] = new Audio(); M[x].preload = 'auto'; M[x].setAttribute('playsinline', ''); }
+      if (!M[x]) { M[x] = new Audio(); M[x].preload = 'auto'; M[x].setAttribute('playsinline', ''); M[x].addEventListener('error', musicErr); }
       M[x].dataset.k = '';
       M[x].src = SILENT; M[x].volume = 0; M[x].play().catch(() => {});
     }
+  }
+  // A song's file would not load (2026-12-01: the month-by-month screen stayed
+  // silent on a Xiaomi 15 — a preview link that no longer works, or a file the
+  // phone won't play). Try the next take found for that song; none left → the
+  // song counts as "no preview", so musicWant falls back to the song before it
+  // instead of leaving the screen silent.
+  function musicErr(e) {
+    const el = e.target, k = el.dataset.k;
+    if (!k || !/^https?:/.test(el.src || '')) return;   // the silent unlock sound or a cleared player: nothing to fix
+    const rest = _takes.get(k) || [];
+    _prev.set(k, rest.shift() || null);
+    el.dataset.k = '';
+    if (M.cur === k) M.cur = null;   // musicTick picks again on the next frame
   }
   // A tap on the story while the song should be playing but isn't (the phone
   // blocked it): start it from this tap, which phones always allow
