@@ -34,6 +34,11 @@
   };
   const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   let RM = reduced();
+  // LITE = the in-app player on a phone (or any screen that can't keep up):
+  // blurred drop shadows are skipped. A blur on every album cover, every
+  // frame, was the main reason the story crawled on phones (2026-12-01).
+  // Only the player turns it on, around its own draw; the video stays full.
+  let LITE = false;
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const eo = x => 1 - Math.pow(1 - x, 3);
   const eb = x => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }; // a small overshoot
@@ -457,7 +462,7 @@
     const im = picOf(key);
     const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, m = Math.min(iw, ih);
     g.save(); g.globalAlpha *= (o.a == null ? 1 : o.a);
-    if (o.shadow !== false) { g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = s * 0.12; g.shadowOffsetY = s * 0.04; }
+    if (o.shadow !== false && !LITE) { g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = s * 0.12; g.shadowOffsetY = s * 0.04; }
     g.beginPath();
     if (o.round) g.arc(x + s / 2, y + s / 2, s / 2, 0, 7); else rr(g, x, y, s, s, s * 0.04);
     g.fillStyle = '#000'; g.fill(); g.shadowColor = 'transparent'; g.clip();
@@ -529,7 +534,22 @@
     ['#25081f', '#6c1a5a', '#ff6ad5'], ['#1e0e05', '#7a3410', '#ff8a3c'],
   ];
   // background: deep gradient + three soft colour blobs drifting with time
+  // LITE (phones): the soft background and the vignette are drawn on a small
+  // side canvas (1/5 size) and stretched over the frame. They are only smooth
+  // colour washes, so they look the same, and four full-screen gradient fills
+  // a frame were the biggest cost on phones (2026-12-01).
+  const SMALL = 5;
+  let _bgc = null, _vgc = null;
+  function smallCv() { const c = document.createElement('canvas'); c.width = W / SMALL; c.height = H / SMALL; return c; }
   function bg(g, t, pal) {
+    if (LITE) {
+      if (!_bgc) _bgc = smallCv();
+      const s = _bgc.getContext('2d');
+      s.setTransform(1 / SMALL, 0, 0, 1 / SMALL, 0, 0);
+      LITE = false; bg(s, t, pal); LITE = true;   // the full drawing, just into the small canvas
+      g.drawImage(_bgc, 0, 0, W, H);
+      return;
+    }
     const gr = g.createLinearGradient(0, 0, W * 0.4, H);
     gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[1]);
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -542,6 +562,12 @@
     });
   }
   function vignette(g) {
+    if (LITE) {
+      // never changes: drawn once small, then stretched every frame
+      if (!_vgc) { _vgc = smallCv(); const s = _vgc.getContext('2d'); s.setTransform(1 / SMALL, 0, 0, 1 / SMALL, 0, 0); LITE = false; vignette(s); LITE = true; }
+      g.drawImage(_vgc, 0, 0, W, H);
+      return;
+    }
     const v = g.createRadialGradient(540, 960, 500, 540, 960, 1250);
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
     g.fillStyle = v; g.fillRect(0, 0, W, H);
@@ -552,7 +578,9 @@
     g.save(); g.fillStyle = '#fff';
     let seed = Math.floor(t * 24) * 9301 + 49297;
     const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    for (let i = 0; i < 260; i++) { g.globalAlpha = 0.03 + rnd() * 0.05; g.fillRect(rnd() * W, rnd() * H, 3, 3); }
+    // LITE (phones): 70 bigger specks instead of 260, same feel, far fewer calls
+    const n = LITE ? 70 : 260, sz = LITE ? 4 : 3;
+    for (let i = 0; i < n; i++) { g.globalAlpha = 0.03 + rnd() * 0.05; g.fillRect(rnd() * W, rnd() * H, sz, sz); }
     g.restore();
   }
   // text with word wrap; returns the y under the last line
@@ -591,7 +619,7 @@
     // 2026-12-01: shinier so it reads as vinyl at a glance — drop shadow,
     // clearer grooves, a fixed light shine, glossy rim, label edge + spindle hole
     g.save(); g.translate(cx, cy);
-    g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = r * 0.18; g.shadowOffsetY = r * 0.05;
+    g.save(); if (!LITE) { g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = r * 0.18; g.shadowOffsetY = r * 0.05; }
     g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = '#0b0b0e'; g.fill(); g.restore();
     g.save(); g.rotate(RM ? 0 : t * 2.2);
     const body = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r);
@@ -1087,8 +1115,14 @@
         // drawn on a side canvas first, then faded out at both sides and the
         // bottom with a mask, so tiles melt in and out with no hard edges
         const main = g;
-        if (!sfPlaqueCv) { sfPlaqueCv = document.createElement('canvas'); sfPlaqueCv.width = W; sfPlaqueCv.height = H; }
-        g = sfPlaqueCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+        // Only the strip the rows sit in (y 1360–1860), not the whole 1080×1920
+        // frame: a full-size side canvas cleared, masked and copied every frame
+        // made this the slowest screen by far. Phones (LITE) draw it at half size.
+        const PY = 1360, PH = 500, pk = LITE ? 0.5 : 1;
+        if (!sfPlaqueCv) sfPlaqueCv = document.createElement('canvas');
+        if (sfPlaqueCv.width !== W * pk) { sfPlaqueCv.width = W * pk; sfPlaqueCv.height = PH * pk; }
+        g = sfPlaqueCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, sfPlaqueCv.width, sfPlaqueCv.height);
+        g.setTransform(pk, 0, 0, pk, 0, -PY * pk);   // frame coordinates below still work as before
         const ca = ap(tt, 1.0, 0.8), size = 118, cols = Math.ceil(W / size) + 2, span = cols * size;
         const ROWS = [{ y: 1680, solid: 1, speed: 55 }, { y: 1560, solid: 0.6, speed: 70 }, { y: 1455, solid: 0.25, speed: 88 }];
         ROWS.forEach((row, ri) => {
@@ -1112,12 +1146,12 @@
         g.globalCompositeOperation = 'destination-in';
         const hx = g.createLinearGradient(0, 0, W, 0);
         hx.addColorStop(0, 'rgba(0,0,0,0)'); hx.addColorStop(0.14, '#000'); hx.addColorStop(0.86, '#000'); hx.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = hx; g.fillRect(0, 0, W, H);
+        g.fillStyle = hx; g.fillRect(0, PY, W, PH);
         const vy = g.createLinearGradient(0, 1740, 0, 1850);
         vy.addColorStop(0, '#000'); vy.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = vy; g.fillRect(0, 0, W, H);
+        g.fillStyle = vy; g.fillRect(0, PY, W, PH);
         g.globalCompositeOperation = 'source-over';
-        g = main; g.drawImage(sfPlaqueCv, 0, 0);
+        g = main; g.drawImage(sfPlaqueCv, 0, PY, W, PH);
       }
     });
 
@@ -1190,7 +1224,7 @@
       g.save(); g.globalAlpha = ap(tt, 0.1, 0.7);
       record(g, 360 + 260 * ap(tt, 0.5, 0.8), 640, 250, tt, kTs);
       const sx = 110, sy = 390, ss = 500;
-      g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 50; rr(g, sx, sy, ss, ss, 12); g.fillStyle = '#111'; g.fill(); g.restore();
+      g.save(); if (!LITE) { g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 50; } rr(g, sx, sy, ss, ss, 12); g.fillStyle = '#111'; g.fill(); g.restore();
       const four = (D.topAlbums.length >= 4 ? D.topAlbums.map(r => picKey('a', r[0], r[1])) : D.topSongs.map(r => picKey('s', r[0], r[1]))).slice(0, 4);
       four.forEach((k, i) => cover(g, k, sx + (i % 2) * ss / 2, sy + Math.floor(i / 2) * ss / 2, ss / 2, { shadow: false }));
       g.save(); rr(g, sx, sy, ss, ss, 12); g.clip();
@@ -1417,7 +1451,18 @@
   const M = { on: true, a: null, b: null, cur: null };   // a = the song playing, b = the one fading out
   // a short silent WAV: played straight from the tap that opened the story, so
   // Safari lets these audio elements play later, after the slow lookups
-  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  // 0.1 s of real silence: the old one had no sound in it at all, and some
+  // phones refuse to "play" an empty file, so the unlock never happened
+  const SILENT = (() => {
+    const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+    const s4 = (o, s) => { for (let i = 0; i < 4; i++) b[o + i] = s.charCodeAt(i); };
+    s4(0, 'RIFF'); v.setUint32(4, 36 + n, true); s4(8, 'WAVE'); s4(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    s4(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);   // 8-bit silence = 128
+    let s = ''; for (const x of b) s += String.fromCharCode(x);
+    return 'data:audio/wav;base64,' + btoa(s);
+  })();
   const songK = s => (s[0] + '|' + s[1]).toLowerCase();
   // iPhone / iPad Safari ignore .volume set from code (it stays 1), so fades
   // can't work there: songs then switch straight over and pause outright
@@ -1480,15 +1525,30 @@
     }
     return null;                                          // nothing has a preview: silence
   }
-  function musicStart() {
-    try { M.on = localStorage.getItem(MUSIC_KEY) !== '0'; } catch (e) {}
-    M.cur = null;
+  // Makes the three players and "plays" silence on each. Phones (iPhone most of
+  // all) only let an audio element play later if it first played straight from
+  // a tap, so this has to run INSIDE the tap. sfPlayPeriod (season banner,
+  // notices) opens the story 450 ms after the tap, so it calls this right away
+  // (window.sfMusicUnlock) — before 2026-12-01 the music never started from there.
+  function musicUnlock() {
     // a, b: the two that cross-fade; n: the next slide's song, loading ahead
     for (const x of ['a', 'b', 'n']) {
       if (!M[x]) { M[x] = new Audio(); M[x].preload = 'auto'; M[x].setAttribute('playsinline', ''); }
       M[x].dataset.k = '';
       M[x].src = SILENT; M[x].volume = 0; M[x].play().catch(() => {});
     }
+  }
+  // A tap on the story while the song should be playing but isn't (the phone
+  // blocked it): start it from this tap, which phones always allow
+  function musicNudge() {
+    if (!P || !M.a || !M.cur || !M.on || !P.playing || !M.a.paused) return;
+    if (!CAN_FADE) M.a.volume = MAX_VOL;
+    M.a.play().catch(() => {});
+  }
+  function musicStart() {
+    try { M.on = localStorage.getItem(MUSIC_KEY) !== '0'; } catch (e) {}
+    M.cur = null;
+    musicUnlock();
     // look up every song in the story, in the background and in slide order,
     // so changes are quick (lookNext keeps it to two at a time)
     const seen = new Set();
@@ -1589,6 +1649,7 @@
       if (!downOnFrame || e.target.closest('button')) return;
       downOnFrame = false; clearTimeout(timer);
       if (!P) return;
+      musicNudge();   // any tap also starts a song the phone held back
       const wasHold = P.hold; P.hold = false; syncPaused();
       if (e.clientY - downY > 90 && Math.abs(e.clientX - downX) < 80) { sfClose(); return; }   // swipe down
       if (wasHold) return;
@@ -1659,7 +1720,20 @@
   }
   // Hidden (phone locked, another app): the story pauses. Frames stop in the
   // background, so the music fade never runs there: stop the songs right here.
+  // Keep the screen on while the story is open (2026-12-01, the user's ask),
+  // the same Screen Wake Lock the video player uses (_ytWakeLock in app.js).
+  // The phone drops the lock whenever the page is hidden, so onVis asks again
+  // on the way back. Refused (battery saver, old browser) = the phone sleeps as before.
+  let _wake = null;
+  async function wakeOn() {
+    if (_wake || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    try { _wake = await navigator.wakeLock.request('screen'); _wake.addEventListener('release', () => { _wake = null; }); }
+    catch (e) { _wake = null; }
+    if (!P && _wake) wakeOff();   // closed while the request was still pending
+  }
+  function wakeOff() { const l = _wake; _wake = null; if (l) l.release().catch(() => {}); }
   function onVis() {
+    if (!document.hidden && P) { wakeOn(); return; }
     if (!document.hidden || !P) return;
     if (P.playing) { P.playing = false; syncPaused(); }
     for (const x of ['a', 'b']) if (M[x] && !M[x].paused) { M[x].pause(); if (CAN_FADE) M[x].volume = 0; }
@@ -1697,14 +1771,19 @@
   function sizeCanvas() {
     const ov = document.getElementById('sfStory'); if (!ov) return;
     const c = ov.querySelector('.sf-canvas'), r = c.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // Phones draw at most 1.5× their screen pixels (2× = four times the work of
+    // 1×, and the story crawled); P.q then lowers it further while frames stay
+    // slow (see frameLoop). The canvas is scaled up by CSS, so it stays sharp enough.
+    const dpr = Math.min(coarse() ? 1.5 : 2, window.devicePixelRatio || 1) * (P ? P.q : 1);
     // the frame is fitted whole (object-fit: contain), so its drawn height is the smaller of the two
     const h = Math.round(Math.min(H, Math.max(320, Math.min(r.height, r.width * H / W) * dpr)));
     if (c.height !== h) { c.height = h; c.width = Math.round(h * W / H); }
   }
   function frameLoop(now) {
     if (!P) return;
-    const dt = P.last ? Math.min(0.1, (now - P.last) / 1000) : 0; P.last = now;
+    // dt up to 0.25 s: with the old 0.1 s cap a phone drawing 5 frames a second
+    // lost half of every second, so the whole story ran in slow motion
+    const dt = P.last ? Math.min(0.25, (now - P.last) / 1000) : 0; P.last = now;
     const s = P.slides[P.i];
     if (P.playing && !P.hold) { P.t += dt * RATE; if (P.t >= dur(s)) next(); }
     if (!P) return;
@@ -1714,7 +1793,18 @@
     if (!P) return;
     const ov = document.getElementById('sfStory'), c = ov.querySelector('.sf-canvas');
     if (P.shown !== P.i) { P.shown = P.i; sync(); }   // the buttons and the line on top follow the track
+    const d0 = performance.now();
+    LITE = P.lite;
     drawSlide(c.getContext('2d'), P.slides[P.i], P.t, c.width / W);
+    LITE = false;
+    // Too slow to look smooth (a frame over ~28 ms, averaged)? First drop the
+    // blurred shadows, then make the canvas smaller step by step (down to 55 %).
+    P.ms = P.ms ? P.ms * 0.9 + (performance.now() - d0) * 0.1 : performance.now() - d0;
+    if (++P.n > 20 && P.ms > 28) {
+      P.n = 0; P.ms = 0;
+      if (!P.lite) P.lite = true;
+      else if (P.q > 0.55) { P.q = Math.max(0.55, P.q * 0.8); sizeCanvas(); }
+    }
     ov.querySelectorAll('.sf-bars i b').forEach((b, k) => { b.style.transform = `scaleX(${k < P.i ? 1 : k > P.i ? 0 : clamp(P.t / dur(P.slides[P.i]))})`; });
     P.raf = requestAnimationFrame(frameLoop);
   }
@@ -1725,7 +1815,9 @@
     RM = reduced();
     sfWantPics(D);
     const ov = el();
-    P = { D, slides: sfBuildSlides(D), i: 0, t: 0, playing: true, hold: false, last: 0, raf: 0, lastFocus: document.activeElement };
+    // lite / q / ms / n: the phone speed-ups (frameLoop, sizeCanvas)
+    P = { D, slides: sfBuildSlides(D), i: 0, t: 0, playing: true, hold: false, last: 0, raf: 0, lastFocus: document.activeElement,
+          lite: coarse(), q: 1, ms: 0, n: 0 };
     ov.querySelector('[data-sf="close"]').innerHTML = ICO.close;
     ov.querySelector('[data-sf="share"]').innerHTML = ICO.share + '<span>' + esc(t('sf_share')) + '</span>';
     ov.querySelector('[data-sf="close"]').setAttribute('aria-label', t('set_close'));
@@ -1735,6 +1827,7 @@
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('resize', sizeCanvas);
     musicStart();
+    wakeOn();   // no screen sleep while the story plays
     sizeCanvas(); sync(); syncPaused();
     ov.querySelector('[data-sf="close"]').focus();
     P.raf = requestAnimationFrame(frameLoop);
@@ -1751,6 +1844,7 @@
     const back = P && P.lastFocus;
     if (P) cancelAnimationFrame(P.raf);
     musicStop();
+    wakeOff();
     P = null;
     if (back && back.focus) back.focus();
   }
@@ -2478,6 +2572,7 @@
   }
   // Open Your Soundtrack on a year (or a month) and play its film
   function sfPlayPeriod(y, m) {
+    musicUnlock();   // still inside the tap: lets the songs play once the story opens
     if (m) stOpenMonth(y + '-' + String(m).padStart(2, '0')); else stOpenYear(String(y));
     // the page draws first (the film reads its facts); then the film
     setTimeout(() => { if (typeof stStoryOpen === 'function') stStoryOpen(); }, 450);
