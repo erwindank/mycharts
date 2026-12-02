@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 555;
+const DC_CL_I18N_V = 556;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-02', t: 'change', a: 'ui',
+    title: "A new look for the Community Board",
+    detail: "The Board is easier to use. One New post button at the top, the categories in one row of tabs (slide it sideways on a phone), and Top / New / Active, search and status on one line. Posts are cards: who posted and when, the title, then one row with vote, reactions, replies and follow. Ideas and bugs show how far along they are. The weekly topic sits at the top, and a side panel holds your badges, posts you follow, your own posts, the roadmap and the newest Dank 100 thread. A post now opens on its own page with Back, and New post opens in a window where each kind of post says what it's for. Every feature you had is still there." },
   { d: '2026-12-01', t: 'change', a: 'soundtrack',
     title: "Play your year speaks about your life",
     detail: "Play your year now reads as the soundtrack of your life, not a film: where your year began, the song of your year, the voice of your year and the voices that kept you company, what each month sounded like, the sound of your summer, your late nights, the day you couldn't stop, someone new, the song you couldn't let go, your year in music, who you were this year, the soundtrack of your 2026 and a thank-you for listening at the end. The name of your soundtrack is picked for you from how you listened (like Repeat Offender, Night Shift or \"Slayyyter, Mostly\"), and in Share you can pick another one, your #1 album, or type your own." },

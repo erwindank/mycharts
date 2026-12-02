@@ -81,7 +81,11 @@
     item: null,         // the thing the new post is about: { code, about, d } ("Discuss on the Board")
     chart: null,        // a top-10 list attached to the new post: { code, d } ("Post to Board")
     newCat: null,       // the category the new-post form starts on, when something picked it
-    poll: null          // a poll being made in the new-post form: { n: how many choice boxes }
+    poll: null,         // a poll being made in the new-post form: { n: how many choice boxes }
+    mine: '',           // side panel quick filter: '' | 'follow' (posts I follow) | 'mine' (my posts)
+    seenBefore: 0,      // when the Board was last seen before this visit (the "New" marks)
+    rsort: 'old',       // replies: 'old' (oldest first) | 'new'
+    listY: 0            // where the list was scrolled when a post was opened (Back returns there)
   };
   var _unsubPosts = null, _unsubReplies = null, _repliesFor = null;
   // True once the Charts Guide's picture tool has put made-up posts in
@@ -574,9 +578,12 @@
 
   function visiblePosts() {
     var q = S.query.trim().toLowerCase();
+    var u = user(), me = u && u.uid;
     var list = S.posts.filter(function (p) {
       if (S.cat !== 'all' && p.category !== S.cat) return false;
       if (S.status !== 'all' && (p.status || 'open') !== S.status) return false;
+      if (S.mine === 'follow' && !follows(p, me)) return false;
+      if (S.mine === 'mine' && (!me || p.authorUid !== me)) return false;
       if (q && (titleOf(p) + ' ' + smartStrip(p.body) + ' ' + (p.authorName || '')).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
@@ -620,7 +627,12 @@
     var root = document.getElementById('boardView');
     if (!root || !_active) return;
     var focus = captureDrafts(root);
+    // the category tabs slide sideways on a phone: keep where they were
+    var tabs = root.querySelector('.bd2-tabs'), tabsX = tabs ? tabs.scrollLeft : 0;
     root.innerHTML = viewHTML();
+    tabs = root.querySelector('.bd2-tabs'); if (tabs && tabsX) tabs.scrollLeft = tabsX;
+    // the page behind the New post window doesn't scroll
+    document.body.classList.toggle('bd2-lock', !!(S.composing && user()));
     restoreDrafts(root, focus);
     loadImages(root);
   }
@@ -635,19 +647,41 @@
     trash: '<path d="M2.8 4.4h10.4M6.2 4.4V3h3.6v1.4M4.2 4.4l.6 8.6h6.4l.6-8.6"/>',
     plus: '<path d="M8 3v10M3 8h10"/>',
     image: '<rect x="2.5" y="3" width="11" height="10" rx="1.6"/><circle cx="6" cy="6.5" r="1.1"/><path d="M2.8 11.4l3.4-3 2.4 2.1 1.9-1.6 2.8 2.4"/>',
-    smile: '<circle cx="8" cy="8" r="5.6"/><path d="M5.8 9.6c.6.8 1.3 1.1 2.2 1.1s1.6-.3 2.2-1.1"/><path d="M6.2 6.4v.4M9.8 6.4v.4"/>'
+    smile: '<circle cx="8" cy="8" r="5.6"/><path d="M5.8 9.6c.6.8 1.3 1.1 2.2 1.1s1.6-.3 2.2-1.1"/><path d="M6.2 6.4v.4M9.8 6.4v.4"/>',
+    // added by the 2026-12-02 redesign
+    bell: '<path d="M4 11.2V7.4a4 4 0 0 1 8 0v3.8l1.2 1.3H2.8Z"/><path d="M6.6 13.6a1.5 1.5 0 0 0 2.8 0"/>',
+    note: '<path d="M6 11.6V3.4l6.5-1.2v8"/><circle cx="4.4" cy="11.8" r="1.7"/><circle cx="10.9" cy="10.4" r="1.7"/>',
+    poll: '<path d="M3 13.2h10M4.6 13V8.6M8 13V3.4M11.4 13V6.4"/>',
+    list: '<path d="M6 4h7.5M6 8h7.5M6 12h7.5"/><path d="M2.6 4h.8M2.6 8h.8M2.6 12h.8"/>',
+    back: '<path d="M9.8 3.4 5.2 8l4.6 4.6"/>',
+    search: '<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 13.4 13.4"/>',
+    x: '<path d="M4 4l8 8M12 4l-8 8"/>'
   };
   function ico(name) {
     return '<svg class="bd-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
   }
 
+  /* ── The Board page (redesign 2026-12-02) ───────────────────────────────
+     Built to the mockup the user picked (claude.ai/artifact/UiZfs9XpLRn3pHEt4ABB39).
+     The page title stays the shared one (icon, title, sticker, line). Under
+     it: the sub line with a line of live numbers, and one big New post
+     button. Then either
+       • the feed: the weekly topic banner, a "Start a post" box, ONE row of
+         category tabs (it slides sideways on a phone instead of wrapping
+         into four rows), sort / search / status on one line, and the posts
+         as cards, beside a side panel (your badges, the roadmap, the Dank
+         100 thread, a hello for newcomers), or
+       • one open post on a page of its own, with Back (postPageHTML).
+     New post opens in a window over the page (composerModalHTML).
+     Class names the Charts Guide points at (.bd-chip, .bd-chips, .bd-seg,
+     .bd-select, .bd-search, .bd-new-btn, .bd-post, .bd-post.open,
+     .bd-composer, .bd-cat-pick …) are kept on the new parts on purpose. */
   function viewHTML() {
     var u = user();
-    var h = '';
+    var open = S.openId ? findPost(S.openId) : null;
+    var h = '<div class="bd-section">';
     // The shared page title (as Records / Stats / Events / Awards / Soundtrack /
-    // Playlists) with the nav's two speech bubbles, then the line under it.
-    // No box around the board: the posts are rows on the page.
-    h += '<div class="bd-section">';
+    // Playlists) with the nav's two speech bubbles - unchanged by the redesign.
     h += '<div class="section-header bd-page-header"><h2 class="section-header-h2">' +
       // the glow kit's two bubbles (glowkit.js)
       (typeof window.dcGlowIco === 'function' ? window.dcGlowIco('board') : '') +
@@ -655,7 +689,9 @@
       // glow kit header sticker
       '<span class="dc-hstk dc-hstk--board">' + esc(tr('gk_stk_board')) + '</span>' +
       '<div class="section-rule"></div></div>';
-    h += '<p class="bd-page-sub">' + esc(tr('board_sub')) + '</p>';
+    // The sub line and the live numbers, with the big New post button beside them
+    h += '<div class="bd2-top"><div class="bd2-top-txt"><p class="bd-page-sub">' + esc(tr('board_sub')) + '</p>' + numbersHTML() + '</div>' +
+      '<button type="button" class="dc-btn dc-btn-main bd-new-btn bd2-new-big" onclick="dcBoard.compose()">' + ico('plus') + esc(tr('board_new')) + '</button></div>';
     h += '<div class="bd-body">';
 
     // Account strip
@@ -664,52 +700,193 @@
         '<button type="button" class="dc-btn dc-btn-main" onclick="dcSignIn()">' + esc(tr('board_signin_btn')) + '</button></div>';
     }
 
-    // Toolbar: category chips, then search / status / sort / new post
-    h += '<div class="bd-toolbar">';
-    h += '<div class="bd-chips" role="group" aria-label="' + esc(tr('board_filter_cat')) + '">';
-    ['all'].concat(CATEGORIES).forEach(function (c) {
-      var n = c === 'all' ? S.posts.length : S.posts.filter(function (p) { return p.category === c; }).length;
-      h += '<button type="button" class="dc-chip bd-chip' + (S.cat === c ? ' active' : '') + '" data-cat="' + c + '" aria-pressed="' + (S.cat === c) + '" onclick="dcBoard.setCat(\'' + c + '\')">' +
-        (c === 'all' ? esc(tr('board_cat_all')) : '<span class="bd-dot bd-cat-' + c + '"></span>' + esc(catLabel(c))) +
-        '<span class="bd-chip-n">' + n + '</span></button>';
-    });
-    h += '</div>';
-    h += '<div class="bd-tools">';
-    h += '<input type="search" id="bdSearch" data-draft class="bd-input bd-search" placeholder="' + esc(tr('board_search')) + '" aria-label="' + esc(tr('board_search')) + '" value="' + esc(S.query) + '" oninput="dcBoard.setQuery(this.value)">';
-    h += '<select class="bd-input bd-select" aria-label="' + esc(tr('board_filter_status')) + '" onchange="dcBoard.setStatus(this.value)">' +
-      '<option value="all"' + (S.status === 'all' ? ' selected' : '') + '>' + esc(tr('board_status_all')) + '</option>' +
-      STATUSES.map(function (s) { return '<option value="' + s + '"' + (S.status === s ? ' selected' : '') + '>' + esc(statusLabel(s)) + '</option>'; }).join('') +
-      '</select>';
-    h += '<div class="dc-seg bd-seg" role="group" aria-label="' + esc(tr('board_sort')) + '">' +
-      ['top', 'new', 'active'].map(function (s) {
-        return '<button type="button" class="' + (S.sort === s ? 'active' : '') + '" aria-pressed="' + (S.sort === s) + '" onclick="dcBoard.setSort(\'' + s + '\')">' + esc(tr('board_sort_' + s)) + '</button>';
-      }).join('') + '</div>';
-    h += '<button type="button" class="dc-btn dc-btn-main bd-new-btn" onclick="dcBoard.compose()">' + ico('plus') + esc(tr('board_new')) + '</button>';
-    h += '</div></div>';
-
-    if (S.composing && u) h += composerHTML(null);
-    else if (S.loaded && !S.error) h += welcomeHTML();
-    h += shelfHTML();
-
-    // List
-    if (!S.loaded) {
-      h += '<div class="bd-empty">' + esc(tr('board_loading')) + '</div>';
-    } else if (S.error) {
-      h += '<div class="bd-empty bd-empty-err">' + esc(tr('board_err_load')) + '</div>';
+    if (S.openId) {
+      // One post on its own page (a #t=board/<id> link can arrive before the
+      // posts have loaded: say so until they have)
+      h += open ? postPageHTML(open) : backHTML() + '<div class="bd-empty">' + esc(tr('board_loading')) + '</div>';
     } else {
-      var list = visiblePosts();
-      if (!list.length && !S.posts.length) {
-        // A brand-new board: say what it's for and offer the starters
-        h += '<div class="bd-empty bd-empty-first"><p>' + esc(tr('board_empty')) + '</p>' +
-          '<button type="button" class="dc-btn dc-btn-main" onclick="dcBoard.compose()">' + ico('plus') + esc(tr('board_new')) + '</button></div>';
-      } else if (!list.length) {
-        h += '<div class="bd-empty">' + esc(tr('board_empty_filtered')) + '</div>';
-      } else {
-        h += '<ul class="bd-list">' + list.map(postHTML).join('') + '</ul>';
-      }
+      h += topicHTML();
+      h += '<div class="bd2-cols"><div class="bd2-feed">' + startHTML() + tabsHTML() + toolsHTML() + listHTML() + '</div>' + sideHTML() + '</div>';
+      // Phones: a round New post button stays in reach (the big one is hidden there)
+      if (!S.composing) h += '<button type="button" class="dc-btn dc-btn-main bd2-fab" onclick="dcBoard.compose()">' + ico('plus') + '<span>' + esc(tr('board_new')) + '</span></button>';
     }
     h += '</div></div>';
+    // The New post window floats over the page
+    if (S.composing && u) h += composerModalHTML();
     return h;
+  }
+
+  // "12 listeners posted this week · 3 ideas done", from the posts already
+  // loaded (replies aren't loaded in the list, so only posts count)
+  function numbersHTML() {
+    if (!S.loaded || S.error) return '';
+    var weekAgo = Date.now() - 7 * 86400000, who = {}, n = 0, done = 0;
+    S.posts.forEach(function (p) {
+      if (!isBot(p) && p.authorUid && toMs(p.createdAt) > weekAgo && !who[p.authorUid]) { who[p.authorUid] = 1; n++; }
+      if (p.category === 'suggestion' && p.status === 'done') done++;
+    });
+    var parts = [];
+    if (n) parts.push('<span><span class="bd2-live" aria-hidden="true"></span>' + esc(tr(n === 1 ? 'bd2_week_one' : 'bd2_week_other', { n: n })) + '</span>');
+    if (done) parts.push('<span>' + esc(tr(done === 1 ? 'bd2_done_one' : 'bd2_done_other', { n: done })) + '</span>');
+    return parts.length ? '<div class="bd2-nums">' + parts.join('') + '</div>' : '';
+  }
+
+  // The newest weekly topic post (functions/board makes one each Monday)
+  function weeklyPost() {
+    var best = null;
+    S.posts.forEach(function (p) { if (isBot(p) && p.kind === 'weekly' && (!best || toMs(p.createdAt) > toMs(best.createdAt))) best = p; });
+    return best;
+  }
+  // The weekly topic as a banner above the feed (it stays in the list too)
+  function topicHTML() {
+    var p = weeklyPost(); if (!p) return '';
+    var n = p.replyCount || 0;
+    return '<section class="bd2-topic"><span class="bd2-topic-ico" aria-hidden="true">' + ico('note') + '</span>' +
+      '<div class="bd2-topic-txt"><span class="bd2-kick">' + esc(tr('bd2_topic')) + '</span>' +
+      '<b>' + esc(titleOf(p)) + '</b><span class="bd2-topic-n">' + esc(tr(n === 1 ? 'board_replies_one' : 'board_replies_other', { n: n })) + '</span></div>' +
+      '<button type="button" class="dc-btn dc-btn-normal bd2-topic-btn" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(tr('bd2_topic_join')) + '</button></section>';
+  }
+
+  // The signed-in user's picture (or a "?" when signed out)
+  function myAvatar() {
+    var u = user();
+    return u ? avatar(photoOf(u), authorName()) : '<span class="bd-avatar" aria-hidden="true">?</span>';
+  }
+  // "Share an idea, ask something…" at the top of the feed, like other apps,
+  // with quick buttons that open the New post window ready for a poll, a
+  // picture or a chart
+  function startHTML() {
+    var b = function (kind, icon, label) {
+      return '<button type="button" class="bd2-start-ico" onclick="dcBoard.composeWith(\'' + kind + '\')" title="' + esc(tr(label)) + '" aria-label="' + esc(tr(label)) + '">' + ico(icon) + '</button>';
+    };
+    return '<div class="bd2-start">' + myAvatar() +
+      '<button type="button" class="bd2-start-in" onclick="dcBoard.compose()">' + esc(tr('bd2_start')) + '</button>' +
+      b('poll', 'poll', 'bb_poll_add') + b('image', 'image', 'board_add_image') + b('showchart', 'list', 'bb_cp_title') + '</div>';
+  }
+  // ONE row of category tabs (it scrolls sideways on a phone). Each tab's
+  // colour rides in --bd2-c for its dot and its underline.
+  function tabsHTML() {
+    return '<div class="bd-chips bd2-tabs" role="group" aria-label="' + esc(tr('board_filter_cat')) + '">' +
+      ['all'].concat(CATEGORIES).map(function (c) {
+        var n = c === 'all' ? S.posts.length : S.posts.filter(function (p) { return p.category === c; }).length;
+        var on = S.cat === c;
+        return '<button type="button" class="bd-chip bd2-tab' + (on ? ' active' : '') + '" data-cat="' + c + '" aria-pressed="' + on + '"' +
+          ' style="--bd2-c:' + (c === 'all' ? 'var(--accent)' : 'var(--bd-' + c + ')') + '" onclick="dcBoard.setCat(\'' + c + '\')">' +
+          '<span class="bd-dot bd2-tab-dot"></span>' + esc(c === 'all' ? tr('board_cat_all') : catLabel(c)) +
+          '<span class="bd-chip-n">' + n + '</span></button>';
+      }).join('') + '</div>';
+  }
+  // Top / New / Active on the left; search and status on the right
+  function toolsHTML() {
+    return '<div class="bd2-tools">' +
+      '<div class="dc-seg bd-seg" role="group" aria-label="' + esc(tr('board_sort')) + '">' +
+      ['top', 'new', 'active'].map(function (s) {
+        return '<button type="button" class="' + (S.sort === s ? 'active' : '') + '" aria-pressed="' + (S.sort === s) + '" onclick="dcBoard.setSort(\'' + s + '\')">' + esc(tr('board_sort_' + s)) + '</button>';
+      }).join('') + '</div>' +
+      '<label class="bd2-search">' + ico('search') +
+      '<input type="search" id="bdSearch" data-draft class="bd-search" placeholder="' + esc(tr('board_search')) + '" aria-label="' + esc(tr('board_search')) + '" value="' + esc(S.query) + '" oninput="dcBoard.setQuery(this.value)"></label>' +
+      '<select class="bd-input bd-select" aria-label="' + esc(tr('board_filter_status')) + '" onchange="dcBoard.setStatus(this.value)">' +
+      '<option value="all"' + (S.status === 'all' ? ' selected' : '') + '>' + esc(tr('board_status_all')) + '</option>' +
+      STATUSES.map(function (s) { return '<option value="' + s + '"' + (S.status === s ? ' selected' : '') + '>' + esc(statusLabel(s)) + '</option>'; }).join('') +
+      '</select></div>';
+  }
+  // The posts (or what to say when there are none)
+  function listHTML() {
+    var h = '';
+    // "Posts I follow" / "My posts" from the side panel, with a way back
+    if (S.mine) {
+      h += '<div class="bd2-filter-on"><span>' + esc(tr(S.mine === 'follow' ? 'bd2_following' : 'bd2_mine')) + '</span>' +
+        '<button type="button" class="bd-link" onclick="dcBoard.setMine(\'\')">' + esc(tr('bd2_show_all')) + '</button></div>';
+    }
+    if (!S.loaded) return h + '<div class="bd-empty">' + esc(tr('board_loading')) + '</div>';
+    if (S.error) return h + '<div class="bd-empty bd-empty-err">' + esc(tr('board_err_load')) + '</div>';
+    var list = visiblePosts();
+    if (!list.length && !S.posts.length) {
+      // A brand-new board: say what it's for and offer the New post button
+      return h + '<div class="bd-empty bd-empty-first"><p>' + esc(tr('board_empty')) + '</p>' +
+        '<button type="button" class="dc-btn dc-btn-main" onclick="dcBoard.compose()">' + ico('plus') + esc(tr('board_new')) + '</button></div>';
+    }
+    if (!list.length) return h + '<div class="bd-empty">' + esc(tr('board_empty_filtered')) + '</div>';
+    return h + '<ul class="bd-list bd2-list">' + list.map(postHTML).join('') + '</ul>';
+  }
+
+  // ── The side panel ──
+  function sideHTML() {
+    return '<aside class="bd2-side">' + yourBoxHTML() + roadmapHTML() + d100BoxHTML() + helloBoxHTML() + '</aside>';
+  }
+  /* "Your board": the badge shelf (Board boost step 13) as six tiles, the
+     next badge to get, the whole list behind "All badges", and two quick
+     filters - posts you follow, and your own posts. */
+  var BADGE_NEXT = ['first', 'helper', 'chatty', 'voter', 'shipped', 'oracle'];   // easiest first
+  function yourBoxHTML() {
+    var u = user(); if (!u) return '';
+    var x = statsOf(u.uid) || { p: 0, r: 0, s: 0, i: 0, v: 0, o: 0 };
+    var got = BADGES.filter(function (b) { return b.ok(x); }).length;
+    var next = null;
+    BADGE_NEXT.forEach(function (id) {
+      var b = BADGES.filter(function (y) { return y.id === id; })[0];
+      if (!next && b && !b.ok(x)) next = b;
+    });
+    var nFol = 0, nNew = 0, nMine = 0;
+    S.posts.forEach(function (p) {
+      if (follows(p, u.uid)) { nFol++; if (isNew(p)) nNew++; }
+      if (p.authorUid === u.uid) nMine++;
+    });
+    var open = !!_stats.open;
+    var h = '<section class="bd2-box bd-shelf' + (open ? ' open' : '') + '"><div class="bd2-box-h"><h3 class="bd2-box-t">' + esc(tr('bd2_your_board')) + '</h3>' +
+      '<button type="button" class="bd-link bd2-box-link" aria-expanded="' + open + '" onclick="dcBoard.shelfToggle(' + !open + ')">' + esc(tr(open ? 'bd2_badges_hide' : 'bd2_badges_all')) + '</button></div>';
+    h += '<div class="bd2-badges">' + BADGES.map(function (b) {
+      var on = b.ok(x), name = tr('bb_badge_' + b.id);
+      return '<span class="bd2-badge' + (on ? ' on' : '') + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + (on ? b.e : '') + '</span>';
+    }).join('') + '</div>';
+    h += '<p class="bd2-box-sub">' + esc(tr('bd2_badges_n', { n: got, of: BADGES.length })) +
+      (next ? ' · ' + esc(tr('bd2_next_badge', { name: tr('bb_badge_' + next.id) })) : '') + '</p>';
+    if (open) {
+      // every badge, earned or still to get, and how to get it
+      h += '<div class="bd-shelf-grid">' + BADGES.map(function (b) {
+        var on = b.ok(x);
+        return '<div class="bd-shelf-b' + (on ? ' on' : '') + '"><span class="bd-shelf-e" aria-hidden="true">' + b.e + '</span>' +
+          '<b>' + esc(tr('bb_badge_' + b.id)) + '</b><span>' + esc(tr('bb_badge_' + b.id + '_how')) + '</span>' +
+          (on ? '<span class="bd-shelf-ok">✓ ' + esc(tr('bb_badge_got')) + '</span>' : '') + '</div>';
+      }).join('') + '</div><p class="bd-note">' + esc(tr('bb_shelf_note')) + '</p>';
+    }
+    var row = function (key, label, n, extra) {
+      var on = S.mine === key;
+      return '<button type="button" class="bd2-row' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="dcBoard.setMine(\'' + (on ? '' : key) + '\')">' +
+        '<span>' + esc(tr(label)) + '</span>' + (extra || '') + '<span class="bd2-row-n">' + n + '</span></button>';
+    };
+    h += '<div class="bd2-rows">' + row('follow', 'bd2_following', nFol, nNew ? '<span class="bd2-new">' + nNew + ' ' + esc(tr('bd2_new')) + '</span>' : '') +
+      row('mine', 'bd2_mine', nMine) + '</div>';
+    return h + '</section>';
+  }
+  // Roadmap: how many posts are Planned / In progress / Done (a tap filters
+  // the list to them), and the newest one that got done
+  function roadmapHTML() {
+    var cnt = {}, lastDone = null;
+    S.posts.forEach(function (p) {
+      var s = p.status || 'open';
+      cnt[s] = (cnt[s] || 0) + 1;
+      if (s === 'done' && !isBot(p) && (!lastDone || toMs(p.lastActivity) > toMs(lastDone.lastActivity))) lastDone = p;
+    });
+    var h = '<section class="bd2-box"><h3 class="bd2-box-t">' + esc(tr('bd2_roadmap')) + '</h3><p class="bd2-box-sub">' + esc(tr('bd2_roadmap_sub')) + '</p><div class="bd2-rows">';
+    ['planned', 'progress', 'done'].forEach(function (s) {
+      var on = S.status === s;
+      h += '<button type="button" class="bd2-row' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="dcBoard.roadmap(\'' + s + '\')">' +
+        '<span class="bd2-sq bd-status-' + s + '" aria-hidden="true"></span><span>' + esc(statusLabel(s)) + '</span><span class="bd2-row-n">' + (cnt[s] || 0) + '</span></button>';
+    });
+    h += '</div>';
+    if (lastDone) h += '<p class="bd2-box-foot">' + esc(tr('bd2_just_done')) + ' <button type="button" class="bd-link" onclick="dcBoard.toggle(\'' + jsId(lastDone.id) + '\')">' + esc(titleOf(lastDone)) + '</button></p>';
+    return h + '</section>';
+  }
+  // The newest Dank 100 thread (step 11), a tap away
+  function d100BoxHTML() {
+    var p = latestD100(); if (!p) return '';
+    var n = p.replyCount || 0;
+    return '<section class="bd2-box bd2-d100"><span class="bd2-kick">' + esc(tr('nav_dank100')) + '</span>' +
+      '<b class="bd2-box-big">' + esc(tr('bd2_d100_out')) + '</b>' +
+      (p.data && p.data.no1 ? '<span class="bd2-box-sub">' + esc(tr('bb_d100_snip', { t: p.data.no1.t, a: p.data.no1.a })) + '</span>' : '') +
+      '<span class="bd2-box-sub">' + esc(tr(n === 1 ? 'board_replies_one' : 'board_replies_other', { n: n })) + '</span>' +
+      '<button type="button" class="dc-btn dc-btn-normal bd2-box-btn" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(tr('bd2_d100_open')) + '</button></section>';
   }
 
   /* ── Posts the site makes itself (Board boost steps 10–11) ──
@@ -767,21 +944,6 @@
       _stats.at = Date.now();
       render();
     }).catch(function () {}).then(function () { _stats.loading = false; });
-  }
-  // The signed-in user's badge shelf: every badge, earned or still to get
-  function shelfHTML() {
-    var u = user(); if (!u || !_stats.users) return '';
-    var x = statsOf(u.uid) || { p: 0, r: 0, s: 0, i: 0, v: 0, o: 0 };
-    var got = BADGES.filter(function (b) { return b.ok(x); }).length;
-    // (open/closed is kept through redraws)
-    return '<details class="bd-shelf"' + (_stats.open ? ' open' : '') + ' ontoggle="dcBoard.shelfToggle(this.open)"><summary><span aria-hidden="true">🏅</span> ' + esc(tr('bb_shelf', { n: got, of: BADGES.length })) +
-      badgesHTML(u.uid) + '</summary><div class="bd-shelf-grid">' +
-      BADGES.map(function (b) {
-        var on = b.ok(x);
-        return '<div class="bd-shelf-b' + (on ? ' on' : '') + '"><span class="bd-shelf-e" aria-hidden="true">' + b.e + '</span>' +
-          '<b>' + esc(tr('bb_badge_' + b.id)) + '</b><span>' + esc(tr('bb_badge_' + b.id + '_how')) + '</span>' +
-          (on ? '<span class="bd-shelf-ok">✓ ' + esc(tr('bb_badge_got')) + '</span>' : '') + '</div>';
-      }).join('') + '</div><p class="bd-note">' + esc(tr('bb_shelf_note')) + '</p></details>';
   }
   // A moderator swaps the weekly topic for the next one in the list
   function nextTopic(id) {
@@ -1129,58 +1291,71 @@
     return h + '</div>';
   }
 
-  /* The welcome card (Board boost step 2): shown until it is hidden or the
-     visitor posts for the first time. "Say hi" opens the server's Say hi
-     thread (kind 'hello', made by functions/board) when it exists, or else
-     starts that post. */
+  /* The welcome (Board boost step 2), now a small box in the side panel:
+     shown until it is hidden or the visitor posts for the first time. "Say
+     hi" opens the server's Say hi thread (kind 'hello', made by
+     functions/board) when it exists, or else starts that post. */
   function welcomeOff() { try { return localStorage.getItem(WELCOME_KEY) === '1'; } catch (e) { return false; } }
   function helloPost() {
     for (var i = 0; i < S.posts.length; i++) if (S.posts[i].kind === 'hello') return S.posts[i];
     return null;
   }
-  function welcomeHTML() {
+  function helloBoxHTML() {
     var u = user();
-    if (welcomeOff()) return '';
+    if (!S.loaded || S.error || welcomeOff()) return '';
     if (u && S.posts.some(function (p) { return p.authorUid === u.uid; })) return '';
-    return '<div class="bd-welcome" role="note">' +
-      '<span class="bd-welcome-wave" aria-hidden="true">👋</span>' +
-      '<div class="bd-welcome-body"><div class="bd-welcome-title">' + esc(tr('bb_welcome_title')) + '</div>' +
-      '<p>' + esc(tr('bb_welcome_text')) + '</p>' +
-      '<div class="bd-welcome-acts">' +
-        '<button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcBoard.sayHi()">' + esc(tr('bb_welcome_hi')) + '</button>' +
-        '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.compose()">' + ico('plus') + esc(tr('board_new')) + '</button>' +
-      '</div></div>' +
-      '<button type="button" class="bd-welcome-x" aria-label="' + esc(tr('bb_welcome_hide')) + '" title="' + esc(tr('bb_welcome_hide')) + '" onclick="dcBoard.hideWelcome()">×</button>' +
-      '</div>';
+    return '<section class="bd2-box bd2-hello" role="note">' +
+      '<button type="button" class="bd2-x" aria-label="' + esc(tr('bb_welcome_hide')) + '" title="' + esc(tr('bb_welcome_hide')) + '" onclick="dcBoard.hideWelcome()">' + ico('x') + '</button>' +
+      '<b class="bd2-box-t"><span aria-hidden="true">👋</span> ' + esc(tr('bb_welcome_title')) + '</b>' +
+      '<p class="bd2-box-sub">' + esc(tr('bb_welcome_text')) + '</p>' +
+      '<button type="button" class="dc-btn dc-btn-main bd2-box-btn" onclick="dcBoard.sayHi()">' + esc(tr('bb_welcome_hi')) + '</button></section>';
   }
 
-  // The new-post form, or the edit form when `post` is given.
+  // The New post window: the form below over a dimmed page. A click on the
+  // dimmed part, the × or Escape closes it and keeps what was typed;
+  // Cancel throws the draft away.
+  function composerModalHTML() {
+    return '<div class="bd2-dim" onclick="if(event.target===this)dcBoard.closeCompose()">' +
+      '<div class="bd2-dlg" role="dialog" aria-modal="true" aria-labelledby="bdNewHead">' + composerHTML(null) + '</div></div>';
+  }
+
+  // The new-post form, or the edit form when `post` is given (the edit form
+  // sits in the open post itself). The kind of post is picked from seven
+  // cards, each saying what it is for; the starters follow the kind picked.
   function composerHTML(post) {
     var pre = post ? 'bdEdit' : 'bdNew';
-    // S.newCat: picked by a starter or by "Post to Board" / "Discuss"
+    // S.newCat: picked by a starter, a card or by "Post to Board" / "Discuss"
     var cat = post ? post.category : (S.newCat || (S.cat !== 'all' ? S.cat : 'suggestion'));
-    var h = '<form class="bd-composer' + (post ? ' bd-composer-edit' : '') + '" onsubmit="dcBoard.submit(event,' + (post ? '\'' + esc(post.id) + '\'' : 'null') + ')">';
-    if (!post) h += '<div class="bd-composer-title">' + esc(tr('board_new')) + '</div>';
-    // Starters (Board boost step 2): while the new post has no title yet, a
-    // row of one-tap openings, so an empty box doesn't put people off
+    var h = '<form class="bd-composer bd2-composer' + (post ? ' bd-composer-edit' : '') + '" onsubmit="dcBoard.submit(event,' + (post ? '\'' + jsId(post.id) + '\'' : 'null') + ')">';
     if (!post) {
-      h += '<div class="bd-starters"' + ((_drafts.bdNewTitle || '').trim() ? ' hidden' : '') + '><span class="bd-starters-lbl">' + esc(tr('bb_starters_label')) + '</span>' +
-        STARTERS.map(function (s, i) {
-          return '<button type="button" class="bd-starter" onclick="dcBoard.starter(' + i + ')">' + esc(tr(s[0])) + '</button>';
-        }).join('') + '</div>';
+      h += '<div class="bd2-dlg-h"><h3 class="bd-composer-title" id="bdNewHead">' + esc(tr('board_new')) + '</h3>' +
+        '<button type="button" class="bd2-x" aria-label="' + esc(tr('board_cancel')) + '" title="' + esc(tr('board_cancel')) + '" onclick="dcBoard.closeCompose()">' + ico('x') + '</button></div>';
     }
-    h += '<div class="bd-cat-pick" role="radiogroup" aria-label="' + esc(tr('board_filter_cat')) + '">';
+    h += '<div class="bd2-dlg-b">';
+    h += '<div class="bd2-lbl" id="' + pre + 'CatLbl">' + esc(tr('bd2_type_q')) + '</div>';
+    h += '<div class="bd-cat-pick bd2-types" role="radiogroup" aria-labelledby="' + pre + 'CatLbl">';
     CATEGORIES.forEach(function (c) {
-      h += '<label class="bd-cat-opt"><input type="radio" name="' + pre + 'Cat" value="' + c + '"' + (c === cat ? ' checked' : '') +
+      h += '<label class="bd-cat-opt bd2-type"><input type="radio" name="' + pre + 'Cat" value="' + c + '"' + (c === cat ? ' checked' : '') +
         (post ? '' : ' onchange="dcBoard.catPick(this.value)"') + '>' +
-        '<span><span class="bd-dot bd-cat-' + c + '"></span>' + esc(catLabel(c)) + '</span></label>';
+        '<span><span class="bd-dot bd-cat-' + c + '"></span><b>' + esc(catLabel(c)) + '</b><small>' + esc(tr('bd2_hint_' + c)) + '</small></span></label>';
     });
     h += '</div>';
-    h += '<input type="text" id="' + pre + 'Title" data-draft class="bd-input" maxlength="' + MAX_TITLE + '" placeholder="' + esc(tr('board_title_ph')) + '" aria-label="' + esc(tr('board_title_ph')) + '"' + (post ? ' value="' + esc(post.title) + '"' : ' oninput="dcBoard.titleInput(this)"') + ' required>';
+    h += '<label class="bd2-lbl" for="' + pre + 'Title">' + esc(tr('bd2_title_lbl')) + '</label>';
+    h += '<input type="text" id="' + pre + 'Title" data-draft class="bd-input bd2-title-in" maxlength="' + MAX_TITLE + '" placeholder="' + esc(tr('board_title_ph')) + '"' + (post ? ' value="' + esc(post.title) + '"' : ' oninput="dcBoard.titleInput(this)"') + ' required>';
+    // Starters (Board boost step 2): while the new post has no title yet, the
+    // one-tap openings for the kind of post picked
+    if (!post) {
+      var st = '';
+      STARTERS.forEach(function (s, i) {
+        if (s[1] === cat) st += '<button type="button" class="bd-starter" onclick="dcBoard.starter(' + i + ')">' + esc(tr(s[0])) + '</button>';
+      });
+      if (st) h += '<div class="bd-starters"' + ((_drafts.bdNewTitle || '').trim() ? ' hidden' : '') + '><span class="bd-starters-lbl">' + esc(tr('bb_starters_label')) + '</span>' + st + '</div>';
+    }
+    h += '<label class="bd2-lbl" for="' + pre + 'Body">' + esc(tr('bd2_details')) + ' <span class="bd2-opt">' + esc(tr('bd2_optional')) + '</span></label>';
     // Room is kept for the attached cards' codes (smart playlist, item, chart)
     var code = post ? smartCode(post.body) : (S.smart && S.smart.code);
     var room = MAX_BODY - (post ? keepTails(post.body).length : newTails().length);
-    h += '<textarea id="' + pre + 'Body" data-draft class="bd-input bd-textarea" maxlength="' + room + '" rows="5" placeholder="' + esc(tr('board_body_ph')) + '" aria-label="' + esc(tr('board_body_ph')) + '" oninput="dcBoard.count(this)" onpaste="dcBoard.pasteImg(event,\'' + pre + '\')">' + (post ? esc(smartStrip(post.body)) : '') + '</textarea>';
+    h += '<textarea id="' + pre + 'Body" data-draft class="bd-input bd-textarea" maxlength="' + room + '" rows="5" placeholder="' + esc(tr('board_body_ph')) + '" oninput="dcBoard.count(this)" onpaste="dcBoard.pasteImg(event,\'' + pre + '\')">' + (post ? esc(smartStrip(post.body)) : '') + '</textarea>';
     if (code) {
       h += '<div class="bd-smart-attach"><span aria-hidden="true">✨</span><span class="bd-smart-attach-txt">' + esc(tr('sp_share_attached', { name: post ? ((typeof spShareRead === 'function' && spShareRead(code)) || {}).name || '' : S.smart.name })) + '</span>' +
         (post ? '' : '<button type="button" class="bd-link" onclick="dcBoard.dropSmart()">' + esc(tr('sp_share_remove')) + '</button>') + '</div>';
@@ -1190,9 +1365,12 @@
     if (!post && S.chart) h += chartCardHTML(S.chart.d, null, true);
     // Show your chart: pick the chart right here (until one is attached)
     else if (!post && cat === 'showchart') h += cpHTML();
-    h += attachHTML(pre, pre + 'Body');
+    // Emoji, picture and (new posts) poll in one row
+    h += attachHTML(pre, pre + 'Body', post || S.poll ? '' :
+      '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.pollOn()">' + ico('poll') + '<span>' + esc(tr('bb_poll_add')) + '</span></button>');
     if (!post) h += pollEditorHTML();
-    h += '<div class="bd-composer-foot"><span class="bd-note">' + (post ? '' : esc(tr('board_public_note'))) + '</span>' +
+    h += '</div>';
+    h += '<div class="bd-composer-foot bd2-dlg-f">' + (post ? '' : myAvatar()) + '<span class="bd-note">' + (post ? '' : esc(tr('board_public_note'))) + '</span>' +
       '<span class="bd-count" data-for="' + pre + 'Body"></span>' +
       '<button type="button" class="dc-btn dc-btn-normal" onclick="dcBoard.cancelCompose(' + (post ? 'true' : 'false') + ')">' + esc(tr('board_cancel')) + '</button>' +
       '<button type="submit" class="dc-btn dc-btn-main"' + (S.busy[post ? 'edit:' + post.id : 'create'] ? ' disabled' : '') + '>' + esc(post ? tr('board_save') : tr('board_post')) + '</button></div>';
@@ -1207,10 +1385,8 @@
      once you have voted, when the poll is closed, and always to its author. */
   var MAX_POLL = 4, MAX_POLL_TEXT = 80;
   function pollEditorHTML() {
-    if (!S.poll) {
-      return '<div class="bd-poll-add-row"><button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.pollOn()">' +
-        '<span aria-hidden="true">📊</span> ' + esc(tr('bb_poll_add')) + '</button></div>';
-    }
+    // no poll yet: its button sits in the emoji / picture row (composerHTML)
+    if (!S.poll) return '';
     var h = '<fieldset class="bd-poll-edit"><legend><span aria-hidden="true">📊</span> ' + esc(tr('bb_poll')) + '</legend>';
     for (var i = 0; i < S.poll.n; i++) {
       h += '<input type="text" id="bdPoll' + i + '" data-draft class="bd-input" maxlength="' + MAX_POLL_TEXT + '"' +
@@ -1280,9 +1456,9 @@
     });
   }
 
-  /* The reactions row. `full` (an open post, or a reply) shows all four
-     buttons; a closed post in the list shows only the ones somebody used,
-     so the list stays calm. */
+  /* The reactions people used on a post or reply (🔥 😂 🎯 💯). Only the ones
+     somebody used show; the smiley button next to them (rxAddHTML) opens the
+     four to pick from. `full` is kept for old callers: it shows all four. */
   function reactionsHTML(x, postId, replyId, full) {
     var u = user(), r = x.reactions || {}, h = '';
     RX.forEach(function (e) {
@@ -1295,110 +1471,148 @@
         ' onclick="event.stopPropagation();dcBoard.react(\'' + jsId(postId) + '\',' + (replyId ? '\'' + jsId(replyId) + '\'' : 'null') + ',\'' + e[0] + '\')">' +
         '<span aria-hidden="true">' + e[1] + '</span>' + (list.length ? '<span class="bd-rx-n">' + list.length + '</span>' : '') + '</button>';
     });
-    return h ? '<div class="bd-rxs' + (full ? '' : ' bd-rxs-sm') + '">' + h + '</div>' : '';
+    return h ? '<div class="bd-rxs bd-rxs-sm">' + h + '</div>' : '';
+  }
+  // The smiley that opens the reaction picker (openRxPick)
+  function rxAddHTML(postId, replyId) {
+    return '<button type="button" class="bd2-rx-add" aria-haspopup="true" title="' + esc(tr('bd2_react')) + '" aria-label="' + esc(tr('bd2_react')) + '"' +
+      ' onclick="dcBoard.rxPick(this,\'' + jsId(postId) + '\',' + (replyId ? '\'' + jsId(replyId) + '\'' : 'null') + ')">' + ico('smile') + '</button>';
   }
 
-  function postHTML(p) {
+  // Whether a post has something new for this reader since their last visit
+  // (the time is taken when the Board opens, before it is marked seen):
+  // someone else's new post, or a new reply on a post they follow
+  function isNew(p) {
+    var u = user(), me = u && u.uid, seen = S.seenBefore;
+    if (!seen || !p) return false;
+    if (toMs(p.createdAt) > seen) return p.authorUid !== me;
+    return !!(me && follows(p, me) && toMs(p.lastActivity) > seen && p.lastReplyBy && p.lastReplyBy !== me);
+  }
+
+  // Planned / In progress / Done as a short three-step line; Declined as a word
+  function statusHTML(s) {
+    if (s === 'declined') return '<div class="bd-status bd-status-declined bd2-prog bd2-prog-no"><b>' + esc(statusLabel(s)) + '</b></div>';
+    var step = { planned: 1, progress: 2, done: 3 }[s];
+    if (!step) return '';
+    return '<div class="bd-status bd-status-' + s + ' bd2-prog"><span class="bd2-bars" aria-hidden="true">' +
+      [1, 2, 3].map(function (i) { return '<span' + (i <= step ? ' class="on"' : '') + '></span>'; }).join('') +
+      '</span><b>' + esc(statusLabel(s)) + '</b></div>';
+  }
+
+  // Who posted it and when, the category, then the marks on the right
+  // (Pinned, New, Solved)
+  function whoHTML(p, big) {
+    var solved = p.category === 'question' && p.solvedReply;
+    return '<div class="bd-meta bd2-who' + (big ? ' bd2-who-big' : '') + '">' +
+      (isBot(p) ? '<span class="bd-avatar bd-avatar-dc" aria-hidden="true">d</span>' : avatar(p.authorPhoto, p.authorName)) +
+      '<span class="bd-author">' + esc(p.authorName || tr('board_anon')) + '</span>' + (isBot(p) ? '' : badgesHTML(p.authorUid)) +
+      '<span class="bd2-when" title="' + esc(new Date(toMs(p.createdAt)).toLocaleString()) + '">' + esc(ago(toMs(p.createdAt))) + '</span>' +
+      (p.editedAt ? '<span class="bd2-when">· ' + esc(tr('board_edited')) + '</span>' : '') +
+      // a bot post says what it is instead of its category
+      (isBot(p) ? '<span class="bd2-cat bd-tag-bot bd-tag-bot-' + esc(p.kind) + '">' + esc(tr('bb_kind_' + p.kind)) + '</span>'
+        : '<span class="bd2-cat bd-tag-cat"><span class="bd-dot bd-cat-' + esc(p.category) + '"></span>' + esc(catLabel(p.category)) + '</span>') +
+      '<span class="bd2-grow"></span>' +
+      (p.pinned ? '<span class="bd2-mark bd2-pin">' + ico('pin') + esc(tr('board_pinned')) + '</span>' : '') +
+      (!big && isNew(p) ? '<span class="bd2-new">' + esc(tr('bd2_new')) + '</span>' : '') +
+      (solved ? '<span class="bd2-mark bd2-solved">✓ ' + esc(tr('bb_solved')) + '</span>' : '') +
+      '</div>';
+  }
+  // Small tags for what rides along: a smart playlist, the item it's about
+  function tagsHTML(p) {
+    var it = itemOf(p), t = '';
+    if (smartCode(p.body)) t += '<span class="bd2-tag bd-tag-smart">✨ ' + esc(tr('sp_tag')) + '</span>';
+    if (it) t += '<span class="bd2-tag bd-tag-item">' + ITEM_ICO[it.k] + ' ' + esc(it.t.length > 40 ? it.t.slice(0, 39) + '…' : it.t) + '</span>';
+    return t ? '<div class="bd2-tags">' + t + '</div>' : '';
+  }
+
+  /* One row of actions under a post: vote, the reactions used, React,
+     replies and pictures (in the list), then on the right the last reply
+     (list) or Copy link / Edit / Delete (open post), and Follow. */
+  function barHTML(p, big) {
     var u = user();
     var voted = !!(u && p.votes.indexOf(u.uid) >= 0);
-    var open = S.openId === p.id;
-    var status = p.status || 'open';
-    var h = '<li class="bd-post' + (open ? ' open' : '') + (p.pinned ? ' pinned' : '') + '" id="bdPost-' + esc(p.id) + '">';
-    // Vote column
-    h += '<button type="button" class="bd-vote' + (voted ? ' voted' : '') + '" aria-pressed="' + voted + '" ' +
+    var fol = follows(p, u && u.uid);
+    var mine = !!(u && p.authorUid === u.uid);
+    var h = '<div class="bd2-bar' + (big ? ' bd-actions' : '') + '">';
+    h += '<button type="button" class="bd-vote bd2-vote' + (voted ? ' voted' : '') + '" aria-pressed="' + voted + '" ' +
       'aria-label="' + esc(tr(voted ? 'board_unvote' : 'board_vote')) + '" title="' + esc(tr(u ? (voted ? 'board_unvote' : 'board_vote') : 'board_vote_signin')) + '" ' +
       'onclick="dcBoard.vote(\'' + jsId(p.id) + '\')"' + (S.busy['vote:' + p.id] ? ' disabled' : '') + '>' +
       '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2 13.2 10H2.8Z" fill="currentColor"/></svg>' +
       '<span class="bd-vote-n">' + (p.voteCount || 0) + '</span></button>';
-    // Main column
-    h += '<div class="bd-post-main">';
-    h += '<div class="bd-tags">' +
-      (p.pinned ? '<span class="dc-chip bd-tag bd-tag-pin">' + ico('pin') + esc(tr('board_pinned')) + '</span>' : '') +
-      // a bot post says what it is instead of its category
-      (isBot(p) ? '<span class="dc-chip bd-tag bd-tag-bot bd-tag-bot-' + esc(p.kind) + '">' + esc(tr('bb_kind_' + p.kind)) + '</span>'
-        : '<span class="dc-chip bd-tag bd-tag-cat"><span class="bd-dot bd-cat-' + esc(p.category) + '"></span>' + esc(catLabel(p.category)) + '</span>') +
-      (status !== 'open' ? '<span class="dc-chip bd-tag bd-status bd-status-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' : '') +
-      (smartCode(p.body) ? '<span class="dc-chip bd-tag bd-tag-smart">✨ ' + esc(tr('sp_tag')) + '</span>' : '') +
-      (p.poll ? '<span class="dc-chip bd-tag bd-tag-poll">📊 ' + esc(tr('bb_poll')) + '</span>' : '') +
-      (tails(p.body).chart ? '<span class="dc-chip bd-tag bd-tag-item">📋 ' + esc(tr('bb_chart_tag')) + '</span>' : '') +
-      (function () { var it = itemOf(p); return it ? '<span class="dc-chip bd-tag bd-tag-item">' + ITEM_ICO[it.k] + ' ' + esc(it.t.length > 40 ? it.t.slice(0, 39) + '…' : it.t) + '</span>' : ''; })() +
-      (p.category === 'question' && p.solvedReply ? '<span class="dc-chip bd-tag bd-tag-solved">✓ ' + esc(tr('bb_solved')) + '</span>' : '') +
-      '</div>';
+    h += reactionsHTML(p, p.id, null, false) + rxAddHTML(p.id, null);
+    if (!big) {
+      var rt = tr((p.replyCount || 0) === 1 ? 'board_replies_one' : 'board_replies_other', { n: p.replyCount || 0 });
+      h += '<button type="button" class="bd2-act" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')" title="' + esc(rt) + '" aria-label="' + esc(rt) + '">' + ico('reply') + '<span>' + (p.replyCount || 0) + '</span></button>';
+      // closed posts say how many pictures they hold; open ones show them
+      if (p.images && p.images.length) h += '<span class="bd2-act bd2-act-static" title="' + esc(tr('board_img_count', { n: p.images.length })) + '">' + ico('image') + '<span>' + p.images.length + '</span></span>';
+    }
+    h += '<span class="bd2-grow"></span>';
+    if (!big && (p.replyCount || 0) > 0) h += '<span class="bd2-last">' + esc(tr('bd2_last_reply', { ago: ago(toMs(p.lastActivity)) })) + '</span>';
+    if (big) {
+      h += '<button type="button" class="bd2-act" onclick="dcBoard.share(\'' + jsId(p.id) + '\')">' + ico('link') + '<span>' + esc(tr('board_copy_link')) + '</span></button>';
+      if (mine && !isBot(p) && S.editingId !== p.id) h += '<button type="button" class="bd2-act" onclick="dcBoard.edit(\'' + jsId(p.id) + '\')">' + ico('edit') + '<span>' + esc(tr('board_edit')) + '</span></button>';
+      if (mine || S.isAdmin) h += '<button type="button" class="bd2-act bd2-danger" onclick="dcBoard.askDeletePost(\'' + jsId(p.id) + '\')">' + ico('trash') + '<span>' + esc(tr('board_delete')) + '</span></button>';
+    }
+    h += '<button type="button" class="bd2-bell' + (fol ? ' on' : '') + '" aria-pressed="' + fol + '" title="' + esc(tr(fol ? 'bb_following' : 'bb_follow')) + '" aria-label="' + esc(tr(fol ? 'bb_following' : 'bb_follow')) + '"' +
+      ' onclick="dcBoard.follow(\'' + jsId(p.id) + '\')"' + (S.busy['follow:' + p.id] ? ' disabled' : '') + '>' + ico('bell') + '</button>';
+    return h + '</div>';
+  }
+
+  // A post in the list, as a card
+  function postHTML(p) {
+    var h = '<li class="bd-post bd2-card' + (p.pinned ? ' pinned' : '') + '" id="bdPost-' + esc(p.id) + '">';
+    h += whoHTML(p, false);
+    h += '<button type="button" class="bd-post-title bd2-title" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(titleOf(p)) + '</button>';
+    var text = smartStrip(p.body);
+    if (isBot(p)) {
+      if (p.kind === 'd100' && p.data && p.data.no1) h += '<div class="bd-post-snippet">' + esc(tr('bb_d100_snip', { t: p.data.no1.t, a: p.data.no1.a })) + '</div>';
+    } else if (text) h += '<div class="bd-post-snippet">' + esc(text.slice(0, 220)) + '</div>';
+    h += tagsHTML(p) + statusHTML(p.status || 'open');
+    // a poll can be voted on right in the list; a chart shows its top 3
+    if (p.poll) h += pollHTML(p);
+    h += chartCardHTML(chartOf(p), p.id, false);
+    h += barHTML(p, false);
+    return h + '</li>';
+  }
+
+  // ── One post on its own page ──
+  function backHTML() {
+    return '<button type="button" class="bd2-back" onclick="dcBoard.back()">' + ico('back') + esc(tr('bd2_back')) + '</button>';
+  }
+  function postPageHTML(p) {
+    var h = backHTML() + '<div class="bd2-cols"><div class="bd2-feed bd-post open" id="bdPost-' + esc(p.id) + '">';
+    h += '<article class="bd2-card bd2-big' + (p.pinned ? ' pinned' : '') + '">' + whoHTML(p, true);
     if (S.editingId === p.id) {
       h += composerHTML(p);
     } else {
-      h += '<button type="button" class="bd-post-title" aria-expanded="' + open + '" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + esc(titleOf(p)) + '</button>';
-      var text = smartStrip(p.body);
-      if (isBot(p)) {
-        if (open) h += botBodyHTML(p);
-        else if (p.kind === 'd100' && p.data && p.data.no1) h += '<div class="bd-post-snippet">' + esc(tr('bb_d100_snip', { t: p.data.no1.t, a: p.data.no1.a })) + '</div>';
-      } else if (open) h += itemCardHTML(itemOf(p), p.id, false) +
-        '<div class="bd-post-body">' + richText(text) + '</div>' + (p.poll ? pollHTML(p) : '') + imagesHTML(p.images) +
-        chartCardHTML(chartOf(p), p.id, false) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
-      else if (text) h += '<div class="bd-post-snippet">' + esc(text.slice(0, 220)) + '</div>';
-      h += reactionsHTML(p, p.id, null, open);
+      h += '<h3 class="bd-post-title bd2-title">' + esc(titleOf(p)) + '</h3>' + tagsHTML(p);
+      if (isBot(p)) h += botBodyHTML(p);
+      else {
+        var text = smartStrip(p.body);
+        h += itemCardHTML(itemOf(p), p.id, false) + (text ? '<div class="bd-post-body">' + richText(text) + '</div>' : '') +
+          (p.poll ? pollHTML(p) : '') + imagesHTML(p.images) +
+          chartCardHTML(chartOf(p), p.id, false) + (smartCode(p.body) ? smartCard(smartCode(p.body)) : '');
+      }
+      h += statusHTML(p.status || 'open') + barHTML(p, true);
     }
-    h += '<div class="bd-meta">' + (isBot(p) ? '<span class="bd-avatar bd-avatar-dc" aria-hidden="true">d</span>' : avatar(p.authorPhoto, p.authorName)) +
-      '<span class="bd-author">' + esc(p.authorName || tr('board_anon')) + '</span>' +
-      (isBot(p) ? '' : badgesHTML(p.authorUid)) +
-      '<span class="bd-sep">·</span><span title="' + esc(new Date(toMs(p.createdAt)).toLocaleString()) + '">' + esc(ago(toMs(p.createdAt))) + '</span>' +
-      (p.editedAt ? '<span class="bd-sep">·</span><span>' + esc(tr('board_edited')) + '</span>' : '') +
-      // closed posts say how many pictures they hold; open ones show them
-      (!open && p.images && p.images.length ? '<span class="bd-sep">·</span><span class="bd-img-n" title="' + esc(tr('board_img_count', { n: p.images.length })) + '">' + ico('image') + p.images.length + '</span>' : '') +
-      '<span class="bd-sep">·</span><button type="button" class="bd-link bd-replies-link" onclick="dcBoard.toggle(\'' + jsId(p.id) + '\')">' + ico('reply') +
-      esc(tr((p.replyCount || 0) === 1 ? 'board_replies_one' : 'board_replies_other', { n: p.replyCount || 0 })) + '</button>' +
-      '</div>';
-    if (open) h += detailHTML(p);
-    h += '</div></li>';
+    h += '</article>' + repliesHTML(p) + '</div>' + postSideHTML(p) + '</div>';
     return h;
   }
 
-  // Owner / moderator actions, then the replies and the reply box.
-  function detailHTML(p) {
-    var u = user();
-    var mine = !!(u && p.authorUid === u.uid);
-    var h = '';
-    // Follow (Board boost step 5): replies and status changes reach the
-    // Notifications panel. Shown to everyone; signed out, it asks to sign in.
-    var fol = follows(p, u && u.uid);
-    var nFol = p.followers ? p.followers.length : (p.authorUid ? 1 : 0);
-    var followBtn = '<button type="button" class="dc-btn ' + (fol ? 'dc-btn-main' : 'dc-btn-normal') + ' dc-btn-sm bd-follow" aria-pressed="' + fol + '"' +
-      ' title="' + esc(tr('bb_follow_tip')) + '" onclick="dcBoard.follow(\'' + jsId(p.id) + '\')"' + (S.busy['follow:' + p.id] ? ' disabled' : '') + '>' +
-      '<span aria-hidden="true">🔔</span> ' + esc(tr(fol ? 'bb_following' : 'bb_follow')) +
-      (nFol ? '<span class="bd-follow-n">' + nFol + '</span>' : '') + '</button>';
-    if ((mine || S.isAdmin) && S.editingId !== p.id) {
-      h += '<div class="bd-actions">' + followBtn;
-      if (mine) h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.edit(\'' + jsId(p.id) + '\')">' + ico('edit') + esc(tr('board_edit')) + '</button>';
-      h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.share(\'' + jsId(p.id) + '\')">' + ico('link') + esc(tr('board_copy_link')) + '</button>';
-      if (S.isAdmin) {
-        h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.pin(\'' + jsId(p.id) + '\')">' + ico('pin') + esc(tr(p.pinned ? 'board_unpin' : 'board_pin')) + '</button>';
-        h += '<label class="bd-status-pick"><span>' + esc(tr('board_status_label')) + '</span><select class="bd-input bd-select" onchange="dcBoard.setPostStatus(\'' + jsId(p.id) + '\', this.value)">' +
-          STATUSES.map(function (s) { return '<option value="' + s + '"' + ((p.status || 'open') === s ? ' selected' : '') + '>' + esc(statusLabel(s)) + '</option>'; }).join('') +
-          '</select></label>';
-        // Moderators can move a post to the right category (a "suggestion"
-        // that is really a question). Authors change theirs through Edit.
-        h += '<label class="bd-status-pick"><span>' + esc(tr('board_category_label')) + '</span><select class="bd-input bd-select" onchange="dcBoard.setPostCategory(\'' + jsId(p.id) + '\', this.value)">' +
-          CATEGORIES.map(function (c) { return '<option value="' + c + '"' + (p.category === c ? ' selected' : '') + '>' + esc(catLabel(c)) + '</option>'; }).join('') +
-          '</select></label>';
-        // Board boost step 14: a Done suggestion → the two fields that give
-        // its changelog entry "💡 Idea from <name> on the Board" (changelog.js)
-        if (p.category === 'suggestion' && p.status === 'done' && !isBot(p)) {
-          h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.copyCredit(\'' + jsId(p.id) + '\')" title="' + esc(tr('bb_cl_copy_tip')) + '">💡 ' + esc(tr('bb_cl_copy')) + '</button>';
-        }
-        // A genre suggestion from the Genre Library (its title starts with
-        // 🏷️): one click opens the add-a-genre window with the name filled in
-        if ((p.title || '').indexOf('🏷') === 0 && window.dcGenreLib) {
-          h += '<button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcGenreLib.addFromPost(\'' + jsId(p.id) + '\')">🏷️ ' + esc(dcGenreLib.tx('ad_from_post')) + '</button>';
-        }
-      }
-      h += '<button type="button" class="dc-btn dc-btn-plain dc-btn-sm dc-btn-danger" onclick="dcBoard.askDeletePost(\'' + jsId(p.id) + '\')">' + ico('trash') + esc(tr('board_delete')) + '</button>';
-      h += '</div>';
-    } else if (S.editingId !== p.id) {
-      h += '<div class="bd-actions">' + followBtn + '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.share(\'' + jsId(p.id) + '\')">' + ico('link') + esc(tr('board_copy_link')) + '</button></div>';
+  // The replies (best answer first, then oldest or newest first) and the
+  // reply box
+  function repliesHTML(p) {
+    var u = user(), replies = S.replies[p.id];
+    var n = replies ? replies.length : (p.replyCount || 0);
+    var h = '<div class="bd-replies bd2-replies"><div class="bd2-rhead"><h3 class="bd2-rhead-t">' + esc(tr(n === 1 ? 'board_replies_one' : 'board_replies_other', { n: n })) + '</h3>';
+    if (replies && replies.length > 1) {
+      h += '<div class="dc-seg bd2-rsort" role="group" aria-label="' + esc(tr('board_sort')) + '">' +
+        [['old', 'bd2_oldest'], ['new', 'bd2_newest']].map(function (o) {
+          var on = (S.rsort || 'old') === o[0];
+          return '<button type="button" class="' + (on ? 'active' : '') + '" aria-pressed="' + on + '" onclick="dcBoard.rsort(\'' + o[0] + '\')">' + esc(tr(o[1])) + '</button>';
+        }).join('') + '</div>';
     }
-
-    var replies = S.replies[p.id];
-    h += '<div class="bd-replies">';
+    h += '</div>';
     if (!replies) {
       h += '<div class="bd-note">' + esc(tr('board_loading')) + '</div>';
     } else if (!replies.length) {
@@ -1410,52 +1624,154 @@
       var isQ = p.category === 'question';
       var canMark = isQ && !!(u && (p.authorUid === u.uid || S.isAdmin));
       var best = isQ && p.solvedReply ? p.solvedReply : '';
-      var ordered = best ? replies.filter(function (r) { return r.id === best; }).concat(replies.filter(function (r) { return r.id !== best; })) : replies;
+      var list = S.rsort === 'new' ? replies.slice().reverse() : replies;
+      var ordered = best ? list.filter(function (r) { return r.id === best; }).concat(list.filter(function (r) { return r.id !== best; })) : list;
       h += '<ul class="bd-reply-list">' + ordered.map(function (r) {
         var canDel = !!(u && (r.authorUid === u.uid || p.authorUid === u.uid || S.isAdmin));
         var isOp = r.authorUid === p.authorUid;
         var isBest = !!best && r.id === best;
-        return '<li class="bd-reply' + (isBest ? ' bd-reply-best' : '') + '">' +
-          '<div class="bd-meta">' + avatar(r.authorPhoto, r.authorName) +
+        return '<li class="bd-reply bd2-reply' + (isBest ? ' bd-reply-best' : '') + '">' + avatar(r.authorPhoto, r.authorName) +
+          '<div class="bd2-reply-main"><div class="bd-meta">' +
           '<span class="bd-author">' + esc(r.authorName || tr('board_anon')) + '</span>' +
           badgesHTML(r.authorUid) +
           (isOp ? '<span class="bd-op">' + esc(tr('board_op')) + '</span>' : '') +
+          '<span title="' + esc(new Date(toMs(r.createdAt)).toLocaleString()) + '">' + esc(ago(toMs(r.createdAt))) + '</span>' +
           (isBest ? '<span class="bd-best-tag">✓ ' + esc(tr('bb_best')) + '</span>' : '') +
-          '<span class="bd-sep">·</span><span title="' + esc(new Date(toMs(r.createdAt)).toLocaleString()) + '">' + esc(ago(toMs(r.createdAt))) + '</span>' +
           (canDel ? '<button type="button" class="bd-link bd-reply-del" onclick="dcBoard.askDeleteReply(\'' + jsId(p.id) + '\',\'' + jsId(r.id) + '\')" aria-label="' + esc(tr('board_delete_reply')) + '">' + esc(tr('board_delete')) + '</button>' : '') +
           '</div><div class="bd-reply-body">' + richText(r.body || '') + '</div>' + imagesHTML(r.images) +
-          // reactions, then (for the question's author) the best-answer mark
-          '<div class="bd-reply-foot">' + reactionsHTML(r, p.id, r.id, true) +
+          // the reactions used, React, then (for the question's author) the best-answer mark
+          '<div class="bd-reply-foot">' + reactionsHTML(r, p.id, r.id, false) + rxAddHTML(p.id, r.id) +
           (canMark ? '<button type="button" class="bd-link bd-mark-best" onclick="dcBoard.markBest(\'' + jsId(p.id) + '\',\'' + (isBest ? '' : jsId(r.id)) + '\')">' +
             (isBest ? '' : '✓ ') + esc(tr(isBest ? 'bb_best_unmark' : 'bb_best_mark')) + '</button>' : '') +
-          '</div></li>';
+          '</div></div></li>';
       }).join('') + '</ul>';
     }
     if (u) {
-      h += '<form class="bd-reply-form" onsubmit="dcBoard.reply(event,\'' + jsId(p.id) + '\')">' +
+      h += '<form class="bd-reply-form bd2-rbox" onsubmit="dcBoard.reply(event,\'' + jsId(p.id) + '\')">' + myAvatar() + '<div class="bd2-rbox-main">' +
         '<textarea id="bdReplyInput" data-draft class="bd-input bd-textarea" rows="3" maxlength="' + MAX_REPLY + '" placeholder="' + esc(tr('board_reply_ph')) + '" aria-label="' + esc(tr('board_reply_ph')) + '" oninput="dcBoard.count(this)" onpaste="dcBoard.pasteImg(event,\'bdReply\')"></textarea>' +
         attachHTML('bdReply', 'bdReplyInput') +
         '<div class="bd-composer-foot"><span class="bd-note"></span><span class="bd-count" data-for="bdReplyInput"></span>' +
-        '<button type="submit" class="dc-btn dc-btn-main"' + (S.busy['reply:' + p.id] ? ' disabled' : '') + '>' + esc(tr('board_reply_btn')) + '</button></div></form>';
+        '<button type="submit" class="dc-btn dc-btn-main"' + (S.busy['reply:' + p.id] ? ' disabled' : '') + '>' + esc(tr('board_reply_btn')) + '</button></div></div></form>';
     } else {
       h += '<div class="bd-signin bd-signin-sm"><span>' + esc(tr('board_signin_reply')) + '</span>' +
         '<button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcSignIn()">' + esc(tr('board_signin_btn')) + '</button></div>';
     }
-    h += '</div>';
-    return h;
+    return h + '</div>';
+  }
+
+  // The open post's side panel: where an idea or bug is, who follows it,
+  // and the moderator tools
+  function postSideHTML(p) {
+    var u = user(), status = p.status || 'open';
+    var h = '<aside class="bd2-side">';
+    // Posted → Planned → In progress → Done (ideas, bugs, and any post a
+    // moderator gave a status)
+    if (!isBot(p) && (p.category === 'suggestion' || p.category === 'bug' || status !== 'open')) {
+      h += '<section class="bd2-box"><h3 class="bd2-box-t">' + esc(tr('bd2_progress')) + '</h3>';
+      if (status === 'declined') {
+        h += statusHTML('declined');
+      } else {
+        var at = { open: 0, planned: 1, progress: 2, done: 3 }[status] || 0;
+        h += '<ol class="bd2-steps">' + ['open', 'planned', 'progress', 'done'].map(function (s, i) {
+          return '<li class="bd2-step bd-status-' + s + (i < at ? ' past' : i === at ? ' now' : '') + '"><span class="bd2-step-dot" aria-hidden="true"></span>' +
+            '<span>' + esc(i === 0 ? tr('bd2_posted') : statusLabel(s)) + (i === 0 ? ' <small>' + esc(ago(toMs(p.createdAt))) + '</small>' : '') + '</span></li>';
+        }).join('') + '</ol>';
+      }
+      h += '</section>';
+    }
+    // Follow (Board boost step 5): replies and status changes reach the
+    // Notifications panel. Shown to everyone; signed out, it asks to sign in.
+    var nFol = p.followers ? p.followers.length : (p.authorUid ? 1 : 0);
+    var fol = follows(p, u && u.uid);
+    h += '<section class="bd2-box"><div class="bd2-fol"><span class="bd2-fol-n">' + nFol + '</span><span><b>' +
+      esc(tr(nFol === 1 ? 'bd2_followers_one' : 'bd2_followers_other', { n: nFol })) + '</b><small>' + esc(tr('bd2_followers_sub')) + '</small></span></div>' +
+      '<button type="button" class="dc-btn ' + (fol ? 'dc-btn-main' : 'dc-btn-normal') + ' bd-follow bd2-box-btn" aria-pressed="' + fol + '" title="' + esc(tr('bb_follow_tip')) + '"' +
+      ' onclick="dcBoard.follow(\'' + jsId(p.id) + '\')"' + (S.busy['follow:' + p.id] ? ' disabled' : '') + '>' + ico('bell') + esc(tr(fol ? 'bb_following' : 'bb_follow')) + '</button></section>';
+    if (S.isAdmin) h += modBoxHTML(p);
+    return h + '</aside>';
+  }
+  // Moderator tools: status, category, pin, and the extras some posts get
+  function modBoxHTML(p) {
+    var h = '<section class="bd2-box bd2-mod"><div class="bd2-box-h"><h3 class="bd2-box-t">' + esc(tr('bd2_mod_tools')) + '</h3><span class="bd2-box-sub">' + esc(tr('bd2_mod_only')) + '</span></div>';
+    h += '<div class="bd2-mod-grid">';
+    h += '<label class="bd-status-pick"><span>' + esc(tr('board_status_label')) + '</span><select class="bd-input bd-select" onchange="dcBoard.setPostStatus(\'' + jsId(p.id) + '\', this.value)">' +
+      STATUSES.map(function (s) { return '<option value="' + s + '"' + ((p.status || 'open') === s ? ' selected' : '') + '>' + esc(statusLabel(s)) + '</option>'; }).join('') +
+      '</select></label>';
+    // Moderators can move a post to the right category (a "suggestion"
+    // that is really a question). Authors change theirs through Edit.
+    h += '<label class="bd-status-pick"><span>' + esc(tr('board_category_label')) + '</span><select class="bd-input bd-select" onchange="dcBoard.setPostCategory(\'' + jsId(p.id) + '\', this.value)">' +
+      CATEGORIES.map(function (c) { return '<option value="' + c + '"' + (p.category === c ? ' selected' : '') + '>' + esc(catLabel(c)) + '</option>'; }).join('') +
+      '</select></label></div><div class="bd2-mod-acts">';
+    h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.pin(\'' + jsId(p.id) + '\')">' + ico('pin') + esc(tr(p.pinned ? 'board_unpin' : 'board_pin')) + '</button>';
+    // Board boost step 14: a Done suggestion → the two fields that give
+    // its changelog entry "💡 Idea from <name> on the Board" (changelog.js)
+    if (p.category === 'suggestion' && p.status === 'done' && !isBot(p)) {
+      h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="dcBoard.copyCredit(\'' + jsId(p.id) + '\')" title="' + esc(tr('bb_cl_copy_tip')) + '">💡 ' + esc(tr('bb_cl_copy')) + '</button>';
+    }
+    // A genre suggestion from the Genre Library (its title starts with
+    // 🏷️): one click opens the add-a-genre window with the name filled in
+    if ((p.title || '').indexOf('🏷') === 0 && window.dcGenreLib) {
+      h += '<button type="button" class="dc-btn dc-btn-main dc-btn-sm" onclick="dcGenreLib.addFromPost(\'' + jsId(p.id) + '\')">🏷️ ' + esc(dcGenreLib.tx('ad_from_post')) + '</button>';
+    }
+    return h + '</div></section>';
+  }
+
+  /* The reaction picker: the four reactions in a small pop-up under the
+     smiley. Floats on <body> (like the emoji grid) so a redraw doesn't close
+     it; Escape or a click elsewhere does. */
+  var _rxPop = null;
+  function closeRxPick() {
+    if (!_rxPop) return;
+    _rxPop.remove(); _rxPop = null;
+    document.removeEventListener('mousedown', onRxOutside, true);
+    document.removeEventListener('keydown', onRxKey, true);
+  }
+  function onRxOutside(e) {
+    if (_rxPop && !_rxPop.contains(e.target) && !(e.target.closest && e.target.closest('.bd2-rx-add'))) closeRxPick();
+  }
+  function onRxKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeRxPick(); } }
+  function openRxPick(btn, postId, replyId) {
+    var key = postId + '|' + (replyId || '');
+    if (_rxPop) { var same = _rxPop.dataset.key === key; closeRxPick(); if (same) return; }
+    if (!user()) { promptSignIn(); return; }
+    var pop = document.createElement('div');
+    pop.className = 'bd2-rx-pop';
+    pop.dataset.key = key;
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', tr('bd2_react'));
+    pop.innerHTML = RX.map(function (e) {
+      var label = tr('bb_rx_' + e[0]);
+      return '<button type="button" data-k="' + e[0] + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + e[1] + '</button>';
+    }).join('');
+    pop.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-k]'); if (!b) return;
+      closeRxPick();
+      toggleReaction(postId, replyId, b.dataset.k);
+    });
+    document.body.appendChild(pop);
+    // Under the button, kept on screen; above it when there's no room below
+    var r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8)) + 'px';
+    pop.style.top = Math.max(8, r.bottom + 6 + ph > window.innerHeight ? r.top - ph - 6 : r.bottom + 6) + 'px';
+    _rxPop = pop;
+    document.addEventListener('mousedown', onRxOutside, true);
+    document.addEventListener('keydown', onRxKey, true);
+    var first = pop.querySelector('button'); if (first) first.focus({ preventScroll: true });
   }
 
   // ── Pictures and emoji in the forms ────────────────────────────────────────
   // The row under a textarea: emoji button, add-picture button (a hidden file
   // input inside a <label>, so a real click opens the file chooser), then the
   // pictures waiting to be posted, each with a remove button.
-  function attachHTML(key, taId) {
+  // extra: more buttons for the row (the new-post form's Add a poll)
+  function attachHTML(key, taId, extra) {
     var list = _pending[key] || [];
     var full = list.length >= MAX_IMAGES;
     var h = '<div class="bd-attach">';
     h += '<button type="button" class="dc-btn dc-btn-normal dc-btn-sm bd-emoji-btn" aria-haspopup="true" onclick="dcBoard.emoji(this,\'' + taId + '\')" title="' + esc(tr('board_emoji')) + '">' + ico('smile') + '<span>' + esc(tr('board_emoji')) + '</span></button>';
     h += '<label class="dc-btn dc-btn-normal dc-btn-sm bd-img-btn' + (full ? ' disabled' : '') + '" title="' + esc(tr(full ? 'board_img_full' : 'board_add_image')) + '">' + ico('image') + '<span>' + esc(tr('board_add_image')) + '</span>' +
       '<input type="file" accept="image/*" multiple' + (full ? ' disabled' : '') + ' onchange="dcBoard.addImg(this,\'' + key + '\')"></label>';
+    h += extra || '';
     if (S.busy['img:' + key]) h += '<span class="bd-note">' + esc(tr('board_img_working')) + '</span>';
     h += '</div>';
     if (list.length) {
@@ -1713,18 +2029,23 @@
     try { history.replaceState(null, '', '#t=board' + (id ? '/' + id : '')); } catch (e) {}
   }
   function openPost(id) {
+    // remember where the list was, for Back
+    if (!S.openId) S.listY = window.scrollY || 0;
     S.openId = id;
     if (S.editingId && S.editingId !== id) S.editingId = null;
     _drafts['bdReplyInput'] = '';
     _pending.bdReply = [];
     subscribeReplies(id);
     setHash(id);
+    closeRxPick();
     render();
-    var el = document.getElementById('bdPost-' + id);
-    if (el && el.getBoundingClientRect().top < 80) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    // the post's page starts at the top of the Board
+    var root = document.getElementById('boardView');
+    if (root && root.getBoundingClientRect().top < 0) window.scrollTo(0, Math.max(0, root.getBoundingClientRect().top + window.scrollY - 70));
   }
   function closePost() {
     S.openId = null; S.editingId = null;
+    closeRxPick();
     unsubscribeReplies();
     setHash(null);
   }
@@ -1744,6 +2065,7 @@
     // Called by the nav handler in app.js when the Board tab is shown/left.
     show: function (postId) {
       _active = true;
+      S.seenBefore = seenAt();   // posts newer than this get a "New" mark
       markSeen();   // the unread count clears while the Board is open (step 7)
       // Back from "Make the picture" without posting it: the post is still open
       if (_resume && user()) { S.composing = true; S.newCat = 'showchart'; }
@@ -1763,6 +2085,8 @@
       if (_unsubPosts) { _unsubPosts(); _unsubPosts = null; }
       unsubscribeReplies();
       S.openId = null; S.editingId = null; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null; S.poll = null;
+      document.body.classList.remove('bd2-lock');
+      closeRxPick();
     },
     // Opens one post from anywhere on the site (a notification about a reply
     // or a status change, notifications.js): goes to the Board tab first if
@@ -1935,7 +2259,7 @@
     /* The Genre Library's "Suggest on the Board" (genrelib.js, 2026-11-18):
        the Board with the new-post form open as a Suggestion, title and text
        filled in. The title starts with 🏷️, which is how a moderator's view
-       knows to offer "Add to genre list" (detailHTML). */
+       knows to offer "Add to genre list" (modBoxHTML). */
     composeGenre: function (title, body) {
       if (!user()) { toast(tr('board_signin_note')); return false; }
       S.smart = null;
@@ -1998,13 +2322,44 @@
       S.composing = true;
       render();
     },
+    // Opens the New post window (it keeps what was typed last time it closed)
     compose: function () {
       if (!user()) { toast(tr('board_signin_note')); return; }
-      if (S.composing) S.newCat = null;
-      S.composing = !S.composing;
+      S.composing = true;
       render();
-      if (S.composing) { var el = document.getElementById('bdNewTitle'); if (el) el.focus(); }
+      var el = document.getElementById('bdNewTitle'); if (el) el.focus({ preventScroll: true });
     },
+    // The quick buttons in "Start a post": the window ready for a poll, a
+    // picture (the file chooser opens) or a chart
+    composeWith: function (kind) {
+      if (!user()) { toast(tr('board_signin_note')); return; }
+      if (kind === 'poll' && !S.poll) S.poll = { n: 2 };
+      if (kind === 'showchart') S.newCat = 'showchart';
+      S.composing = true;
+      render();
+      if (kind === 'image') { var f = document.querySelector('.bd2-dlg .bd-img-btn input'); if (f && !f.disabled) f.click(); }
+      var el = document.getElementById(kind === 'poll' ? 'bdPoll0' : 'bdNewTitle');
+      if (el && kind !== 'image') el.focus({ preventScroll: true });
+    },
+    // The × / the dimmed page / Escape: closes the window, keeps the draft
+    closeCompose: function () { S.composing = false; closeEmoji(); render(); },
+    // Back from a post's page to the list, where it was
+    back: function () {
+      var y = S.listY;
+      closePost(); render();
+      window.scrollTo(0, y);
+    },
+    // Side panel quick filters: posts I follow / my posts ('' = all)
+    setMine: function (m) { S.mine = m === 'follow' || m === 'mine' ? m : ''; render(); },
+    // Roadmap rows: filter the list to that status (a second tap shows all)
+    roadmap: function (s) {
+      if (STATUSES.indexOf(s) < 0) return;
+      S.status = S.status === s ? 'all' : s; savePrefs(); render();
+      var t = document.querySelector('#boardView .bd2-tabs');
+      if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' });
+    },
+    rxPick: function (btn, postId, replyId) { openRxPick(btn, postId, replyId); },
+    rsort: function (o) { S.rsort = o === 'new' ? 'new' : 'old'; render(); },
     cancelCompose: function (isEdit) {
       if (isEdit) { clearForm('bdEdit'); _pending.bdEdit = []; S.editingId = null; }
       else { clearForm('bdNew'); _pending.bdNew = []; S.composing = false; S.smart = null; S.item = null; S.chart = null; S.newCat = null; S.poll = null; clearPollDrafts(); }
@@ -2026,7 +2381,7 @@
       else createPost(f.cat, f.title, f.body);
     },
     toggle: function (id) {
-      if (S.openId === id) { closePost(); render(); }
+      if (S.openId === id) dcBoard.back();
       else openPost(id);
     },
     vote: function (id) { toggleVote(id); },
@@ -2050,7 +2405,7 @@
     // Typing in the "something else" box picks that option
     predOther: function () { var r = document.querySelector('input[name="bdPred"][value="other"]'); if (r) r.checked = true; _predSel = 'other'; },
     predSel: function (v) { _predSel = String(v); },
-    shelfToggle: function (open) { _stats.open = !!open; },
+    shelfToggle: function (open) { _stats.open = !!open; render(); },
     joinD100: function () {
       if (window.dcDank100 && dcDank100.openFromPromo) dcDank100.openFromPromo();
       else if (typeof dcGoTab === 'function') dcGoTab('dank100');
@@ -2211,6 +2566,11 @@
       });
     } catch (e) {}
   }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !_active || !S.composing || _emojiPop || _rxPop) return;
+    if (document.querySelector('.awards-picker-confirm')) return;   // a warning window is open
+    window.dcBoard.closeCompose();
+  });
   if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) hookAuth();
   else document.addEventListener('DOMContentLoaded', hookAuth);
 })();

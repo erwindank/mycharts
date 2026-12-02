@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "A new look for the Community Board":
+    ["Um novo visual para o Fórum da comunidade",
+     "O Fórum ficou mais fácil de usar. Um só botão Nova publicação no topo, as categorias em uma fileira de abas (deslize para o lado no celular) e Top / Novo / Ativo, busca e status em uma linha só. As publicações são cartões: quem postou e quando, o título e depois uma fileira com voto, reações, respostas e seguir. Ideias e bugs mostram em que pé estão. O tema da semana fica no topo, e um painel lateral reúne suas insígnias, os posts que você segue, os seus posts, os planos e o tópico mais novo do Dank 100. Agora um post abre na própria página com Voltar, e Nova publicação abre numa janela onde cada tipo de post diz para que serve. Tudo o que você tinha continua lá."],
   "Play your year speaks about your life":
     ["Reproduzir seu ano fala da sua vida",
      "Reproduzir seu ano agora é a trilha sonora da sua vida, não um filme: onde seu ano começou, a música do seu ano, a voz do seu ano e as vozes que te fizeram companhia, como soou cada mês, o som do seu verão, suas madrugadas, o dia em que você não conseguiu parar, alguém novo, a música que você não conseguia largar, seu ano em música, quem você foi este ano, a trilha sonora do seu 2026 e um obrigado por ouvir no final. O nome da sua trilha sonora é escolhido pelo jeito que você ouviu (como Reincidente, Turno da noite ou \"Quase sempre Slayyyter\"), e em Compartilhar você pode escolher outro, seu álbum número 1 ou digitar o seu."],
