@@ -35,8 +35,13 @@ def sheets_proxy():
     }
 
     PAGE_SIZE = 50000
-    csv_header = None
-    all_data_rows = []
+    # Memory fix 2026-12-01 (Render restarted the server for going over its
+    # memory limit): this used to turn every cell of the whole sheet into a
+    # Python list of strings, then write it all out again — roughly 10x the
+    # sheet's size in RAM, enough to blow the 512 MB instance on a big
+    # library. Now each page is kept as the raw CSV bytes Google sent, and
+    # only one page at a time is parsed (just to count its rows).
+    parts = []   # raw CSV bytes, header once, then each page's data lines
     offset = 0
     first_page = True
 
@@ -54,35 +59,40 @@ def sheets_proxy():
             if 'text/html' in ct:
                 return api_error('Sheet is not public — set sharing to "Anyone with the link can view"', 403)
 
-            text = r.content.decode('utf-8').lstrip('﻿')
-            rows = list(csv.reader(io.StringIO(text)))
-
-            if not rows:
+            body = r.content
+            del r
+            if body.startswith(b'\xef\xbb\xbf'):   # drop the UTF-8 BOM
+                body = body[3:]
+            if not body.strip():
                 break
 
+            # gviz/tq puts the header row on every page. Header cells are
+            # plain column names (no line breaks inside), so the first line
+            # break ends it.
+            nl = body.find(b'\n')
+            header = body if nl < 0 else body[:nl + 1]
+            data = b'' if nl < 0 else body[nl + 1:]
+            del body
+
             if first_page:
-                csv_header = rows[0]
-                data_rows = rows[1:]
+                parts.append(header if header.endswith(b'\n') else header + b'\n')
                 first_page = False
-            else:
-                # gviz/tq always includes the header row on every paginated response
-                data_rows = rows[1:]
 
-            all_data_rows.extend(data_rows)
+            # Count this page's rows with the csv reader (a cell can hold a
+            # line break, so counting lines would be wrong). Nothing is kept.
+            row_count = sum(1 for _ in csv.reader(io.StringIO(data.decode('utf-8'))))
 
-            if len(data_rows) < PAGE_SIZE:
+            if data:
+                parts.append(data if data.endswith(b'\n') else data + b'\n')
+            del data
+
+            if row_count < PAGE_SIZE:
                 break
 
             offset += PAGE_SIZE
 
-        out = io.StringIO()
-        writer = csv.writer(out)
-        if csv_header:
-            writer.writerow(csv_header)
-        writer.writerows(all_data_rows)
-
         return Response(
-            out.getvalue().encode('utf-8'),
+            b''.join(parts),
             content_type='text/csv; charset=utf-8',
         )
     except req_lib.exceptions.Timeout:
