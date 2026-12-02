@@ -173,6 +173,41 @@
       upRun, rank, weeks: tot.size,
     };
   }
+  // The week's chart order (2026-12-02, the user's ask: with ties the weekly
+  // slideshow's lists didn't follow the chart). Songs, artists and albums on the
+  // same plays are put in the order the Weekly chart tab gives them, with the
+  // chart's own tie rules (rankSortWithStatus): on last week's chart first, then
+  // back after a gap, then brand new; then last week's place; then whoever got
+  // to that count first. Status and last week's place come from the run's
+  // entries, not from flags left on the shared tallies (other passes rewrite
+  // those). Returns cmp(type, keyA, keyB): <0 / >0, or null when the run has no
+  // tally for a key (the caller falls back to plays). null without a run.
+  function sfWeekOrder(rs) {
+    if (typeof _crFull !== 'function' || typeof rankSortWithStatus !== 'function') return null;
+    const full = _crFull('week'), wk = SFP.start, pwk = wkKeyBack(rs, 1);
+    const pm = full && full.periodMap && full.periodMap[wk];
+    if (!pm) return null;
+    const cache = {};
+    const infoOf = type => {
+      if (cache[type]) return cache[type];
+      const tally = pm[type] || {}, run = full.result[type] || {}, info = new Map();
+      for (const k in tally) {
+        let chartStatus = 2, prevRank = Infinity;   // 2 = never charted before
+        const d = run[k];
+        if (d) for (const e of d.entries) {        // entries run oldest → newest
+          if (e.periodKey >= wk) break;
+          chartStatus = 1;                         // charted before (back after a gap)
+          if (e.periodKey === pwk) { chartStatus = 0; prevRank = e.rank; }   // on last week's chart
+        }
+        info.set(k, { count: tally[k].count, chartStatus, prevRank, firstAchieved: tally[k].firstAchieved });
+      }
+      return (cache[type] = info);
+    };
+    return (type, a, b) => {
+      const I = infoOf(type), x = I.get(a), y = I.get(b);
+      return x && y ? rankSortWithStatus(x, y) : null;
+    };
+  }
   // where a period's chosen film title is kept (this device)
   const sfTitleKey = D => 'dc_sf_title_' + D.id + '_' + (D.id === 'all' ? 'all' : D.id === 'year' ? stYear : D.id === 'month' ? stYear + '-' + stMonth : SFP ? SFP.start : '');
   function sfBuildData() {
@@ -205,8 +240,18 @@
     });
     D.songs = songMap.size; D.artists = artMap.size;
     D.minutes = Math.round(plays.length * 3.5);   // no song lengths in plays: ~3.5 min a play, shown as "about"
-    D.topArtists = [...artMap].sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const songsRanked = [...songMap.values()].sort((a, b) => b.n - a.n);
+    // a week ranks like its Weekly chart: ties go by the chart's own rules
+    // (sfWeekOrder), so every list here shows the chart's positions; other
+    // periods keep most plays first
+    let wkOrder = null;
+    if (per === 'week') { try { wkOrder = sfWeekOrder(rs); } catch (e) { wkOrder = null; } }
+    const rankBy = (type, ka, kb, na, nb) => {
+      if (nb !== na) return nb - na;
+      const c = wkOrder ? wkOrder(type, ka, kb) : null;
+      return c == null ? 0 : c;
+    };
+    D.topArtists = [...artMap].sort((a, b) => rankBy('artists', a[0], b[0], a[1], b[1])).slice(0, 5);
+    const songsRanked = [...songMap].sort((a, b) => rankBy('songs', a[0], b[0], a[1].n, b[1].n)).map(e => e[1]);
     D.topSongs = songsRanked.slice(0, 5).map(s => [s.title, s.artist, s.n, s.album]);
     // every song of the period, most played first — the "Your top songs"
     // screen makes a Top 50 / 100 / 200 / any-number playlist from it
@@ -218,11 +263,12 @@
     // albums, counted the way the albums chart does (roll-up, separated types left out)
     try {
       const roll = rollupOn(RU_PERIOD), albumMap = {};
-      for (const p of plays) tallyAlbumPlay(albumMap, p, roll, k => { const [album, artist] = k.split('|||'); return { album, artist, count: 0 }; });
+      // (the key rides along so a week can break ties the chart's way)
+      for (const p of plays) tallyAlbumPlay(albumMap, p, roll, k => { const i = k.lastIndexOf('|||'); return { key: k, album: k.slice(0, i), artist: k.slice(i + 3), count: 0 }; });
       // same rule as stRenderTopCharts: hidden releases and separated singles / EPs stay out
       const sep = new Set(separatedTypes());
       const ranked = Object.values(albumMap).filter(e => { const b = albumBucketOf(e.album, e.artist); return b !== HIDDEN_BUCKET && !sep.has(b); })
-        .sort((a, b) => b.count - a.count);
+        .sort((a, b) => rankBy('albums', a.key, b.key, a.count, b.count));
       D.topAlbums = ranked.slice(0, 5).map(e => [e.album, e.artist, e.count]);
       D.wall = ranked.slice(0, 40).map(e => [e.album, e.artist]);   // the cover's wall of albums
     } catch (e) { D.topAlbums = []; D.wall = []; }
