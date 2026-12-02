@@ -306,7 +306,10 @@
 
     // award winners: what Your Soundtrack's award chapter found for this period
     const gf = typeof _stFacts !== 'undefined' && _stFacts.grammys;
-    D.awards = gf && gf.n ? { n: gf.n, list: gf.list || [] } : null;
+    // 2026-12-01: the awards track counts real-life wins only; your own My
+    // Grammys picks get their own track, once that year's ballot is finished
+    D.awards = gf && gf.real && gf.real.n ? { n: gf.real.n, list: gf.real.list || [] } : null;
+    D.myAwards = gf && gf.mine && gf.mine.n ? { n: gf.mine.n, list: gf.mine.list || [] } : null;
 
     // genres: the song's genre through the app's shared genre flow (sheet / picks /
     // MusicBrainz / Last.fm …), counted over up to 3,000 of the period's plays
@@ -418,6 +421,8 @@
     if (D.peak) { wantPic(picKey('s', D.peak.what, D.peak.whatArtist)); wantPic(picKey('r', D.peak.whatArtist)); }
     if (D.certs) { wantPic(picKey('s', D.certs.best, D.certs.artist)); wantPic(picKey('r', D.certs.artist)); }   // the top plaque's cover + artist
     if (D.certs && D.certs.list) D.certs.list.slice(0, 30).forEach(r => wantPic(picKey('s', r[0], r[1])));
+    // award winners' photos (real wins + My Grammys)
+    [D.awards, D.myAwards].forEach(A => A && A.list.forEach(l => wantPic(picKey('r', l.artist))));
     if (D.disc) wantPic(picKey('r', D.disc.best));
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
@@ -1121,17 +1126,22 @@
       T(g, t('sf_critics_line'), 90, y2 + 110, { size: 44, w: 500, f: F.s, a: ap(tt, 1.2), c: 'rgba(255,255,255,.7)', maxW: 900 });
     }, { song: albumSong(D.rating.album, D.rating.artist) });
 
-    if (D.awards) add('awards', t('sf_n_awards'), (g, tt) => {
-      bg(g, tt, PALS[3]);
-      T(g, '🏆', 90, 560, { size: 170, f: 'sans-serif', a: ap(tt, 0.1) });
-      const y1 = T(g, t(D.awards.n === 1 ? 'sf_awards_one' : 'sf_awards_line', { n: fmt(D.awards.n) }), 90, 760, { size: 86, w: 800, a: ap(tt, 0.3), maxW: 900, lines: 3 });
-      D.awards.list.forEach((l, i) => {
+    // one awards screen, used twice: real-life wins, then your My Grammys picks.
+    // Each winner row has the artist's photo; the screen plays the first winner's top song.
+    const awardsScreen = (A, emoji, oneKey, manyKey, pal) => (g, tt) => {
+      bg(g, tt, PALS[pal]);
+      T(g, emoji, 90, 560, { size: 170, f: 'sans-serif', a: ap(tt, 0.1) });
+      const y1 = T(g, t(A.n === 1 ? oneKey : manyKey, { n: fmt(A.n) }), 90, 760, { size: 86, w: 800, a: ap(tt, 0.3), maxW: 900, lines: 3 });
+      A.list.forEach((l, i) => {
         const a = ap(tt, 0.9 + i * 0.25, 0.4), y = Math.max(1180, y1 + 200) + i * 150;
         g.save(); g.globalAlpha = a; g.fillStyle = 'rgba(0,0,0,.25)'; rr(g, 90, y - 90, 900, 130, 24); g.fill();
-        T(g, l.artist, 130, y - 30, { size: 42, w: 700, maxW: 830, lines: 1 });
-        T(g, `${l.category} · ${l.show} ${l.year}`, 130, y + 16, { size: 30, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: 830, lines: 1 }); g.restore();
+        cover(g, picKey('r', l.artist), 110, y - 75, 100, { round: true, shadow: false });
+        T(g, l.artist, 235, y - 30, { size: 42, w: 700, maxW: 730, lines: 1 });
+        T(g, `${l.category} · ${l.show} ${l.year}`, 235, y + 16, { size: 30, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: 730, lines: 1 }); g.restore();
       });
-    });
+    };
+    if (D.awards) add('awards', t('sf_n_awards'), awardsScreen(D.awards, '🏆', 'sf_awards_one', 'sf_awards_line', 3), { song: D.awards.list[0] ? artistSong(D.awards.list[0].artist) : null });
+    if (D.myAwards) add('myawards', t('sf_n_myawards'), awardsScreen(D.myAwards, '⭐', 'sf_myawards_one', 'sf_myawards_line', 6), { song: D.myAwards.list[0] ? artistSong(D.myAwards.list[0].artist) : null });
 
     if (D.compare) add('sequel', t('sf_n_sequel', { p: D.compare.prev }), (g, tt) => {
       bg(g, tt, PALS[5]);

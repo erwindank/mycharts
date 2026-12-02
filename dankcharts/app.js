@@ -66013,8 +66013,25 @@ function stRenderGrammys(plays) {
   if (!withAwards.length) { quiet(checking); return; }
 
   // list: the first few winners with their newest win, for the soundtrack film's award track (story.js)
+  // 2026-12-01: the film keeps real-life wins and My Grammys apart —
+  //   real: only wins at the real shows (the film's awards track)
+  //   mine: My Grammys picks, only from years whose ballot is finished (every
+  //         category switched on has a winner), for the film's second awards
+  //         track — so it shows up once the user has done that year's picks
+  const ballotDone = yr => {
+    const d = typeof _awardsYearData !== 'undefined' && _awardsYearData[yr];
+    if (!d || !d.categories) return false;
+    const on = Object.values(d.categories).filter(c => c && c.enabled);
+    return on.length > 0 && on.every(c => c.winner && c.winner.artist);
+  };
+  const filmList = keep => withAwards
+    .map(w => ({ artist: w.artist, entries: w.entries.filter(keep) }))
+    .filter(w => w.entries.length)
+    .map(w => { const e = [...w.entries].sort((x, y) => y.year - x.year)[0]; return { artist: w.artist, category: e.category, show: e.show, year: e.year, title: e.title || '', wins: w.entries.length }; });
+  const realFilm = filmList(e => e.real), mineFilm = filmList(e => !e.real && ballotDone(e.year));
   _stFacts.grammys = { n: withAwards.length, top: withAwards[0].artist,
-    list: withAwards.slice(0, 3).map(w => { const e = [...w.entries].sort((x, y) => y.year - x.year || (y.real ? 1 : 0) - (x.real ? 1 : 0))[0]; return { artist: w.artist, category: e.category, show: e.show, year: e.year }; }) };
+    real: { n: realFilm.length, list: realFilm.slice(0, 3) },
+    mine: { n: mineFilm.length, list: mineFilm.slice(0, 3) } };
   const shown = withAwards.slice(0, 8);
   el.innerHTML = `<div class="st-grammy-grid">${shown.map((item, i) => {
     // Real wins and your own My Grammys picks are told apart everywhere: the
