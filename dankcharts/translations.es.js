@@ -7929,8 +7929,8 @@ TRANSLATIONS['es'] = Object.assign({
     sf_paused: 'En pausa',
     // story loading screen (story.js LOADING SCREEN)
     sf_loading: 'Preparando tu banda sonora…',
-    sf_loading_pics: 'Buscando las portadas',
-    sf_loading_music: 'Buscando las canciones',
+    sf_loading_pics: 'Juntándolo todo',
+    sf_loading_music: 'Preparando la música',
     sf_loading_almost: 'Casi listo',
     sf_loading_skip: 'Toca para empezar ya',
     sf_pause: 'Pausar',
