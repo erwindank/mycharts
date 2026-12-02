@@ -6863,6 +6863,7 @@ const TRANSLATIONS = {
     sf_save_vids: 'Each slide as its own video',
     sf_clip_making: 'Making video {{i}} of {{n}}… {{p}}% · tap to stop',
     sf_clip_failed: "This browser can't make videos",
+    sf_clip_len: 'Length of each video',
     sf_tap_to_share: 'Ready: tap to share',
     sf_working: 'Working…',
     sf_earlier: 'Earlier',

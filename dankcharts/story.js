@@ -2039,7 +2039,10 @@
   // MAX_S = Instagram Reels' 3 minutes; STORY_S = where a Story gets cut into parts
   const INTRO_S = 2.4, END_S = 1.8, CREDITS_X = 1.6, MAX_S = 180, STORY_S = 60, FPS = 30;
   const MUXER_SRC = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js';
-  const S = { picks: [], speed: 'normal', job: null, file: null, slideFile: null, imgFiles: null };
+  // lengths for "each slide as a video" (seconds), the pick kept in dc_sf_cliplen
+  const CLIP_LENS = [5, 10, 15, 20, 30];
+  const S = { clipLen: (() => { try { const v = +localStorage.getItem('dc_sf_cliplen'); return CLIP_LENS.includes(v) ? v : 5; } catch (e) { return 5; } })(),
+    picks: [], speed: 'normal', job: null, file: null, slideFile: null, imgFiles: null };
 
   // the closing frame the video always ends on
   const END = { id: 'end', name: 'dankcharts.fm', draw: (g, tt) => {
@@ -2325,6 +2328,11 @@
           </div>
           <!-- Every slide as a video (2026-12-02, the user's ask): this slide
                alone, or one clip per slide of the video (intro + the picks) -->
+          <!-- how long each of those clips runs (2026-12-02, the user's ask) -->
+          <div class="sf-sh-row"><span>${esc(t('sf_clip_len'))}</span>
+            <div class="sf-seg" role="group" aria-label="${esc(t('sf_clip_len'))}">
+              ${CLIP_LENS.map(n => `<button type="button" data-sh="cliplen" data-v="${n}">${n} s</button>`).join('')}
+            </div></div>
           <div class="sf-sh-row sf-sh-more">
             <button type="button" class="sf-btn" data-sh="clip">${esc(t('sf_save_slide_vid', { n: cur.name }))}</button>
             <button type="button" class="sf-btn" data-sh="clips">${esc(t('sf_save_vids'))}</button>
@@ -2394,6 +2402,7 @@
     // over 60 s is fine, just not in one Story: say how Instagram handles it
     p.querySelector('.sf-sh-note').hidden = over || len <= STORY_S || !S.picks.length;
     p.querySelector('.sf-sh-note').textContent = t('sf_note_long');
+    p.querySelectorAll('[data-sh="cliplen"]').forEach(b => { const on = +b.dataset.v === S.clipLen; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
     p.querySelectorAll('[data-sh="speed"]').forEach(b => { b.classList.toggle('is-on', b.dataset.v === S.speed); b.setAttribute('aria-pressed', b.dataset.v === S.speed); });
     p.querySelector('[data-sh="make"]').disabled = over || !S.picks.length || !!S.job;
     syncMusic(p, len);
@@ -2459,6 +2468,17 @@
     else if (k === 'slide') {
       if (S.slideFile) shareFiles([S.slideFile], b);
       else { b.disabled = true; prepSlide(P.slides[P.i]).then(() => { b.disabled = false; if (canShareFiles()) b.textContent = t('sf_tap_to_share'); else shareFiles([S.slideFile], b); }); }
+    }
+    else if (k === 'cliplen') {
+      if (S.job && S.job.clipBtn) return;   // not while clips are being made
+      S.clipLen = +b.dataset.v;
+      try { localStorage.setItem('dc_sf_cliplen', String(S.clipLen)); } catch (e) {}
+      // clips made at the old length are dropped: the next tap makes them again
+      S.clipFile = S.clipFiles = null;
+      const c1 = document.querySelector('#sfStory [data-sh="clip"]'), c2 = document.querySelector('#sfStory [data-sh="clips"]');
+      if (c1) c1.textContent = t('sf_save_slide_vid', { n: P.slides[P.i].name });
+      if (c2) c2.textContent = t('sf_save_vids');
+      syncLen();
     }
     else if (k === 'clip' || k === 'clips') {
       // busy on this button: a second tap stops it
@@ -2688,8 +2708,12 @@
     await waitPics(8000);
     try {
       for (let i = 0; i < list.length && !job.cancel; i++) {
-        const s = list[i], d = dur(s) + 0.5, frames = Math.round(d * FPS);
-        const seq = [{ s, d, k: 1 }];
+        // the length picked (5–30 s). The slide plays at the app's pace and then
+        // stays on the finished screen (it keeps its gentle movement); a length
+        // shorter than the slide's animation speeds it up so it still finishes,
+        // with half a second to rest (the credits roll always reaches the end)
+        const s = list[i], d = S.clipLen, frames = Math.round(d * FPS);
+        const seq = [{ s, d, k: Math.max(1, dur(s) / (d - 0.5)) }];
         let blob = null;
         for (const hw of ['no-preference', 'prefer-software']) {
           if (blob || job.cancel) break;

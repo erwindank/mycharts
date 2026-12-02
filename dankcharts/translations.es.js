@@ -7984,6 +7984,7 @@ TRANSLATIONS['es'] = Object.assign({
     sf_save_vids: 'Cada diapositiva como su propio vídeo',
     sf_clip_making: 'Creando vídeo {{i}} de {{n}}… {{p}} % · toca para parar',
     sf_clip_failed: 'Este navegador no puede crear vídeos',
+    sf_clip_len: 'Duración de cada vídeo',
     sf_tap_to_share: 'Listo: toca para compartir',
     sf_working: 'Preparando…',
     sf_earlier: 'Antes',
