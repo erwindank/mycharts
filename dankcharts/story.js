@@ -97,6 +97,9 @@
   // and the Soundtrack page); null = the Soundtrack page's own period.
   let SFP = null;
   const ymd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+  // a date kept as its local parts [y, m, d, h, min] and back (D.raw, see sfWords)
+  const dk = d => [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()];
+  const kd = a => new Date(a[0], a[1], a[2], a[3] || 0, a[4] || 0);
   // short hour ("6 PM") for the hour-by-hour rows and bars of a day
   const hourShort = h => { try { return new Date(2000, 0, 1, h).toLocaleTimeString(loc(), { hour: 'numeric' }); } catch (e) { return h + 'h'; } };
   const weekdayShort = d => { try { return cap(d.toLocaleDateString(loc(), { weekday: 'short' }).replace('.', '')); } catch (e) { return String(d.getDay()); } };
@@ -156,7 +159,7 @@
     // plays per chart week: this week and the 7 before it
     const tot = new Map();
     for (const k in full.periodMap) { let n = 0; const sm = full.periodMap[k].songs; for (const s in sm) n += sm[s].count; tot.set(k, n); }
-    const trend = [7, 6, 5, 4, 3, 2, 1, 0].map(n => { const k = wkKeyBack(rs, n); return { lab: dayMonth(ymd(k)), v: tot.get(k) || 0 }; });
+    const trend = [7, 6, 5, 4, 3, 2, 1, 0].map(n => { const k = wkKeyBack(rs, n); return { k, lab: dayMonth(ymd(k)), v: tot.get(k) || 0 }; });   // k: sfWords redoes lab
     const cur = trend[7].v, prev = trend[6].v;
     const before = trend.slice(3, 7).map(x => x.v), avg4 = before.reduce((a, b) => a + b, 0) / 4;
     // weeks in a row with more plays than the week before, ending this week
@@ -224,11 +227,10 @@
     const inCut = d => !soFar || d.getMonth() < 11;
     const plays = (short ? allPlays.filter(p => inRange(tzDateOf(p))) : stGetPeriodPlays().filter(p => inCut(tzDateOf(p)))).sort((a, b) => a.date - b.date);
     if (!plays.length) return null;
-    const label = per === 'week' ? t('sf_lbl_week', { d: dateYear(rs) })
-      : per === 'day' ? (() => { try { return cap(rs.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })); } catch (e) { return SFP.start; } })()
-      : per === 'month' ? cap(monthLong(stMonth - 1)) + ' ' + stYear : stGetPeriodLabel();
-    const D = { soFar, id: per, label, plays: plays.length, name: sfName() };
-    D.inP = per === 'all' ? t('sf_in_all') : per === 'month' ? t('sf_in_month') : per === 'week' ? t('sf_in_week') : per === 'day' ? t('sf_in_day') : t('sf_in_year', { y: stYear });
+    const D = { soFar, id: per, plays: plays.length, name: sfName() };
+    // the facts every word is made from (sfWords): the label, inP and the
+    // other words below are filled in there, in the language that is on
+    const R = D.raw = { per, rs: short ? SFP.start : null, y: stYear, m: stMonth };
     const td = plays.map(p => tzDateOf(p));
 
     // counts
@@ -274,8 +276,8 @@
     } catch (e) { D.topAlbums = []; D.wall = []; }
 
     // opening theme: the first play of the period
-    D.first = { song: plays[0].title, artist: plays[0].artist, album: plays[0].album || '',
-      date: per === 'all' ? dateYear(td[0]) : per === 'day' ? (() => { try { return td[0].toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' }); } catch (e) { return hourLabel(td[0].getHours()); } })() : dateLong(td[0]) };
+    D.first = { song: plays[0].title, artist: plays[0].artist, album: plays[0].album || '' };
+    R.first = dk(td[0]);
 
     // scene by scene: one theme per month (year) / week (month) / year (All-Time)
     const groups = new Map();
@@ -285,26 +287,19 @@
         : per === 'week' ? dayIdx(d) - dayIdx(rs) : per === 'day' ? Math.floor(d.getHours() / 3) : d.getFullYear();
       (groups.get(g) || groups.set(g, []).get(g)).push(p);
     });
-    D.scenes = [...groups.keys()].sort((a, b) => a - b).map(g => {
-      const s = topSongOf(groups.get(g));
-      const lab = per === 'year' ? monthShort(g) : per === 'month' ? t('sf_week_short', { n: g + 1 })
-        : per === 'week' ? weekdayShort(new Date(rs.getFullYear(), rs.getMonth(), rs.getDate() + g)) : per === 'day' ? hourShort(g * 3) : String(g);
-      return [lab, s.title, s.artist, s.album, groups.get(g).length];
-    });
-    if (per === 'all' && D.scenes.length > 15) D.scenes = D.scenes.slice(-15);
-
-    // loudest stretch: plays per month / week / year
+    // (the first item of each scene, its label, is filled in by sfWords)
     const gKeys = [...groups.keys()].sort((a, b) => a - b);
+    R.gk = gKeys;
+    R.sk = per === 'all' && gKeys.length > 15 ? gKeys.slice(-15) : gKeys;
+    D.scenes = R.sk.map(g => {
+      const s = topSongOf(groups.get(g));
+      return ['', s.title, s.artist, s.album, groups.get(g).length];
+    });
+
+    // loudest stretch: plays per month / week / year (labels and title: sfWords)
     const vals = gKeys.map(g => groups.get(g).length);
     const pk = vals.indexOf(Math.max(...vals));
-    D.bars = {
-      labels: gKeys.map(g => per === 'year' ? monthShort(g).slice(0, 1) : per === 'month' ? t('sf_week_short', { n: g + 1 })
-        : per === 'week' ? weekdayShort(new Date(rs.getFullYear(), rs.getMonth(), rs.getDate() + g)).slice(0, 3) : per === 'day' ? hourShort(g * 3) : String(g).slice(2)),
-      values: vals, peak: pk,
-      title: cap(per === 'year' ? t('sf_loud_month', { m: monthLong(gKeys[pk]) }) : per === 'month' ? t('sf_loud_week', { n: gKeys[pk] + 1 })
-        : per === 'week' ? t('sf_loud_day', { d: weekdayLong(new Date(rs.getFullYear(), rs.getMonth(), rs.getDate() + gKeys[pk])) })
-        : per === 'day' ? t('sf_loud_hours', { h: hourShort(gKeys[pk] * 3) }) : t('sf_loud_year', { y: gKeys[pk] })),
-    };
+    D.bars = { labels: [], values: vals, peak: pk, title: '' };
 
     // the season theme (year: the busiest season; month: weekends; All-Time: every summer)
     if (per === 'year' || per === 'all') {
@@ -315,23 +310,24 @@
       let name = per === 'all' ? 'summer' : null;
       if (!name || !by[name]) name = Object.keys(by).sort((a, b) => by[b].length - by[a].length)[0];
       const s = topSongOf(by[name]);
-      D.season = { name: t('sf_season_' + name + (per === 'all' ? '_all' : '')), when: t('sf_when_' + name + (per === 'all' ? '_all' : '')), song: s.title, artist: s.artist, plays: s.n };
+      R.season = name;   // name / when: sfWords
+      D.season = { song: s.title, artist: s.artist, plays: s.n };
     } else if (per === 'day') {
       D.season = null;
     } else {
       const wk = plays.filter((p, i) => { const g = td[i].getDay(); return g === 0 || g === 6; });
       const s = wk.length ? topSongOf(wk) : null;
-      D.season = s ? { name: t('sf_season_weekend'), when: t('sf_when_weekend'), song: s.title, artist: s.artist, plays: s.n } : null;
+      R.season = 'weekend';
+      D.season = s ? { song: s.title, artist: s.artist, plays: s.n } : null;
     }
 
     // listening clock + the after-hours score (10 pm – 3 am)
     D.clock = new Array(24).fill(0); td.forEach(d => D.clock[d.getHours()]++);
-    const ph = D.clock.indexOf(Math.max(...D.clock));
-    D.clockPeak = hourLabel(ph);
+    R.ph = D.clock.indexOf(Math.max(...D.clock));   // D.clockPeak: sfWords
     const night = plays.filter((p, i) => { const h = td[i].getHours(); return h >= 22 || h < 3; });
     const ns = night.length >= 5 ? topSongOf(night) : null;
     D.night = ns ? { song: ns.title, artist: ns.artist } : null;
-    if (D.night) { const nh = [22, 23, 0, 1, 2].sort((a, b) => D.clock[b] - D.clock[a])[0]; D.night.hour = hourLabel(nh); }
+    if (D.night) R.nh = [22, 23, 0, 1, 2].sort((a, b) => D.clock[b] - D.clock[a])[0];   // D.night.hour: sfWords
     const nightShare = night.length / plays.length;
     const morningShare = plays.filter((p, i) => { const h = td[i].getHours(); return h >= 5 && h < 10; }).length / plays.length;
 
@@ -347,15 +343,18 @@
       : per === 'week' ? [dayIdx(rs), dayIdx(rs) + 6] : [first, last];
     const nDays = span[1] - span[0] + 1, bins = Math.min(365, nDays), cells = new Array(bins).fill(0);
     for (const [k, e] of dayCount) { const b = Math.min(bins - 1, Math.floor((k - span[0]) / nDays * bins)); if (b >= 0) cells[b] = Math.max(cells[b], e.n); }
+    R.peak = dk(peak.d);   // D.peak.date: sfWords
     D.peak = per === 'day' ? null   // one day: no "the day you couldn't stop"
-      : { date: per === 'all' ? dateYear(peak.d) : dateLong(peak.d), plays: peak.n, what: pTop.title, whatArtist: pTop.artist, whatPlays: pTop.n, cells, idx: Math.min(bins - 1, Math.floor((dayIdx(peak.d) - span[0]) / nDays * bins)) };
+      : { plays: peak.n, what: pTop.title, whatArtist: pTop.artist, whatPlays: pTop.n, cells, idx: Math.min(bins - 1, Math.floor((dayIdx(peak.d) - span[0]) / nDays * bins)) };
 
     // discoveries: artists whose first play ever falls in the period
     const fs = stGetFirstSeenArtists();
     const inPer = d => { const z = tzDate(d); return per === 'all' || (short ? inRange(z) : (z.getFullYear() === stYear && (per === 'year' || z.getMonth() + 1 === stMonth))); };
     const fresh = [...artMap].filter(([a]) => fs[a] && inPer(fs[a])).sort((a, b) => b[1] - a[1]);
-    D.disc = fresh.length && per !== 'all' ? { count: fresh.length, best: fresh[0][0], plays: fresh[0][1], since: dateShort(tzDate(fs[fresh[0][0]])) } : null;
-    if (per === 'all' && fresh.length) D.disc = { count: fresh.length, best: D.topArtists[0][0], plays: D.topArtists[0][1], since: dateYear(tzDate(fs[D.topArtists[0][0]] || plays[0].date)) };
+    // (D.disc.since: sfWords, from R.since)
+    if (fresh.length && per !== 'all') { D.disc = { count: fresh.length, best: fresh[0][0], plays: fresh[0][1] }; R.since = dk(tzDate(fs[fresh[0][0]])); }
+    else if (per === 'all' && fresh.length) { D.disc = { count: fresh.length, best: D.topArtists[0][0], plays: D.topArtists[0][1] }; R.since = dk(tzDate(fs[D.topArtists[0][0]] || plays[0].date)); }
+    else D.disc = null;
 
     // loyalty: the artist found in the most months (year) / years (All-Time)
     D.loyal = null;
@@ -365,7 +364,7 @@
       let best = null; for (const [a, set] of pres) if (!best || set.size > best[1].size || (set.size === best[1].size && artMap.get(a) > artMap.get(best[0]))) best = [a, set];
       if (best && best[1].size >= Math.min(6, gKeys.length)) {
         D.loyal = { artist: best[0], n: best[1].size, of: gKeys.length, unit: per === 'year' ? 'month' : 'year',
-          labels: gKeys.map(g => per === 'year' ? monthShort(g).slice(0, 1) : String(g).slice(2)), on: gKeys.map(g => best[1].has(g)) };
+          labels: [], on: gKeys.map(g => best[1].has(g)) };   // labels: sfWords
       }
     }
 
@@ -408,7 +407,7 @@
       if (prev.length >= 10) {
         const prevTop = topArtistOf(prev);
         D.compare = { pct: Math.round((plays.length / prev.length - 1) * 100), prevPlays: prev.length,
-          prev: t('sf_prev_week'), prevTop: prevTop ? prevTop[0] : '', same: prevTop && prevTop[0] === D.topArtists[0][0] };
+          prev: '', prevTop: prevTop ? prevTop[0] : '', same: prevTop && prevTop[0] === D.topArtists[0][0] };   // prev: sfWords
       }
     } else if (per === 'day') {
       // your usual day: the days you played music in the 30 days before (like the old Daily recap)
@@ -417,7 +416,7 @@
       const nd = new Set(prev.map(p => dayIdx(tzDateOf(p)))).size;
       if (nd >= 3) {
         const avg = Math.max(1, Math.round(prev.length / nd));
-        D.compare = { pct: Math.round((plays.length / avg - 1) * 100), prevPlays: avg, prev: t('sf_prev_usual'), prevTop: '', same: false };
+        D.compare = { pct: Math.round((plays.length / avg - 1) * 100), prevPlays: avg, prev: '', prevTop: '', same: false };
       }
     } else if (per !== 'all') {
       const py = per === 'year' ? stYear - 1 : (stMonth === 1 ? stYear - 1 : stYear), pm = per === 'year' ? 0 : (stMonth === 1 ? 12 : stMonth - 1);
@@ -425,8 +424,9 @@
       const prev = allPlays.filter(p => { const d = tzDateOf(p); return d.getFullYear() === py && (per === 'year' || d.getMonth() + 1 === pm) && inCut(d); });
       if (prev.length >= 20) {
         const prevTop = topArtistOf(prev);
+        R.pm = pm;
         D.compare = { pct: Math.round((plays.length / prev.length - 1) * 100), prevPlays: prev.length,
-          prev: per === 'year' ? String(py) : monthLong(pm - 1), prevTop: prevTop ? prevTop[0] : '', same: prevTop && prevTop[0] === D.topArtists[0][0] };
+          prev: '', prevTop: prevTop ? prevTop[0] : '', same: prevTop && prevTop[0] === D.topArtists[0][0] };
       }
     }
 
@@ -454,13 +454,15 @@
       }
       // the biggest milestones: your largest overall one + the three largest artist ones, in date order
       const pick = [...over.slice(-1), ...art.sort((x, y) => y.n - x.n).slice(0, 3)].sort((x, y) => x.d - y.d);
-      D.miles = pick.length >= 2 ? pick.map(m => ({ date: per === 'all' ? dateYear(m.d) : dateShort(m.d), text: m.a ? t('sf_ms_artist', { n: fmt(m.n), a: m.a }) : t('sf_ms_all', { n: fmt(m.n) }), a: m.a })) : null;
+      // date / text: sfWords, from R.miles
+      D.miles = pick.length >= 2 ? pick.map(m => ({ date: '', text: '', a: m.a })) : null;
+      R.miles = D.miles ? pick.map(m => ({ n: m.n, d: dk(m.d) })) : null;
       if (certs.length) {
         const w = x => x.tier === 'diamond' ? 2 + x.mult : x.tier === 'plat' ? 2 : 1;
         const best = certs.slice().sort((x, y) => w(y) - w(x) || y.d - x.d)[0];
         D.certs = { gold: certs.filter(x => x.tier === 'gold').length, plat: certs.filter(x => x.tier === 'plat').length,
           diamond: certs.filter(x => x.tier === 'diamond').length, best: best.song, artist: best.artist, tier: best.tier,
-          level: best.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(best.mult) : t('sf_diamond')) : t(best.tier === 'plat' ? 'cert_plat' : 'cert_gold'),
+          level: '', mult: best.mult,   // level: sfWords
           // every song certified in the period, once, at its highest level — the
           // moving collage at the bottom of the plaques screen
           list: (() => { const m = new Map(); for (const x of certs) { const k = (x.song + '|' + x.artist).toLowerCase(), o = m.get(k); if (!o || w(x) > w(o)) m.set(k, x); }
@@ -542,8 +544,65 @@
     const topShare = D.topArtists[0][1] / plays.length;
     const discShare = fresh.length / Math.max(1, artMap.size);
     const kind = (D.loyal && D.loyal.n === D.loyal.of) || topShare > 0.09 ? 'loyal' : per !== 'all' && discShare > 0.3 ? 'explorer' : (D.streak && D.streak.songDays >= 5) ? 'replay' : 'mixer';
-    D.role = { title: t('sf_role', { a: t('sf_trait_' + time), b: t('sf_kind_' + kind) }),
-      traits: [t('sf_tr_' + time), t('sf_tr_' + kind), D.disc ? t('sf_tr_finds', { n: fmt(D.disc.count) }) : t('sf_tr_artists', { n: fmt(D.artists) })] };
+    R.time = time; R.kind = kind;   // D.role: sfWords
+    sfWords(D);   // every word, including D.titles (the name chips)
+    let pick = null; try { pick = JSON.parse(localStorage.getItem(sfTitleKey(D)) || 'null'); } catch (e) {}
+    D.titleKind = pick && (pick.k === 'custom' ? pick.text : D.titles.some(x => x.k === pick.k)) ? pick.k : D.titles[0].k;
+    D.titleCustom = pick && pick.k === 'custom' ? String(pick.text || '').slice(0, 60) : '';
+    D.film.title = filmTitle(D);
+    return D;
+  }
+
+  /* ── The words, in the language that is on (2026-12-02) ──────────────
+     sfBuildData keeps the facts (D.raw: the period, the dates as local
+     [y, m, d, h, min], the month / week / hour numbers, which season, which
+     kind of listener) and this turns them into words. It runs when the data
+     is built and again in a shared link's viewer, on opening and on every
+     language switch — a link made in Spanish used to stay in Spanish for a
+     friend reading in English, because the copy carried the maker's words.
+     A link saved before this has no D.raw and keeps its words as they were
+     (its maker can refresh it with Update link). Dates are kept as their
+     local parts, not a timestamp: the copy is read in the friend's time zone
+     and must still say the day the maker played it. */
+  function sfWords(D) {
+    const R = D.raw; if (!R) return D;
+    const per = R.per, y = R.y, m = R.m, rs = R.rs ? ymd(R.rs) : null;
+    const dayOf = g => new Date(rs.getFullYear(), rs.getMonth(), rs.getDate() + g);
+    D.label = per === 'week' ? t('sf_lbl_week', { d: dateYear(rs) })
+      : per === 'day' ? (() => { try { return cap(rs.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })); } catch (e) { return R.rs; } })()
+      : per === 'month' ? cap(monthLong(m - 1)) + ' ' + y : per === 'year' ? String(y) : t('st_period_alltime');
+    D.inP = per === 'all' ? t('sf_in_all') : per === 'month' ? t('sf_in_month') : per === 'week' ? t('sf_in_week') : per === 'day' ? t('sf_in_day') : t('sf_in_year', { y });
+    const f = kd(R.first);
+    D.first.date = per === 'all' ? dateYear(f) : per === 'day' ? (() => { try { return f.toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' }); } catch (e) { return hourLabel(f.getHours()); } })() : dateLong(f);
+    // scenes and the loudest stretch
+    const lab = g => per === 'year' ? monthShort(g) : per === 'month' ? t('sf_week_short', { n: g + 1 })
+      : per === 'week' ? weekdayShort(dayOf(g)) : per === 'day' ? hourShort(g * 3) : String(g);
+    D.scenes.forEach((s, i) => { s[0] = lab(R.sk[i]); });
+    const gk = R.gk, top = gk[D.bars.peak];
+    D.bars.labels = gk.map(g => per === 'year' ? monthShort(g).slice(0, 1) : per === 'month' ? t('sf_week_short', { n: g + 1 })
+      : per === 'week' ? weekdayShort(dayOf(g)).slice(0, 3) : per === 'day' ? hourShort(g * 3) : String(g).slice(2));
+    D.bars.title = cap(per === 'year' ? t('sf_loud_month', { m: monthLong(top) }) : per === 'month' ? t('sf_loud_week', { n: top + 1 })
+      : per === 'week' ? t('sf_loud_day', { d: weekdayLong(dayOf(top)) })
+      : per === 'day' ? t('sf_loud_hours', { h: hourShort(top * 3) }) : t('sf_loud_year', { y: top }));
+    if (D.season && R.season) {
+      const k = R.season + (per === 'all' && R.season !== 'weekend' ? '_all' : '');
+      D.season.name = t('sf_season_' + k); D.season.when = t('sf_when_' + k);
+    }
+    D.clockPeak = hourLabel(R.ph);
+    if (D.night) D.night.hour = hourLabel(R.nh);
+    if (D.peak) D.peak.date = per === 'all' ? dateYear(kd(R.peak)) : dateLong(kd(R.peak));
+    if (D.disc && R.since) D.disc.since = per === 'all' ? dateYear(kd(R.since)) : dateShort(kd(R.since));
+    if (D.loyal) D.loyal.labels = gk.map(g => per === 'year' ? monthShort(g).slice(0, 1) : String(g).slice(2));
+    if (D.compare) D.compare.prev = per === 'week' ? t('sf_prev_week') : per === 'day' ? t('sf_prev_usual') : per === 'year' ? String(y - 1) : monthLong(R.pm - 1);
+    if (D.miles && R.miles) D.miles.forEach((x, i) => {
+      const r = R.miles[i];
+      x.date = per === 'all' ? dateYear(kd(r.d)) : dateShort(kd(r.d));
+      x.text = x.a ? t('sf_ms_artist', { n: fmt(r.n), a: x.a }) : t('sf_ms_all', { n: fmt(r.n) });
+    });
+    if (D.certs) D.certs.level = D.certs.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(D.certs.mult || 1) : t('sf_diamond')) : t(D.certs.tier === 'plat' ? 'cert_plat' : 'cert_gold');
+    if (D.wk && D.wk.trend) D.wk.trend.forEach(x => { if (x.k) x.lab = dayMonth(ymd(x.k)); });
+    D.role = { title: t('sf_role', { a: t('sf_trait_' + R.time), b: t('sf_kind_' + R.kind) }),
+      traits: [t('sf_tr_' + R.time), t('sf_tr_' + R.kind), D.disc ? t('sf_tr_finds', { n: fmt(D.disc.count) }) : t('sf_tr_artists', { n: fmt(D.artists) })] };
     // The soundtrack's name: the Share panel offers these chips or your own
     // words, remembered per period (sfTitleKey).
     // 2026-12-01, second redo — the user's own picks after rejecting two sets.
@@ -551,31 +610,34 @@
     // top artist; plus two number names and two others. "The … Era" is always
     // the default. Personality names (Ride or Die, Night Shift, Obsessed,
     // Uncharted, Main Character …) were all turned down: don't bring them back.
-    const lead = D.topArtists[0][0], A = { a: lead };
+    const A = { a: D.topArtists[0][0] };
     // month soundtracks get the season of that month (flipped for Brazil)
     let season = null;
     if (per === 'month') {
-      const s = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'][stMonth - 1];
+      const s = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'][m - 1];
       season = loc() === 'pt-BR' ? { winter: 'summer', summer: 'winter', spring: 'autumn', autumn: 'spring' }[s] : s;
     }
     D.titles = [
       { k: 'era', text: t('sf_t_era', A) },
       ...(season ? [{ k: 'season-name', text: t('sf_t_' + season, A) }] : []),
       ...['season', 'takeover', 'fever', 'mode', 'overload', 'stan', 'roads', 'ahours', 'supremacy', 'always'].map(k => ({ k, text: t('sf_t_' + k, A) })),
-      { k: 'plays', text: t('sf_t_plays', { n: fmt(plays.length) }) },
+      { k: 'plays', text: t('sf_t_plays', { n: fmt(D.plays) }) },
       { k: 'songs', text: t('sf_t_songs', { n: fmt(D.songs) }) },
       { k: 'nothoughts', text: t('sf_t_nothoughts') },
-      ...(time === 'night' ? [{ k: 'am3', text: t('sf_t_am3') }] : []),   // night listeners only
+      ...(R.time === 'night' ? [{ k: 'am3', text: t('sf_t_am3') }] : []),   // night listeners only
     ];
-    let pick = null; try { pick = JSON.parse(localStorage.getItem(sfTitleKey(D)) || 'null'); } catch (e) {}
-    D.titleKind = pick && (pick.k === 'custom' ? pick.text : D.titles.some(x => x.k === pick.k)) ? pick.k : D.titles[0].k;
-    D.titleCustom = pick && pick.k === 'custom' ? String(pick.text || '').slice(0, 60) : '';
     D.film = {
-      title: D.titleKind === 'custom' ? D.titleCustom : D.titles.find(x => x.k === D.titleKind).text,
+      title: filmTitle(D),
       // the cover's bottom line: the period in numbers, not another "every song of your …"
-      tagline: per === 'day' ? t('sf_cover_stats_day', { n: fmt(plays.length), s: fmt(D.songs) }) : t('sf_cover_stats', { n: fmt(plays.length), s: fmt(D.songs), d: fmt(D.days || 1) }),
+      tagline: per === 'day' ? t('sf_cover_stats_day', { n: fmt(D.plays), s: fmt(D.songs) }) : t('sf_cover_stats', { n: fmt(D.plays), s: fmt(D.songs), d: fmt(D.days || 1) }),
     };
     return D;
+  }
+  // the film's name: the chip picked (in the language on) or the words typed
+  // in, which are the maker's own and never translated
+  function filmTitle(D) {
+    if (D.titleKind === 'custom') return D.titleCustom.trim() || D.titles[0].text;
+    return (D.titles.find(x => x.k === D.titleKind) || D.titles[0]).text;
   }
 
   /* ════════════════════════════════════════════════════════════════════
@@ -2469,7 +2531,13 @@
   // Language changed while the story is open: rebuild the words, keep the track
   function sfOnLanguageChange() {
     if (!P) return;
-    if (P.viewer) { const i = P.i; P.slides = sfBuildSlides(P.D); P.i = Math.min(i, P.slides.length - 1); sync(); syncPaused(); return; }   // a shared copy: no plays to rebuild from
+    // a shared copy: no plays to rebuild from, but its facts (D.raw) give the words again
+    if (P.viewer) {
+      const i = P.i; sfWords(P.D); P.slides = sfBuildSlides(P.D); P.i = Math.min(i, P.slides.length - 1); sync(); syncPaused();
+      document.title = `${P.D.film.title} · ${P.D.label} · dankcharts.fm`;
+      if (document.querySelector('#sfStory .sf-end')) sfViewerEnd();   // the end screen shows the name too
+      return;
+    }
     const i = P.i, tt = P.t, D = sfBuildData();
     if (!D) { sfClose(); return; }
     P.D = D; P.slides = sfBuildSlides(D); P.i = Math.min(i, P.slides.length - 1); P.t = tt;
@@ -3043,6 +3111,7 @@
       return;
     }
     w.remove();
+    sfWords(D);   // the friend's language, not the maker's
     document.title = `${D.film.title} · ${D.label} · dankcharts.fm`;
     sfStart(D, true);
   }
@@ -3420,5 +3489,5 @@
   window.sfClose = sfClose;
   window.sfOnLanguageChange = sfOnLanguageChange;
   // for later steps (picker, video) and for tests
-  window._sf = { buildData: sfBuildData, buildSlides: sfBuildSlides, drawSlide, wantPics: sfWantPics, W, H, state: () => P, share: S, openShare: sfShareOpen };
+  window._sf = { buildData: sfBuildData, buildSlides: sfBuildSlides, words: sfWords, drawSlide, wantPics: sfWantPics, W, H, state: () => P, share: S, openShare: sfShareOpen };
 })();
