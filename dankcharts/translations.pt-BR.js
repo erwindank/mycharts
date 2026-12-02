@@ -8029,7 +8029,7 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_scenes_day: "Como soou cada parte do seu dia",
     st_story_week: "Tocar esta semana",
     st_story_day: "Tocar hoje",
-    btn_play_week: "▶ TOQUE A TRILHA SONORA DA SUA SEMANA",
+    btn_play_week: "▶ TRILHA SONORA DA SEMANA",
     sf_empty_week: "Nada tocado nesta semana ainda.",
     sf_empty_day: "Nada tocado neste dia ainda.",
     sf_n_album_week: "A trilha sonora da sua semana",

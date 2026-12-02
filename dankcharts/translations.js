@@ -6907,7 +6907,7 @@ const TRANSLATIONS = {
     sf_scenes_day: "What each part of your day sounded like",
     st_story_week: "Play this week",
     st_story_day: "Play today",
-    btn_play_week: "▶ PLAY YOUR WEEK'S SOUNDTRACK",
+    btn_play_week: "▶ WEEK'S SOUNDTRACK",
     sf_empty_week: "Nothing played this week yet.",
     sf_empty_day: "Nothing played on this day yet.",
     sf_n_album_week: "The soundtrack of your week",
