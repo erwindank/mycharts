@@ -492,9 +492,19 @@
     const s = h / 500;
     g.save(); g.translate(x, y); g.scale(s, s); g.translate(-76, -10);
     g.lineWidth = o.lw || 26; g.lineCap = 'round'; g.lineJoin = 'round';
+    const a0 = g.globalAlpha;
     LOGO.forEach((p, i) => {
       const f = o.draw ? ap(t, i * 0.055, 0.45) : 1;
       if (f <= 0.001) return;
+      // o.chase: the app's loading logo (.dc-logo-load / dcLogoChase in
+      // style.css, the one shown while Google Sheets loads): the pieces light
+      // up one after another, 1.1 s round, each 110 ms after the one before,
+      // faint (0.22) → full at 20 % of the round → faint again. Same order as
+      // the SVG's --i, so it looks the same. Runs with reduced motion too, like the CSS.
+      if (o.chase) {
+        const ph = ((((t - i * 0.11) % 1.1) + 1.1) % 1.1) / 1.1;
+        g.globalAlpha = a0 * (ph < 0.2 ? 0.22 + 0.78 * ph / 0.2 : 1 - 0.78 * (ph - 0.2) / 0.8);
+      }
       g.strokeStyle = p.c; g.beginPath();
       if (p.r) {
         const a0 = p.a[0] * Math.PI / 180, a1 = p.a[1] * Math.PI / 180, L1 = p.r * Math.abs(a1 - a0);
@@ -1658,7 +1668,7 @@
     g.fillStyle = '#07090f'; g.fillRect(0, 0, W, H);
     const rg = g.createRadialGradient(540, 820, 0, 540, 820, 900); rg.addColorStop(0, '#1c2350'); rg.addColorStop(1, '#07090f00');
     g.fillStyle = rg; g.fillRect(0, 0, W, H);
-    drawLogo(g, 540 - 0.672 * 320 / 2, 560, 320, L.t, { eq: RM ? 0 : 1 });   // the bars bounce while it loads
+    drawLogo(g, 540 - 0.672 * 320 / 2, 560, 320, L.t, { chase: true });   // the app's own loading logo (pieces light up in turn)
     drawWordmark(g, 540, 1060, 96, ap(L.t, 0.1));
     T(g, t('sf_loading'), 540, 1200, { size: 46, w: 500, f: F.s, align: 'center', a: ap(L.t, 0.25), c: 'rgba(255,255,255,.85)', maxW: 900 });
     // progress bar
