@@ -4360,7 +4360,9 @@
       background: currentColor;
       flex-shrink: 0;
       display: inline-block;
-      animation: clNewPulse 2.4s ease-in-out infinite;
+      /* 2026-12-01 speed: 5 pulses (~12 s), then it rests — box-shadow
+         repaints every frame, so an endless pulse cost CPU on every page */
+      animation: clNewPulse 2.4s ease-in-out 5;
     }
 
     /* A slow halo rather than a blink: enough to catch the eye on the way past,
@@ -17251,7 +17253,7 @@
       /* No room for a dot and a number inside a 30px circle, so the count wins
          and the whole button carries the pulse instead. */
       .cl-new-btn .cl-new-dot { display: none; }
-      .cl-new-btn { animation: clNewPulse 2.4s ease-in-out infinite; }
+      .cl-new-btn { animation: clNewPulse 2.4s ease-in-out 5; }   /* 5 pulses then rest (speed, 2026-12-01) */
       #clNewCount {
         font-family: var(--font-sans);
         font-size: var(--fs-xs);
@@ -35761,7 +35763,11 @@ body:not(:is([data-view="day"], [data-view="week"], [data-view="month"], [data-v
 .sf-ban-eq i:nth-child(8n+5) { background: #f6962c; } .sf-ban-eq i:nth-child(8n+6) { background: #ae3473; }
 .sf-ban-eq i:nth-child(8n+7) { background: #b9a247; } .sf-ban-eq i:nth-child(8n+8) { background: #326a9f; }
 @media (prefers-reduced-motion: no-preference) {
-  .sf-ban-eq i { animation: sfBanEq 1.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -0.23s); }
+  /* 2026-12-01 speed: 6 swings (~10 s) then the bars rest, instead of forever —
+     24 endless animations kept a phone's CPU busy on every chart page. The bars
+     rest at different heights (each starts at its own point), so it still reads
+     as an equaliser. will-change keeps the swing off the main thread. */
+  .sf-ban-eq i { animation: sfBanEq 1.6s ease-in-out 6 alternate both; animation-delay: calc(var(--i) * -0.23s); will-change: transform; }
 }
 @keyframes sfBanEq { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
 .sf-ban-txt { display: grid; gap: 4px; min-width: 0; flex: 1 1 260px; }
