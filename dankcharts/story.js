@@ -574,12 +574,40 @@
   }
   function record(g, cx, cy, r, t, key) {
     if (r <= 2) return;
-    g.save(); g.translate(cx, cy); g.rotate(RM ? 0 : t * 2.2);
-    g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = '#0b0b0e'; g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2;
-    for (let q = r * 0.45; q < r; q += 10) { g.beginPath(); g.arc(0, 0, q, 0, 7); g.stroke(); }
+    // 2026-12-01: shinier so it reads as vinyl at a glance — drop shadow,
+    // clearer grooves, a fixed light shine, glossy rim, label edge + spindle hole
+    g.save(); g.translate(cx, cy);
+    g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = r * 0.18; g.shadowOffsetY = r * 0.05;
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = '#0b0b0e'; g.fill(); g.restore();
+    g.save(); g.rotate(RM ? 0 : t * 2.2);
+    const body = g.createRadialGradient(0, 0, r * 0.3, 0, 0, r);
+    body.addColorStop(0, '#1a1a20'); body.addColorStop(1, '#070709');
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = body; g.fill();
+    // grooves: fine lines, with a few wider gaps between "tracks"
+    g.lineWidth = 1.5;
+    for (let q = r * 0.4, j = 0; q < r * 0.97; q += 6, j++) {
+      g.strokeStyle = j % 11 === 0 ? 'rgba(0,0,0,.9)' : (j % 2 ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.04)');
+      g.lineWidth = j % 11 === 0 ? 4 : 1.5;
+      g.beginPath(); g.arc(0, 0, q, 0, 7); g.stroke();
+    }
     const im = picOf(key), iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, m = Math.min(iw, ih);
-    g.beginPath(); g.arc(0, 0, r * 0.34, 0, 7); g.clip(); g.drawImage(im, (iw - m) / 2, (ih - m) / 2, m, m, -r * 0.34, -r * 0.34, r * 0.68, r * 0.68);
+    g.save(); g.beginPath(); g.arc(0, 0, r * 0.34, 0, 7); g.clip(); g.drawImage(im, (iw - m) / 2, (ih - m) / 2, m, m, -r * 0.34, -r * 0.34, r * 0.68, r * 0.68); g.restore();
+    g.restore();
+    // light that stays put while the record spins: two bright wedges over the grooves
+    g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.arc(0, 0, r * 0.36, 0, 7, true); g.clip();
+    if (g.createConicGradient) {
+      const cg = g.createConicGradient(-0.8, 0, 0), w0 = 'rgba(255,255,255,0)';
+      [[0, w0], [0.06, 'rgba(255,255,255,.28)'], [0.13, w0], [0.5, w0], [0.56, 'rgba(255,255,255,.2)'], [0.63, w0], [1, w0]].forEach(([o, c]) => cg.addColorStop(o, c));
+      g.fillStyle = cg; g.fillRect(-r, -r, r * 2, r * 2);
+    }
+    g.restore();
+    // glossy rim, a dark ring round the label, and the hole in the middle
+    const rim = g.createLinearGradient(-r, -r, r, r);
+    rim.addColorStop(0, 'rgba(255,255,255,.55)'); rim.addColorStop(0.5, 'rgba(255,255,255,.08)'); rim.addColorStop(1, 'rgba(255,255,255,.4)');
+    g.beginPath(); g.arc(0, 0, r - 2, 0, 7); g.strokeStyle = rim; g.lineWidth = 4; g.stroke();
+    g.beginPath(); g.arc(0, 0, r * 0.34, 0, 7); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 5; g.stroke();
+    g.beginPath(); g.arc(0, 0, Math.max(4, r * 0.035), 0, 7); g.fillStyle = '#050506'; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.stroke();
     g.restore();
   }
   // top-5 lists, built from #5 up to #1
