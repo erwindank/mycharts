@@ -407,6 +407,8 @@
     D.scenes.forEach(r => wantPic(picKey('s', r[1], r[2])));
     wantPic(picKey('s', D.first.song, D.first.artist));
     if (D.season) wantPic(picKey('s', D.season.song, D.season.artist));
+    // late nights slide: the song's cover in the clock + the artist's photo
+    if (D.night) { wantPic(picKey('s', D.night.song, D.night.artist)); wantPic(picKey('r', D.night.artist)); }
     if (D.disc) wantPic(picKey('r', D.disc.best));
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
@@ -760,17 +762,29 @@
 
     if (D.night) add('night', t('sf_n_night'), (g, tt) => {
       bg(g, tt, PALS[0]);
-      T(g, t('sf_night_title'), 90, 420, { size: 66, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 3 });
-      const cx = 540, cy = 990, r0 = 170, max = Math.max(...D.clock, 1);
+      const yt = T(g, t('sf_night_title'), 90, 420, { size: 66, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 3 });
+      // The clock sits well clear of the title: its bars reach r0 + 180, so the
+      // centre goes that far plus a gap below the title's last line
+      const r0 = 175, cx = 540, cy = Math.max(1000, yt + 120 + r0 + 180), max = Math.max(...D.clock, 1);
       D.clock.forEach((v, h) => {
-        const ang = (h / 24) * Math.PI * 2 - Math.PI / 2, len = 26 + (v / max) * 220 * ap(tt, 0.3 + h * 0.04, 0.5);
+        const ang = (h / 24) * Math.PI * 2 - Math.PI / 2, len = 22 + (v / max) * 158 * ap(tt, 0.3 + h * 0.04, 0.5);
         g.save(); g.translate(cx, cy); g.rotate(ang);
         g.fillStyle = h >= 22 || h <= 2 ? '#b146ff' : 'rgba(255,255,255,.35)';
-        rr(g, r0, -12, len, 24, 12); g.fill(); g.restore();
+        rr(g, r0 + 12, -11, len, 22, 11); g.fill(); g.restore();
       });
-      T(g, D.night.hour, cx, cy + 30, { size: fit(g, D.night.hour, 90, 280), w: 800, align: 'center', a: ap(tt, 1.0) });
-      const y1 = 1300;
-      T(g, `${D.night.song} · ${D.night.artist}`, 90, y1 + 70, { size: 62, w: 800, a: ap(tt, 1.4), maxW: 900, lines: 2 });
+      // The night song's cover fills the middle of the clock, ringed in purple
+      const ca = ap(tt, 0.5, 0.6);
+      g.save(); g.globalAlpha = ca; g.translate(cx, cy); g.scale(0.8 + 0.2 * ca, 0.8 + 0.2 * ca);
+      g.beginPath(); g.arc(0, 0, r0 - 4, 0, 7); g.strokeStyle = '#b146ff'; g.lineWidth = 8; g.stroke();
+      cover(g, picKey('s', D.night.song, D.night.artist), -(r0 - 14), -(r0 - 14), (r0 - 14) * 2, { round: true, shadow: false });
+      g.restore();
+      // The busiest late hour goes under the clock, not on top of the cover
+      const yh = T(g, D.night.hour.toUpperCase(), cx, cy + r0 + 180 + 70, { size: 44, w: 700, f: F.m, ls: '10px', align: 'center', c: '#d9a6ff', a: ap(tt, 1.0) });
+      const ys = T(g, D.night.song, 90, yh + 100, { size: fit(g, D.night.song, 80, 900), w: 800, a: ap(tt, 1.3), maxW: 900, lines: 1 });
+      // Artist photo beside the artist's name
+      const ar = 34, ay = ys + 46;
+      g.save(); g.globalAlpha = ap(tt, 1.5); cover(g, picKey('r', D.night.artist), 90, ay - ar - 12, ar * 2, { round: true, shadow: false }); g.restore();
+      T(g, D.night.artist, 90 + ar * 2 + 22, ay + 4, { size: 46, w: 400, f: F.s, a: ap(tt, 1.5), c: 'rgba(255,255,255,.8)', maxW: 900 - ar * 2 - 22, lines: 1 });
     }, { song: [D.night.song, D.night.artist] });
 
     add('peak', t('sf_n_peak'), (g, tt) => {
