@@ -33,7 +33,7 @@
   <!-- All scripts are deferred so the page paints without waiting on them.
        defer preserves execution order, which matters: translations → Chart.js →
        hammer → zoom plugin → firebase SDKs → firebase.js → app.js (in body). -->
-  <script defer src="translations.js?v=579"></script>
+  <script defer src="translations.js?v=580"></script>
   <!-- Only the visitor's own language is downloaded (translations.js holds
        English). This writes a defer tag for the saved language right here, so
        it runs straight after translations.js and before app.js, and the page
@@ -41,7 +41,7 @@
        whenever translations.es / pt-BR / pt-PT .js change (setup-guide.html
        has the same line). -->
   <script>
-    window.DC_I18N_V = 243;
+    window.DC_I18N_V = 244;
     (function () {
       try {
         var l = localStorage.getItem('dankcharts-lang');
@@ -2852,9 +2852,9 @@
       <span class="st-actions">
         <!-- Play your year: the chapters full screen, one headline each -->
         <button class="dc-btn dc-btn-main st-act-btn" id="stStoryBtn" onclick="stStoryOpen()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span id="stStoryBtnLabel">Play your 2026</span></button>
-        <!-- the current week's and today's soundtrack slideshows (story.js, 2026-12-02) -->
-        <button class="dc-btn dc-btn-normal st-act-btn" id="stWeekBtn" onclick="stPlayShort('week')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span data-i18n="st_story_week">Play this week</span></button>
-        <button class="dc-btn dc-btn-normal st-act-btn" id="stDayBtn" onclick="stPlayShort('day')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span data-i18n="st_story_day">Play today</span></button>
+        <!-- last week's and yesterday's soundtrack slideshows: the last finished ones (story.js, 2026-12-02) -->
+        <button class="dc-btn dc-btn-normal st-act-btn" id="stWeekBtn" onclick="stPlayShort('week')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span data-i18n="st_story_week">Play last week</span></button>
+        <button class="dc-btn dc-btn-normal st-act-btn" id="stDayBtn" onclick="stPlayShort('day')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span data-i18n="st_story_day">Play yesterday</span></button>
         <!-- Replay lives in the Year view only, like its section -->
         <button class="dc-btn dc-btn-normal st-act-btn" id="stTopReplayBtn" onclick="stJumpToReplay()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6M8 18v-8M12 18V9M16 18v-5M20 18v-9"/></svg><span data-i18n="st_replay_title">Chart History Replay</span></button>
         <!-- Share: a menu with the slideshow (video / pictures) or a share card (stShareMenu) -->
@@ -5111,7 +5111,7 @@
        app.js so dcIco() is there when app.js draws a window -->
   <script defer src="popups.js?v=14"></script>
   <script defer src="ru-studio.js?v=5"></script>
-  <script defer src="app.js?v=919"></script>
+  <script defer src="app.js?v=920"></script>
   <!-- Play your soundtrack: the Your Soundtrack story as a film (2026-11-30) -->
   <script defer src="story.js?v=53"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->

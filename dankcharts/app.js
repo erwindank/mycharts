@@ -63140,15 +63140,16 @@ function stRenderChapters() {
 function stStoryOpen() {
   if (typeof sfOpen === 'function') sfOpen();
 }
-// Play this week / Play today on the Soundtrack page (2026-12-02): the
-// current chart week's or today's soundtrack slideshow (story.js)
+// Play last week / Play yesterday on the Soundtrack page (2026-12-02): the
+// last FINISHED chart week and day (the user: this week and today are never
+// complete yet), as soundtrack slideshows (story.js)
 function stPlayShort(kind) {
+  const n = tzNow();
   if (kind === 'week' && typeof sfOpenWeek === 'function') {
-    // this chart week's first day (weekStartDay), in the user's time zone
-    const n = tzNow();
-    sfOpenWeek(localDateStr(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() - weekStartDay + 7) % 7))));
+    // this chart week's first day (weekStartDay), in the user's time zone, minus a week
+    sfOpenWeek(localDateStr(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() - weekStartDay + 7) % 7) - 7)));
   }
-  else if (kind === 'day' && typeof sfOpenDay === 'function') sfOpenDay(localDateStr(tzNow()));
+  else if (kind === 'day' && typeof sfOpenDay === 'function') sfOpenDay(localDateStr(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)));
 }
 
 // A language change while Your Soundtrack is open: draw it again (the
