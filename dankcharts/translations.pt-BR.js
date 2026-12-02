@@ -7980,6 +7980,11 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_copied: 'Copiado',
     sf_save_slide: 'Salvar este slide ({{n}})',
     sf_save_images: 'Salvar os slides como imagens',
+    // each slide as its own video (story.js makeClips)
+    sf_save_slide_vid: 'Este slide como vídeo ({{n}})',
+    sf_save_vids: 'Cada slide como um vídeo',
+    sf_clip_making: 'Criando vídeo {{i}} de {{n}}… {{p}}% · toque para parar',
+    sf_clip_failed: 'Este navegador não consegue criar vídeos',
     sf_tap_to_share: 'Pronto: toque para compartilhar',
     sf_working: 'Preparando…',
     sf_earlier: 'Antes',

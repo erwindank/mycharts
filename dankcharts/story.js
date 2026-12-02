@@ -2061,13 +2061,16 @@
     S.picks = (Array.isArray(v) ? v : P.slides.filter(s => s.best).map(s => s.id)).filter(id => ids.includes(id) && id !== 'intro');
     try { const v = localStorage.getItem('dc_sf_speed'); S.speed = PER[v] ? v : 'normal'; } catch (e) {}
   }
-  function savePicks() { try { localStorage.setItem(pickKeyLS(), JSON.stringify(S.picks)); localStorage.setItem('dc_sf_speed', S.speed); } catch (e) {} }
+  function savePicks() {
+    // the "each slide as a video" files no longer match the picks: make them again next time
+    if (S.clipFiles) { S.clipFiles = null; const cb = document.querySelector('#sfStory [data-sh="clips"]'); if (cb) cb.textContent = t('sf_save_vids'); }
+    try { localStorage.setItem(pickKeyLS(), JSON.stringify(S.picks)); localStorage.setItem('dc_sf_speed', S.speed); } catch (e) {} }
   const slideById = id => P.slides.find(s => s.id === id);
   const secOf = id => PER[S.speed] * (id === 'credits' ? CREDITS_X : 1);
   const totalLen = () => INTRO_S + S.picks.reduce((a, id) => a + secOf(id), 0) + END_S;
   // long videos get a lower bitrate so a 3-minute file stays around 70 MB
   // (slides are mostly still pictures, and Instagram re-encodes anyway)
-  const vidRate = () => totalLen() > STORY_S ? Math.max(3e6, 8e6 * STORY_S / totalLen()) : 8e6;
+  const vidRate = () => S.clipRate ? S.clipRate : totalLen() > STORY_S ? Math.max(3e6, 8e6 * STORY_S / totalLen()) : 8e6;
   const fileBase = () => (P.D.film.title + ' - ' + P.D.label).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() || 'soundtrack';
 
   // the panel
@@ -2240,7 +2243,7 @@
     if (!P) return;
     P.playing = false; syncPaused();
     loadPicks();
-    S.file = null; S.slideFile = null; S.imgFiles = null;
+    S.file = null; S.slideFile = null; S.imgFiles = null; S.clipFile = null; S.clipFiles = null;
     const p = panel(), D = P.D, cur = P.slides[P.i];
     const song = D.topSongs[0];
     p.innerHTML = `
@@ -2319,6 +2322,12 @@
               <span>${esc(t('sf_music_each_hint'))}</span>
               <ol class="sf-music-list"></ol>
             </details>
+          </div>
+          <!-- Every slide as a video (2026-12-02, the user's ask): this slide
+               alone, or one clip per slide of the video (intro + the picks) -->
+          <div class="sf-sh-row sf-sh-more">
+            <button type="button" class="sf-btn" data-sh="clip">${esc(t('sf_save_slide_vid', { n: cur.name }))}</button>
+            <button type="button" class="sf-btn" data-sh="clips">${esc(t('sf_save_vids'))}</button>
           </div>
           <div class="sf-sh-row sf-sh-more">
             <button type="button" class="sf-btn" data-sh="slide">${esc(t('sf_save_slide', { n: cur.name }))}</button>
@@ -2450,6 +2459,20 @@
     else if (k === 'slide') {
       if (S.slideFile) shareFiles([S.slideFile], b);
       else { b.disabled = true; prepSlide(P.slides[P.i]).then(() => { b.disabled = false; if (canShareFiles()) b.textContent = t('sf_tap_to_share'); else shareFiles([S.slideFile], b); }); }
+    }
+    else if (k === 'clip' || k === 'clips') {
+      // busy on this button: a second tap stops it
+      if (S.job && S.job.clipBtn === b) { S.job.cancel = true; return; }
+      const ready = k === 'clip' ? (S.clipFile && [S.clipFile]) : S.clipFiles;
+      if (ready) { shareFiles(ready, b, true); return; }
+      if (S.job) return;   // the big video is being made: one at a time
+      const list = k === 'clip' ? [P.slides[P.i]] : [P.slides[0], ...S.picks.map(slideById).filter(Boolean)];
+      makeClips(list, b, k === 'clip' ? t('sf_save_slide_vid', { n: P.slides[P.i].name }) : t('sf_save_vids')).then(files => {
+        if (!files) return;
+        if (k === 'clip') S.clipFile = files[0]; else S.clipFiles = files;
+        // phones: the share sheet needs a fresh tap; computers: straight to download (several → one ZIP)
+        if (canShareFiles(files)) b.textContent = t('sf_tap_to_share'); else shareFiles(files, b, true);
+      });
     }
     else if (k === 'images') {
       if (S.imgFiles) { shareFiles(S.imgFiles, b, true); return; }
@@ -2649,6 +2672,44 @@
     if (fail) { try { enc.close(); } catch (e) {} throw fail; }
     await enc.flush(); enc.close(); muxer.finalize();
     return new Blob([target.buffer], { type: 'video/mp4' });
+  }
+  // One slide → one short MP4 (2026-12-02, the user's ask). Each clip is the
+  // slide alone at the app's own pace (dur: 5.2 s, 6.5 s for the long ones, 8 s
+  // for the credits) plus half a second to rest on the finished screen. Same
+  // encoder as the big video (WebCodecs, else real-time recording). The button
+  // shows the progress; tapping it again stops. Returns the files, or null.
+  async function makeClips(list, btn, label) {
+    const job = S.job = { cancel: false, clipBtn: btn };
+    S.clipRate = 8e6;   // short clips: full quality
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), out = [];
+    const say = (i, f) => { btn.textContent = t('sf_clip_making', { i: i + 1, n: list.length, p: Math.round(f * 100) }); };
+    say(0, 0);
+    await waitPics(8000);
+    try {
+      for (let i = 0; i < list.length && !job.cancel; i++) {
+        const s = list[i], d = dur(s) + 0.5, frames = Math.round(d * FPS);
+        const seq = [{ s, d, k: 1 }];
+        let blob = null;
+        for (const hw of ['no-preference', 'prefer-software']) {
+          if (blob || job.cancel) break;
+          try { blob = await encodeWebCodecs(c, g, seq, frames, job, f => say(i, f / frames), hw); } catch (e) { console.warn('soundtrack clip (' + hw + ')', e); }
+        }
+        if (!blob && !job.cancel && typeof VideoEncoder === 'undefined') {
+          try { blob = await recordRealtime(c, g, seq, d, job, sec => say(i, sec / d)); } catch (e) {}
+        }
+        if (job.cancel) break;
+        if (!blob) { btn.textContent = t('sf_clip_failed'); return null; }
+        const isMp4 = /mp4/.test(blob.type);
+        // numbered like the pictures, by the slide's place in the slideshow
+        const n = String(P.slides.indexOf(s) + 1).padStart(2, '0');
+        out.push(new File([blob], `${fileBase()} - ${n} ${s.name.replace(/[\\/:*?"<>|]+/g, '')}${isMp4 ? '.mp4' : '.webm'}`, { type: isMp4 ? 'video/mp4' : blob.type }));
+      }
+    } finally {
+      S.job = null; S.clipRate = 0;
+    }
+    if (job.cancel) { btn.textContent = label; return null; }
+    return out;
   }
   // MediaRecorder fallback: plays the video into the recorder in real time
   function recordRealtime(c, g, seq, total, job, onTick) {
