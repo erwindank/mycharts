@@ -8007,7 +8007,7 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_ms_all_short: "em toda a sua história",
     sf_ms_with: "com “{{s}}” · {{d}}",
     sf_ms_with_by: "com “{{s}}” de {{a}} · {{d}}",
-    sf_ms_artist_total: "de {{a}}, somando todas as músicas",
+    sf_ms_artist_total: "de {{a}}, no total",
     sf_ms_hit: "A nº {{n}} foi “{{s}}”",
     sf_ms_hit_by: "A nº {{n}} foi “{{s}}” de {{a}}",
     sf_ms_all: 'A reprodução número {{n}} da sua história',

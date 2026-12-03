@@ -6910,7 +6910,7 @@ const TRANSLATIONS = {
     sf_ms_all_short: "in your whole history",
     sf_ms_with: "with “{{s}}” · {{d}}",
     sf_ms_with_by: "with “{{s}}” by {{a}} · {{d}}",
-    sf_ms_artist_total: "by {{a}}, all their songs together",
+    sf_ms_artist_total: "by {{a}}, all songs",
     sf_ms_hit: "No. {{n}} was “{{s}}”",
     sf_ms_hit_by: "No. {{n}} was “{{s}}” by {{a}}",
     sf_ms_all: 'Play number {{n}} of all time',

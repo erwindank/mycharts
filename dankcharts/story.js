@@ -1702,7 +1702,7 @@
         g.restore();
       }
       // cards: as close to their dot as they can get without overlapping
-      const ch = 180, gap = 16, top = 540, bottom = 1760;
+      const ch = 206, gap = 14, top = 540, bottom = 1760;   // room for the song line on two lines
       const want = M.map((m, i) => lineY(m, i) - ch / 2);
       const yy = want.slice();
       for (let i = 0; i < n; i++) yy[i] = Math.max(yy[i], i ? yy[i - 1] + ch + gap : top);
@@ -1724,8 +1724,9 @@
         const pl = m.plays || m.num, rest = pl.startsWith(m.num) ? pl.slice(m.num.length) : '';
         T(g, rest ? m.num : pl, tx, cy + 74, { size: 62, w: 800, c: gold, maxW: tw, lines: 1 });
         if (rest) { g.font = `800 62px ${F.d}`; const nw = g.measureText(m.num).width + 14; T(g, rest.trim(), tx + nw, cy + 74, { size: 40, w: 700, maxW: Math.max(60, tw - nw), lines: 1 }); }
-        T(g, m.name, tx, cy + 118, { size: 32, w: 700, maxW: tw, lines: 1 });
-        T(g, m.detail, tx, cy + 156, { size: 28, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: tw, lines: 1 });
+        // whose plays: wraps to a second line for a long name (then the song line keeps to one)
+        const yN = T(g, m.name, tx, cy + 114, { size: 30, w: 700, maxW: tw, lines: 2, lh: 1.1 }), two = yN > cy + 135;
+        T(g, m.detail, tx, yN + (two ? 30 : 34), { size: 26, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: tw, lines: two ? 1 : 2, lh: 1.15 });
         g.restore();
       });
     };
