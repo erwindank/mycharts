@@ -35888,7 +35888,8 @@ body:not(.sf-season-on) .tb-season-stats { display: none !important; }
 }
 #bottomTabs .bt-more-btn.has-sf-dot::after { top: 8px; right: calc(50% - 16px); }
 /* the Play button leads the Soundtrack toolbar (the film is the headline) */
-#stStoryBtn { order: -1; font-size: 1rem; padding: 0.7rem 1.3rem; }
+/* 2026-12-03: same size as the other buttons in the row; its colour alone marks it as the main one */
+#stStoryBtn { order: -1; }
 #stStoryBtn svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
 
 /* ── Scroll Reveal ───────────────────────────────────────────── */

@@ -62610,7 +62610,14 @@ function renderSoundtrack() {
   const storyLbl = document.getElementById('stStoryBtnLabel');
   // the year still going (in December): "…so far"
   const _sofar = stPeriodType === 'year' && stYear === tzNow().getFullYear();
-  if (storyLbl) storyLbl.textContent = stPeriodType === 'alltime' ? t('st_story_play_all') : t(_sofar ? 'st_story_play_sofar' : 'st_story_play', { period: stGetPeriodLabel() });
+  // 2026-12-03: the button says just "Play 2026" so the row stays small;
+  // the full sentence is its tooltip (and the "so far" note sits below it)
+  const _storyFull = stPeriodType === 'alltime' ? t('st_story_play_all') : t(_sofar ? 'st_story_play_sofar' : 'st_story_play', { period: stGetPeriodLabel() });
+  if (storyLbl) {
+    storyLbl.textContent = stPeriodType === 'alltime' ? t('st_story_play_all') : t('st_story_play_short', { period: stGetPeriodLabel() });
+    const _sb = document.getElementById('stStoryBtn');
+    if (_sb) _sb.title = _storyFull;
+  }
   // December: the film of this year runs January–November; say the full one comes in January
   // 2026-12-02: a switch next to it lets the film run December–November
   // instead, the stretch Spotify and the other apps' year-in-review use
