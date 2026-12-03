@@ -384,6 +384,30 @@
       if (best && best[1].size >= Math.min(6, gKeys.length)) {
         D.loyal = { artist: best[0], n: best[1].size, of: gKeys.length, unit: per === 'year' ? 'month' : 'year',
           labels: [], on: gKeys.map(g => best[1].has(g)) };   // labels: sfWords
+        // 2026-12-03, the "Always there" redo: plays and the top song of this
+        // artist in each month (year), the busiest one, how long they've been
+        // around, and who nearly made it
+        try {
+          const A = best[0], mine = p => artistsOf(p).includes(A);
+          const per1 = gKeys.map(g => groups.get(g).filter(mine));
+          D.loyal.counts = per1.map(l => l.length);
+          D.loyal.songs = per1.map(l => { if (!l.length) return null; const x = topSongOf(l); return [x.title, x.artist]; });
+          const pk = D.loyal.counts.indexOf(Math.max(...D.loyal.counts));
+          D.loyal.peakI = pk; D.loyal.peakN = D.loyal.counts[pk];
+          R.lpg = gKeys[pk];   // D.loyal.peakLab: sfWords
+          // months in a row with them, back past this year (year only)
+          if (per === 'year') {
+            const ms = new Set(); for (const p of allPlays) if (mine(p)) { const d = tzDateOf(p); ms.add(d.getFullYear() * 12 + d.getMonth()); }
+            const lastG = gKeys[gKeys.length - 1];
+            let idx = (lastG < 0 ? stYear - 1 : stYear) * 12 + (lastG < 0 ? 11 : lastG), run = 0;
+            while (ms.has(idx)) { run++; idx--; }
+            if (run > D.loyal.n) D.loyal.run = run;
+          }
+          const f = fs[A]; if (f) { const fy = tzDate(f).getFullYear(); if (per === 'all' || fy < stYear) D.loyal.since = fy; }
+          // the runner-up: most months after them (then most plays)
+          let second = null; for (const [a, set] of pres) if (a !== A && (!second || set.size > second[1].size || (set.size === second[1].size && artMap.get(a) > artMap.get(second[0])))) second = [a, set];
+          if (second && second[1].size >= Math.max(2, D.loyal.n - 3)) D.loyal.almost = [second[0], second[1].size];
+        } catch (e) {}
       }
     }
 
@@ -650,6 +674,7 @@
     if (D.peak) D.peak.date = per === 'all' ? dateYear(kd(R.peak)) : dateLong(kd(R.peak));
     if (D.disc && R.since) D.disc.since = per === 'all' ? dateYear(kd(R.since)) : dateShort(kd(R.since));
     if (D.loyal) D.loyal.labels = gk.map(g => per === 'year' ? monthShort((g + 12) % 12).slice(0, 1) : String(g).slice(2));
+    if (D.loyal && R.lpg != null) D.loyal.peakLab = per === 'year' ? cap(monthLong((R.lpg + 12) % 12)) : String(R.lpg);
     if (D.compare) D.compare.prev = per === 'week' ? t('sf_prev_week') : per === 'day' ? t('sf_prev_usual') : per === 'year' ? String(y - 1) : monthLong(R.pm - 1);
     if (D.miles && R.miles) D.miles.forEach((x, i) => {
       const r = R.miles[i];
@@ -774,6 +799,7 @@
     // the sequel slide: last period's top artist next to this one's
     if (D.compare && D.compare.prevTop) { wantPic(picKey('r', D.compare.prevTop)); wantPic(picKey('r', D.topArtists[0][0])); }
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
+    if (D.loyal && D.loyal.songs) D.loyal.songs.forEach(x => x && wantPic(picKey('s', x[0], x[1])));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
     if (D.rating) wantPic(picKey('a', D.rating.album, D.rating.artist));
     // the week's chart screens: the countdown's covers, climber, debut, charted artists + albums
@@ -1411,8 +1437,60 @@
       T(g, D.id === 'all' ? t('sf_twist_of_all', { n: fmt(D.disc.count) }) : t('sf_twist_of', { n: fmt(D.disc.count), p: D.inP }), 540, ys + 60, { size: 42, w: 400, f: F.s, align: 'center', a: ap(tt, 1.2), c: 'rgba(255,255,255,.8)', maxW: 900 });
     }, { best: true, song: artistSong(D.disc.best) });
 
+    // "Always there" (2026-12-03): the photo inside a ring of months that
+    // light up one by one, the artist's plays month by month as bars (the
+    // busiest one marked), their top song of each month under its bar, how
+    // long they've been around and who nearly made it
+    const motifNew = (g, tt) => {
+      const L = D.loyal, n = L.counts.length, pink = '#ff6ad5', cy = 640;
+      // the ring
+      const rr0 = 205, gap = n > 1 ? Math.min(0.06, 0.6 / n) : 0;
+      L.on.forEach((on, i) => {
+        const a0 = -Math.PI / 2 + (i / n) * Math.PI * 2 + gap, a1 = -Math.PI / 2 + ((i + 1) / n) * Math.PI * 2 - gap;
+        const a = ap(tt, 0.4 + i * (1.2 / n), 0.25);
+        g.save(); g.globalAlpha = 0.2 + 0.8 * a; g.lineCap = 'round'; g.lineWidth = 18;
+        g.strokeStyle = on && a > 0.5 ? pink : 'rgba(255,255,255,.15)';
+        if (on && a > 0.5 && !LITE) { g.shadowColor = pink; g.shadowBlur = 20; }
+        g.beginPath(); g.arc(540, cy, rr0, a0, a1); g.stroke(); g.restore();
+        if (n <= 16) {
+          const am = (a0 + a1) / 2;
+          T(g, L.labels[i], 540 + Math.cos(am) * 250, cy + Math.sin(am) * 250 + 10, { size: 26, w: 700, f: F.m, align: 'center', a: ap(tt, 0.4 + i * (1.2 / n)), c: on ? '#fff' : 'rgba(255,255,255,.4)' });
+        }
+      });
+      cover(g, picKey('r', L.artist), 540 - 170, cy - 170, 340, { round: true, a: ap(tt, 0.1, 0.6) });
+      T(g, L.artist, 540, 1000, { size: fit(g, L.artist, 100, 900), w: 800, align: 'center', a: ap(tt, 0.4), maxW: 940, lines: 1 });
+      T(g, L.n === L.of ? t('sf_motif_every_' + L.unit) : t('sf_motif_most_' + L.unit, { n: L.n, of: L.of }), 540, 1068, { size: 44, w: 500, f: F.s, align: 'center', a: ap(tt, 0.6), maxW: 900 });
+      // how long: "38 months in a row with you · in your life since 2019"
+      const longBits = [];
+      if (L.run) longBits.push(t('sf_motif_run_' + L.unit, { n: fmt(L.run) }));
+      if (L.since) longBits.push(t('sf_motif_since', { y: L.since }));
+      if (longBits.length) T(g, cap(longBits.join(' · ')), 540, 1130, { size: 36, w: 700, align: 'center', a: ap(tt, 1.0), c: '#ffc2ee', maxW: 940, lines: 1 });
+      // the bars: their plays each month, the busiest one bright
+      const x0 = 90, colW = 900 / n, base = 1410, hMax = 170, mx = Math.max(...L.counts, 1);
+      L.counts.forEach((v, i) => {
+        const h = Math.max(v ? 8 : 4, (v / mx) * hMax) * ap(tt, 1.2 + i * 0.05, 0.5), w = Math.max(6, colW - 12);
+        g.save(); g.fillStyle = i === L.peakI ? pink : v ? 'rgba(255,106,213,.45)' : 'rgba(255,255,255,.12)';
+        if (i === L.peakI && !LITE) { g.shadowColor = pink; g.shadowBlur = 24; }
+        rr(g, x0 + i * colW + (colW - w) / 2, base - h, w, h, Math.min(8, w / 2)); g.fill(); g.restore();
+      });
+      // their song of each month, under its bar
+      const cs = Math.min(110, colW - 8);
+      L.songs.forEach((x, i) => {
+        const cx = x0 + i * colW + (colW - cs) / 2, a = ap(tt, 1.6 + i * 0.06, 0.4);
+        g.save(); g.globalAlpha = a;
+        if (x) cover(g, picKey('s', x[0], x[1]), cx, base + 18, cs, { shadow: false });
+        else { rr(g, cx, base + 18, cs, cs, 6); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); }
+        g.restore();
+      });
+      let y = base + 18 + cs + 52;
+      if (L.peakLab) { T(g, t('sf_motif_peak_' + L.unit, { m: L.peakLab, n: fmt(L.peakN) }), 540, y, { size: 36, w: 700, align: 'center', a: ap(tt, 1.9), maxW: 940, lines: 1 }); y += 46; }
+      T(g, t('sf_motif_songs_' + L.unit), 540, y, { size: 30, w: 400, f: F.s, align: 'center', a: ap(tt, 2.0), c: 'rgba(255,255,255,.6)', maxW: 940, lines: 1 });
+      if (L.almost) T(g, L.almost[1] === L.n && L.n === L.of ? t('sf_motif_also_' + L.unit, { a: L.almost[0] }) : t('sf_motif_almost_' + L.unit, { a: L.almost[0], n: L.almost[1], of: L.of }),
+        540, y + 60, { size: 34, w: 600, f: F.s, align: 'center', a: ap(tt, 2.3), c: 'rgba(255,255,255,.8)', maxW: 940, lines: 1 });
+    };
     if (D.loyal) add('motif', t('sf_n_motif'), (g, tt) => {
       bg(g, tt, PALS[6]);
+      if (D.loyal.counts) { motifNew(g, tt); return; }   // links saved before 2026-12-03 keep the old look
       cover(g, picKey('r', D.loyal.artist), 340, 400, 400, { round: true, a: ap(tt, 0.1, 0.6) });
       T(g, D.loyal.artist, 540, 960, { size: fit(g, D.loyal.artist, 110, 900), w: 800, align: 'center', a: ap(tt, 0.4), maxW: 940, lines: 1 });
       T(g, D.loyal.n === D.loyal.of ? t('sf_motif_every_' + D.loyal.unit) : t('sf_motif_most_' + D.loyal.unit, { n: D.loyal.n, of: D.loyal.of }), 540, 1040, { size: 48, w: 500, f: F.s, align: 'center', a: ap(tt, 0.6), maxW: 900 });
