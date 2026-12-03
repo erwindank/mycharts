@@ -562,6 +562,49 @@
         if (r && r.score != null && (!best || r.score > best.score || (r.score === best.score && n > best.n))) best = { k, score: r.score, n };
       }
       if (best) { const i = best.k.lastIndexOf('|||'); D.rating = { album: best.k.slice(0, i), artist: best.k.slice(i + 3), score: best.score }; }
+      // 2026-12-03 redo: only albums rated in this period (any rating of the
+      // album or one of its songs, by its history or last-change time; All-
+      // Time: any), ties at the top ranked by plays, the winner's place on
+      // the all-time album chart, the day you rated it, and — one winner —
+      // its songs with your rating for each
+      try {
+        const H = typeof rfHist === 'function';
+        const ratedAt = k => {
+          const ts = [];
+          if (H) { try { rfHist('album', k).forEach(p => p.t && ts.push(p.t)); } catch (e) {} }
+          const ae = _ratings.albums[k]; if (ae && ae.ts) ts.push(ae.ts);
+          for (const tr of ratingAlbumTrackKeys(k)) { const se = _ratings.songs[tr.key]; if (se && se.ts && ratingSongScore(tr.key) != null) ts.push(se.ts); }
+          // the latest rating that falls in the period (0: none)
+          return ts.filter(x => per === 'all' || inPer(new Date(x))).reduce((a, b) => Math.max(a, b), 0);
+        };
+        const cands = [];
+        for (const [k, n] of akeys) {
+          let r = null; try { r = ratingAlbumScore(k); } catch (e) {}
+          if (!r || r.score == null) continue;
+          const at = ratedAt(k); if (!at) continue;
+          cands.push({ k, n, score: r.score, at });
+        }
+        cands.sort((a, b) => b.score - a.score || b.n - a.n);
+        if (!cands.length) D.rating = null;
+        else {
+          const top = cands[0], split = k => { const i = k.lastIndexOf('|||'); return [k.slice(0, i), k.slice(i + 3)]; };
+          const [al, ar] = split(top.k);
+          const ties = cands.filter(c => c.score === top.score).slice(0, 5);
+          // the all-time album chart, counted like that chart (running totals)
+          let rank = 0;
+          try {
+            const roll = rollupOn(RU_TOTAL), m = {};
+            for (const p of allPlays) tallyAlbumPlay(m, p, roll, k => ({ key: k, count: 0 }), true);
+            const sep = new Set(separatedTypes());
+            const list = Object.values(m).filter(e => { const [a1, a2] = split(e.key); const b = albumBucketOf(a1, a2); return b !== HIDDEN_BUCKET && !sep.has(b); }).sort((a, b) => b.count - a.count);
+            rank = list.findIndex(e => e.key === top.k) + 1;
+          } catch (e) {}
+          D.rating = { album: al, artist: ar, score: top.score, plays: top.n, rank, v2: true,
+            ties: ties.length > 1 ? ties.map(c => { const [a1, a2] = split(c.k); return [a1, a2, c.n]; }) : null,
+            tracks: ties.length > 1 ? null : ratingAlbumTrackKeys(top.k).map(tr => [tr.title, ratingSongScore(tr.key)]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]).slice(0, 8) };
+          R.ratedAt = dk(new Date(top.at));   // D.rating.line: sfWords
+        }
+      } catch (e) {}
     }
 
     // award winners: what Your Soundtrack's award chapter found for this period
@@ -731,6 +774,10 @@
         : per === 'all' && R.gk && R.gk.length > 1 ? (dd.getFullYear() - R.gk[0] + dd.getMonth() / 12) / (R.gk[R.gk.length - 1] - R.gk[0] + 1)
         : null;
     });
+    if (D.rating && D.rating.v2) {
+      D.rating.line = D.rating.ties ? t('sf_rate_line_tie', { n: D.rating.ties.length, s: D.rating.score.toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
+        : R.ratedAt ? t('sf_rate_line_date', { d: dateShort(kd(R.ratedAt)) }) : '';
+    }
     if (D.miles) D.milesTitle = per === 'all' ? t('sf_ms_title_all', { n: D.miles.length }) : t('sf_ms_title', { n: D.miles.length, p: D.label });
     if (D.certs) D.certs.level = D.certs.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(D.certs.mult || 1) : t('sf_diamond')) : t(D.certs.tier === 'plat' ? 'cert_plat' : 'cert_gold');
     if (D.wk && D.wk.trend) D.wk.trend.forEach(x => { if (x.k) x.lab = dayMonth(ymd(x.k)); });
@@ -855,6 +902,7 @@
     if (D.streak && D.streak.days >= 2) wantPic(picKey('r', D.streak.dayArtist));
     if (D.miles) D.miles.forEach(m => { if (m.a) wantPic(picKey('r', m.a)); if (m.song) wantPic(picKey('s', m.song, m.songArtist)); });
     if (D.rating) wantPic(picKey('a', D.rating.album, D.rating.artist));
+    if (D.rating && D.rating.ties) D.rating.ties.forEach(x => wantPic(picKey('a', x[0], x[1])));
     // the week's chart screens: the countdown's covers, climber, debut, charted artists + albums
     if (D.wk) {
       D.wk.top10.forEach(x => wantPic(picKey('s', x.title, x.artist)));
@@ -1873,8 +1921,85 @@
       }
     });
 
+    // Your favourite album (2026-12-03): a big cover with a record peeking
+    // out behind it, the rating ring stuck on its corner ("/10", "your
+    // rating", gold + "Masterpiece" for a 10), its place on the all-time
+    // album chart, a line on when you rated it (or how the tie was split),
+    // then the tied albums ranked by plays — or, one winner, its songs
+    const criticsNew = (g, tt) => {
+      const Rt = D.rating, perfect = Rt.score >= 10, ringC = perfect ? '#ffd25a' : '#28d2c4';
+      const fmt1 = v => v.toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const akey = picKey('a', Rt.album, Rt.artist);
+      // the record slides out to the right from behind the cover
+      record(g, 330 + 300 * ap(tt, 0.3, 0.8), 600, 230, tt * 1.2, akey);
+      g.save(); g.globalAlpha = ap(tt, 0.1, 0.5); cover(g, akey, 90, 360, 480); g.restore();
+      // the rating sticker on the cover's corner
+      const cx = 560, cy = 800, r = 118, pr = ap(tt, 0.5, 1.1) * Rt.score / 10, pop = apb(tt, 0.45, 0.5);
+      g.save(); g.translate(cx, cy); g.scale(pop, pop);
+      g.beginPath(); g.arc(0, 0, r + 26, 0, 7); g.fillStyle = 'rgba(6,20,28,.92)'; g.fill();
+      g.lineWidth = 22; g.lineCap = 'round';
+      g.beginPath(); g.arc(0, 0, r, 0, 7); g.strokeStyle = 'rgba(255,255,255,.14)'; g.stroke();
+      if (perfect && !LITE) { g.shadowColor = ringC; g.shadowBlur = 30; }
+      g.beginPath(); g.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + pr * Math.PI * 2); g.strokeStyle = ringC; g.stroke(); g.shadowBlur = 0;
+      const sc = fmt1(Rt.score * (RM ? 1 : clamp((tt - 0.5) / 1.1)));
+      g.font = `800 76px ${F.d}`; const sw = g.measureText(sc).width;
+      T(g, sc, -16, 14, { size: 76, w: 800, align: 'center' });
+      T(g, '/10', -16 + sw / 2 + 6, 14, { size: 30, w: 700, c: 'rgba(255,255,255,.7)' });
+      T(g, t('sf_rate_yours').toUpperCase(), 0, 58, { size: 20, w: 700, f: F.m, ls: '3px', align: 'center', c: 'rgba(255,255,255,.7)' });
+      g.restore();
+      if (perfect) {
+        // sparkles round the ring + the badge above it
+        for (let i = 0; i < 6; i++) {
+          const an = i * 1.05 + tt * 0.6, d = r + 60 + 12 * Math.sin(tt * 3 + i), a = ap(tt, 1.2 + i * 0.08, 0.3) * (0.5 + 0.5 * Math.abs(Math.sin(tt * 2 + i)));
+          g.save(); g.globalAlpha = a; g.translate(cx + Math.cos(an) * d, cy + Math.sin(an) * d); g.rotate(tt + i);
+          g.beginPath(); for (let k = 0; k < 8; k++) { const rr2 = k % 2 ? 5 : 16, a2 = k * Math.PI / 4; g.lineTo(Math.cos(a2) * rr2, Math.sin(a2) * rr2); } g.closePath(); g.fillStyle = ringC; g.fill(); g.restore();
+        }
+        const bt = t('sf_rate_master').toUpperCase();
+        g.save(); g.globalAlpha = ap(tt, 1.3, 0.4); g.font = `700 26px ${F.m}`; const bw = g.measureText(bt).width + 50;
+        rr(g, cx - bw / 2, cy - r - 92, bw, 50, 25); g.fillStyle = ringC; g.fill();
+        T(g, bt, cx, cy - r - 58, { size: 26, w: 700, f: F.m, ls: '3px', align: 'center', c: '#1b1405' }); g.restore();
+      }
+      // the album, the artist, its all-time place, the line
+      let y = T(g, Rt.album, 90, 1040, { size: fit(g, Rt.album, 90, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
+      y = T(g, Rt.artist, 90, y + 52, { size: 40, w: 400, f: F.s, a: ap(tt, 0.9), c: 'rgba(255,255,255,.8)', lines: 1, maxW: 900 });
+      const bits = [Rt.rank ? t('sf_rate_rank', { n: Rt.rank }) : '', t('sf_n_plays', { n: fmt(Rt.plays) }) + ' · ' + D.label].filter(Boolean);
+      y = T(g, bits.join(' · '), 90, y + 50, { size: 30, w: 700, a: ap(tt, 1.0), c: ringC, maxW: 900, lines: 2 });
+      if (Rt.line) y = T(g, Rt.line, 90, y + 50, { size: 32, w: 500, f: F.s, a: ap(tt, 1.1), c: 'rgba(255,255,255,.85)', maxW: 900, lines: 2 });
+      y += 40;
+      if (Rt.ties) {
+        // the tie, ranked by plays
+        const rh = Math.min(96, (1760 - y) / Rt.ties.length);
+        Rt.ties.forEach((x, i) => {
+          const a = ap(tt, 1.3 + i * 0.15, 0.4), yy = y + i * rh, cs = rh - 16;
+          g.save(); g.globalAlpha = a;
+          if (i === 0) { rr(g, 80, yy - 6, 920, rh - 4, 18); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); }
+          T(g, String(i + 1), 120, yy + cs * 0.68, { size: Math.min(44, cs * 0.6), w: 800, align: 'center', c: i === 0 ? ringC : 'rgba(255,255,255,.7)' });
+          cover(g, picKey('a', x[0], x[1]), 160, yy, cs, { shadow: false });
+          T(g, x[0], 160 + cs + 24, yy + cs * 0.45, { size: Math.min(36, cs * 0.45), w: 700, maxW: 560 - cs, lines: 1 });
+          T(g, x[1], 160 + cs + 24, yy + cs * 0.85, { size: Math.min(26, cs * 0.33), w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: 560 - cs, lines: 1 });
+          T(g, t('sf_n_plays', { n: fmt(x[2]) }), 985, yy + cs * 0.65, { size: 28, w: 700, f: F.s, align: 'right', c: 'rgba(255,255,255,.85)' });
+          g.restore();
+        });
+      } else if (Rt.tracks && Rt.tracks.length) {
+        // one winner: its songs, your rating for each as a bar
+        y += 16;
+        T(g, t('sf_rate_tracks').toUpperCase(), 90, y, { size: 24, w: 700, f: F.m, ls: '4px', a: ap(tt, 1.2), c: 'rgba(255,255,255,.6)' });
+        y += 22;
+        const n = Rt.tracks.length, rh = Math.min(62, (1760 - y) / n), bx = 600, bw = 300;
+        Rt.tracks.forEach((x, i) => {
+          const a = ap(tt, 1.3 + i * 0.1, 0.4), yy = y + i * rh + rh * 0.7, best = i === 0;
+          g.save(); g.globalAlpha = a;
+          T(g, x[0], 90, yy, { size: 30, w: best ? 800 : 500, f: best ? F.d : F.s, maxW: bx - 110, lines: 1, c: best ? '#fff' : 'rgba(255,255,255,.85)' });
+          rr(g, bx, yy - 20, bw, 16, 8); g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
+          rr(g, bx, yy - 20, Math.max(16, bw * (x[1] / 10) * ap(tt, 1.4 + i * 0.1, 0.5)), 16, 8); g.fillStyle = best ? ringC : 'rgba(40,210,196,.6)'; g.fill();
+          T(g, fmt1(x[1]), 990, yy, { size: 30, w: 800, align: 'right', c: best ? ringC : '#fff' });
+          g.restore();
+        });
+      }
+    };
     if (D.rating) add('critics', t('sf_n_critics'), (g, tt) => {
       bg(g, tt, PALS[1]);
+      if (D.rating.v2) { criticsNew(g, tt); return; }   // links saved before 2026-12-03 keep the old look
       cover(g, picKey('a', D.rating.album, D.rating.artist), 90, 420, 420, { a: ap(tt, 0.1, 0.6) });
       const pr = ap(tt, 0.4, 1.1) * D.rating.score / 10;
       g.lineWidth = 34; g.lineCap = 'round';
