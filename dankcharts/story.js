@@ -894,6 +894,80 @@
   const SMALL = 5;
   let _bgc = null, _vgc = null;
   function smallCv() { const c = document.createElement('canvas'); c.width = W / SMALL; c.height = H / SMALL; return c; }
+  /* ── Season effects (2026-12-03) ──
+     Little things drifting across a season slide, worked out from the
+     slide's time alone (same frame every time: the video export too):
+     winter snowflakes, autumn leaves, spring green leaves + dandelion
+     seeds, summer golden sparkles rising with a warm sun glow. */
+  const fxRnd = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+  function fxLeaf(g, s, col) {
+    // an almond leaf with a vein down the middle
+    g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * 0.75, 0, 0, s); g.quadraticCurveTo(-s * 0.75, 0, 0, -s);
+    g.fillStyle = col; g.fill();
+    g.beginPath(); g.moveTo(0, -s * 0.85); g.lineTo(0, s * 1.25); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = Math.max(1.5, s * 0.08); g.stroke();
+  }
+  function fxFlake(g, s) {
+    g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, s * 0.14); g.lineCap = 'round';
+    for (let a = 0; a < 6; a++) {
+      g.save(); g.rotate(a * Math.PI / 3);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s);
+      g.moveTo(0, -s * 0.55); g.lineTo(s * 0.28, -s * 0.8); g.moveTo(0, -s * 0.55); g.lineTo(-s * 0.28, -s * 0.8);
+      g.stroke(); g.restore();
+    }
+  }
+  function fxSeed(g, s) {
+    // a dandelion seed: a thin stalk and a fluffy head
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, s * 1.4); g.stroke();
+    g.beginPath(); g.arc(0, s * 1.45, 3, 0, 7); g.fillStyle = '#e9e2c8'; g.fill();
+    for (let a = 0; a < 9; a++) {
+      const an = -Math.PI + (a / 8) * Math.PI;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(an) * s, Math.sin(an) * s * 0.9); g.stroke();
+    }
+  }
+  function fxSpark(g, s) {
+    g.beginPath();
+    for (let a = 0; a < 8; a++) { const r = a % 2 ? s * 0.28 : s, an = a * Math.PI / 4 - Math.PI / 2; g.lineTo(Math.cos(an) * r, Math.sin(an) * r); }
+    g.closePath(); g.fillStyle = '#ffe08a'; g.fill();
+  }
+  function seasonFx(g, tt, k) {
+    if (!['winter', 'spring', 'summer', 'autumn'].includes(k)) return;
+    const n = LITE ? 14 : 28, fade = clamp(tt / 0.6);
+    g.save();
+    if (k === 'summer') {
+      // a warm sun glow in the top corner, slowly breathing
+      const gr = g.createRadialGradient(W - 60, 160, 0, W - 60, 160, 620);
+      gr.addColorStop(0, `rgba(255,200,80,${0.42 + 0.08 * Math.sin(tt * 1.5)})`); gr.addColorStop(1, 'rgba(255,200,80,0)');
+      g.globalAlpha = fade; g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    }
+    for (let i = 0; i < n; i++) {
+      const r1 = fxRnd(i + 1), r2 = fxRnd(i + 101), r3 = fxRnd(i + 201), r4 = fxRnd(i + 301);
+      const depth = 0.55 + r3 * 0.45;   // far ones smaller, slower, fainter
+      let x, y, s, rot = 0;
+      if (k === 'summer') {
+        // sparkles rising and twinkling
+        y = H + 60 - ((r2 * (H + 120) + tt * 90 * depth) % (H + 120));
+        x = r1 * W + Math.sin(tt * 0.8 + i) * 25;
+        s = 10 + 16 * depth;
+        g.globalAlpha = fade * depth * (0.35 + 0.65 * Math.abs(Math.sin(tt * 2.2 + i * 1.7)));
+        g.save(); g.translate(x, y); g.rotate(tt * 0.6 + i); fxSpark(g, s); g.restore();
+        continue;
+      }
+      const fall = k === 'winter' ? 120 : k === 'autumn' ? 150 : 100;
+      y = -80 + ((r2 * (H + 160) + tt * fall * depth) % (H + 160));
+      x = r1 * W + Math.sin(tt * (0.7 + r4) + i * 2.1) * (k === 'winter' ? 30 : 60);
+      rot = Math.sin(tt * (1 + r4) + i) * 1.1 + i;
+      g.globalAlpha = fade * (0.45 + 0.5 * depth);
+      g.save(); g.translate(x, y); g.rotate(rot);
+      if (k === 'winter') fxFlake(g, 10 + 16 * depth);
+      else if (k === 'autumn') fxLeaf(g, 16 + 16 * depth, ['#e8742a', '#c9431f', '#f2a33a', '#8f4a1c'][i % 4]);
+      else if (i % 3 === 0) { g.rotate(-rot * 0.8); fxSeed(g, 14 + 12 * depth); }   // spring: every third one a dandelion seed, drifting upright
+      else fxLeaf(g, 12 + 12 * depth, ['#7ed957', '#4fbf4a', '#a8e063'][i % 3]);
+      g.restore();
+    }
+    g.restore();
+  }
+
   function bg(g, t, pal) {
     if (LITE) {
       if (!_bgc) _bgc = smallCv();
@@ -1254,8 +1328,10 @@
     // 2026-12-03: one slide per season (year / All-Time), each with its own
     // top song, in the order they come in the year; a period with plays in
     // only one season keeps the single slide. Same look as the old one.
-    const seasonSlide = (id, name, when, song, artist, plays) => add(id, name, (g, tt) => {
-      bg(g, tt, PALS[7]);
+    const seasonSlide = (id, name, when, song, artist, plays, k) => add(id, name, (g, tt) => {
+      // each season its own colours: icy blue, fresh green, gold, burnt orange
+      bg(g, tt, PALS[{ winter: 4, spring: 5, summer: 3, autumn: 7 }[k] ?? 7]);
+      seasonFx(g, tt, k);   // falling snow / leaves / seeds / summer sparkles, behind the cover
       T(g, t('sf_season_line', { when }), 90, 430, { size: 80, w: 800, a: ap(tt, 0.1), maxW: 900 });
       const a = ap(tt, 0.3, 0.7);
       g.save(); g.translate(540, 900); g.rotate((1 - a) * 0.3 - 0.04); g.globalAlpha = a;
@@ -1265,8 +1341,8 @@
     }, { best: true, song: [song, artist] });
     if (D.season && D.season.four) {
       const all = D.raw && D.raw.per === 'all' ? '_all' : '';
-      D.season.four.forEach(x => seasonSlide('season_' + x.k, t('sf_season_' + x.k + all), t('sf_when_' + x.k + all), x.song, x.artist, x.plays));
-    } else if (D.season) seasonSlide('season', D.season.name, D.season.when, D.season.song, D.season.artist, D.season.plays);
+      D.season.four.forEach(x => seasonSlide('season_' + x.k, t('sf_season_' + x.k + all), t('sf_when_' + x.k + all), x.song, x.artist, x.plays, x.k));
+    } else if (D.season) seasonSlide('season', D.season.name, D.season.when, D.season.song, D.season.artist, D.season.plays, D.raw && D.raw.season);
 
     if (D.night) add('night', t('sf_n_night'), (g, tt) => {
       bg(g, tt, PALS[0]);
