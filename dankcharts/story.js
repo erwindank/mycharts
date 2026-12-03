@@ -302,6 +302,7 @@
     // (the first item of each scene, its label, is filled in by sfWords)
     const gKeys = [...groups.keys()].sort((a, b) => a - b);
     R.gk = gKeys;
+    R.decNov = !!decNov;   // the moments line starts in December then
     R.sk = per === 'all' && gKeys.length > 15 ? gKeys.slice(-15) : gKeys;
     D.scenes = R.sk.map(g => {
       const s = topSongOf(groups.get(g));
@@ -523,8 +524,8 @@
       for (const p of chron) {
         total++;
         const d = tzDateOf(p), ip = short ? inRange(d) : decNov ? inYr(d, stYear) : (per === 'all' || (d.getFullYear() === stYear && (per === 'year' || d.getMonth() + 1 === stMonth))) && inCut(d);
-        while (oi < OVER.length && total >= OVER[oi]) { if (ip) over.push({ n: OVER[oi], d, a: '' }); oi++; }
-        for (const a of artistsOf(p)) { const c = (ac.get(a) || 0) + 1; ac.set(a, c); if (ip && ART.has(c)) art.push({ n: c, d, a }); }
+        while (oi < OVER.length && total >= OVER[oi]) { if (ip) over.push({ n: OVER[oi], d, a: '', s: p.title, sa: p.artist }); oi++; }
+        for (const a of artistsOf(p)) { const c = (ac.get(a) || 0) + 1; ac.set(a, c); if (ip && ART.has(c)) art.push({ n: c, d, a, s: p.title, sa: p.artist }); }
         const k = songKey(p), c = (sc.get(k) || 0) + 1; sc.set(k, c);
         if (ip) {
           const tier = c === cfg.gold ? 'gold' : c === cfg.plat ? 'plat' : (c >= cfg.diamond && c % cfg.diamond === 0) ? 'diamond' : null;
@@ -534,7 +535,8 @@
       // the biggest milestones: your largest overall one + the three largest artist ones, in date order
       const pick = [...over.slice(-1), ...art.sort((x, y) => y.n - x.n).slice(0, 3)].sort((x, y) => x.d - y.d);
       // date / text: sfWords, from R.miles
-      D.miles = pick.length >= 2 ? pick.map(m => ({ date: '', text: '', a: m.a })) : null;
+      // (song / songArtist: the play that hit the number, 2026-12-03)
+      D.miles = pick.length >= 2 ? pick.map(m => ({ date: '', text: '', a: m.a, song: m.s, songArtist: m.sa })) : null;
       R.miles = D.miles ? pick.map(m => ({ n: m.n, d: dk(m.d) })) : null;
       if (certs.length) {
         const w = x => x.tier === 'diamond' ? 2 + x.mult : x.tier === 'plat' ? 2 : 1;
@@ -714,7 +716,17 @@
       const r = R.miles[i];
       x.date = per === 'all' ? dateYear(kd(r.d)) : dateShort(kd(r.d));
       x.text = x.a ? t('sf_ms_artist', { n: fmt(r.n), a: x.a }) : t('sf_ms_all', { n: fmt(r.n) });
+      // the redo's words + where on the line it sits (0 = start of the period, 1 = end)
+      x.num = fmt(r.n);
+      x.name = x.a || t('sf_ms_all_short');
+      x.detail = x.a ? t('sf_ms_with', { s: x.song || '', d: x.date }) : t('sf_ms_with_by', { s: x.song || '', a: x.songArtist || '', d: x.date });
+      const dd = kd(r.d);
+      x.pos = per === 'year' ? (((dd.getMonth() + (R.decNov ? 1 : 0)) % 12) + (dd.getDate() - 1) / 31) / 12
+        : per === 'month' ? (dd.getDate() - 1) / 31
+        : per === 'all' && R.gk && R.gk.length > 1 ? (dd.getFullYear() - R.gk[0] + dd.getMonth() / 12) / (R.gk[R.gk.length - 1] - R.gk[0] + 1)
+        : null;
     });
+    if (D.miles) D.milesTitle = per === 'all' ? t('sf_ms_title_all', { n: D.miles.length }) : t('sf_ms_title', { n: D.miles.length, p: D.label });
     if (D.certs) D.certs.level = D.certs.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(D.certs.mult || 1) : t('sf_diamond')) : t(D.certs.tier === 'plat' ? 'cert_plat' : 'cert_gold');
     if (D.wk && D.wk.trend) D.wk.trend.forEach(x => { if (x.k) x.lab = dayMonth(ymd(x.k)); });
     // who you were (2026-12-03): one name per time × kind ("|" = where it
@@ -836,6 +848,7 @@
     if (D.loyal && D.loyal.songs) D.loyal.songs.forEach(x => x && wantPic(picKey('s', x[0], x[1])));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
     if (D.streak && D.streak.days >= 2) wantPic(picKey('r', D.streak.dayArtist));
+    if (D.miles) D.miles.forEach(m => { if (m.a) wantPic(picKey('r', m.a)); if (m.song) wantPic(picKey('s', m.song, m.songArtist)); });
     if (D.rating) wantPic(picKey('a', D.rating.album, D.rating.artist));
     // the week's chart screens: the countdown's covers, climber, debut, charted artists + albums
     if (D.wk) {
@@ -1664,8 +1677,53 @@
       });
     });
 
+    // Moments (2026-12-03): a headline that sums it up, a line from the
+    // period's start to its end with each moment's dot where it happened,
+    // and per moment a picture (artist photo / the song's cover), the
+    // number big, and the song that hit it
+    const milesNew = (g, tt) => {
+      const M = D.miles, n = M.length, gold = '#ffd25a';
+      T(g, D.milesTitle, 90, 400, { size: 76, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 2 });
+      const y0 = 560, y1 = 1720, lx = 130;
+      const lineY = (m, i) => m.pos == null ? y0 + (i + 0.5) * (y1 - y0) / n : y0 + Math.max(0, Math.min(1, m.pos)) * (y1 - y0);
+      // the line, drawn down as the slide starts, with the month (week / year) marks
+      const grow = ap(tt, 0.2, 1.0);
+      g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(lx - 3, y0, 6, (y1 - y0) * grow);
+      if (D.id === 'year') for (let k = 0; k < 12; k++) {
+        const yy = y0 + (k / 12) * (y1 - y0), mi = (k + (D.raw && D.raw.decNov ? 11 : 0)) % 12;
+        g.save(); g.globalAlpha = ap(tt, 0.2 + k * 0.06, 0.3);
+        g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(lx - 12, yy, 24, 3);
+        T(g, monthShort(mi).slice(0, 1).toUpperCase(), lx - 30, yy + 10, { size: 24, w: 700, f: F.m, align: 'right', c: 'rgba(255,255,255,.55)' });
+        g.restore();
+      }
+      // cards: as close to their dot as they can get without overlapping
+      const ch = 180, gap = 16, top = 540, bottom = 1760;
+      const want = M.map((m, i) => lineY(m, i) - ch / 2);
+      const yy = want.slice();
+      for (let i = 0; i < n; i++) yy[i] = Math.max(yy[i], i ? yy[i - 1] + ch + gap : top);
+      if (yy[n - 1] + ch > bottom) { yy[n - 1] = bottom - ch; for (let i = n - 2; i >= 0; i--) yy[i] = Math.min(yy[i], yy[i + 1] - ch - gap); }
+      M.forEach((m, i) => {
+        const a = ap(tt, 0.6 + i * 0.35, 0.4), dy = lineY(m, i), cy = yy[i], cx = 190;
+        g.save(); g.globalAlpha = a;
+        // the dot on the line + a thin leader to its card
+        g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(lx, dy); g.lineTo(cx - 6, cy + ch / 2); g.stroke();
+        g.beginPath(); g.arc(lx, dy, 14 * Math.max(0, apb(tt, 0.6 + i * 0.35)), 0, 7); g.fillStyle = gold; g.fill();
+        // the card
+        rr(g, cx, cy, 990 - cx, ch, 28); g.fillStyle = 'rgba(0,0,0,.22)'; g.fill();
+        const ps = 130, px = cx + 24, py = cy + (ch - ps) / 2;
+        if (m.a) cover(g, picKey('r', m.a), px, py, ps, { round: true, shadow: false });
+        else cover(g, picKey('s', m.song, m.songArtist), px, py, ps, { shadow: false });
+        const tx = px + ps + 28, tw = 990 - tx - 24;
+        T(g, m.num, tx, cy + 74, { size: 62, w: 800, c: gold, maxW: tw, lines: 1 });
+        T(g, m.name, tx, cy + 118, { size: 36, w: 700, maxW: tw, lines: 1 });
+        T(g, m.detail, tx, cy + 156, { size: 28, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: tw, lines: 1 });
+        g.restore();
+      });
+    };
     if (D.miles) add('keyscenes', t('sf_n_keyscenes'), (g, tt) => {
       bg(g, tt, PALS[4]);
+      if (D.milesTitle && D.miles[0].num) { milesNew(g, tt); return; }   // links saved before 2026-12-03 keep the old look
       T(g, t('sf_n_keyscenes'), 90, 430, { size: 96, w: 800, a: ap(tt, 0.1), maxW: 900 });
       const gap = Math.min(330, 1000 / D.miles.length);
       g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(146, 640, 8, ap(tt, 0.3, 1.2) * (D.miles.length - 1) * gap);
