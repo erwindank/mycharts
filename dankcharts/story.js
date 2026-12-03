@@ -324,9 +324,9 @@
       const s = topSongOf(by[name]);
       R.season = name;   // name / when: sfWords
       D.season = { song: s.title, artist: s.artist, plays: s.n };
-      // 2026-12-03: all four seasons on one slide, each with its top song,
+      // 2026-12-03: every season gets its own slide with its top song,
       // in the order they come in the year (south: summer first). The
-      // busiest one is marked and its song plays under the slide.
+      // busiest one is still D.season (the single-slide fallback).
       const four = [0, 2, 5, 8].map(seasonOf).filter(k => by[k]).map(k => {
         const x = topSongOf(by[k]); return { k, song: x.title, artist: x.artist, plays: x.n, top: k === name };
       });
@@ -1198,32 +1198,22 @@
       });
     }, { best: true, long: true });
 
-    // the four seasons: a 2 × 2 grid, one cover + song per season (year / All-Time)
-    if (D.season && D.season.four) add('season', t('sf_n_seasons'), (g, tt) => {
+    // 2026-12-03: one slide per season (year / All-Time), each with its own
+    // top song, in the order they come in the year; a period with plays in
+    // only one season keeps the single slide. Same look as the old one.
+    const seasonSlide = (id, name, when, song, artist, plays) => add(id, name, (g, tt) => {
       bg(g, tt, PALS[7]);
-      T(g, t(D.id === 'all' || (D.raw && D.raw.per === 'all') ? 'sf_seasons_title_all' : 'sf_seasons_title'), 90, 420, { size: 72, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 2 });
-      const cs = 380, xs = [90, 610], ys = [560, 1130];   // bottom row clear of the logo
-      D.season.four.forEach((x, i) => {
-        const cx = xs[i % 2], cy = ys[Math.floor(i / 2)], a = ap(tt, 0.3 + i * 0.25, 0.5);
-        g.save(); g.globalAlpha = a; g.translate(0, (1 - a) * 50);
-        // the busiest season: a yellow frame round its cover
-        if (x.top) { g.fillStyle = '#ffbb33'; rr(g, cx - 10, cy - 10, cs + 20, cs + 20, 22); g.fill(); }
-        cover(g, picKey('s', x.song, x.artist), cx, cy, cs, { shadow: !x.top });
-        T(g, t('sf_s_' + x.k).toUpperCase(), cx, cy + cs + 56, { size: 30, w: 700, f: F.m, ls: '6px', c: x.top ? '#ffbb33' : 'rgba(255,255,255,.7)', maxW: cs, lines: 1 });
-        T(g, x.song, cx, cy + cs + 112, { size: 44, w: 700, maxW: cs, lines: 1 });
-        T(g, `${x.artist} · ${t('sf_n_plays', { n: fmt(x.plays) })}`, cx, cy + cs + 156, { size: 30, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: cs, lines: 1 });
-        g.restore();
-      });
-    }, { best: true, long: true, song: [D.season.song, D.season.artist] });
-    else if (D.season) add('season', D.season.name, (g, tt) => {
-      bg(g, tt, PALS[7]);
-      T(g, t('sf_season_line', { when: D.season.when }), 90, 430, { size: 80, w: 800, a: ap(tt, 0.1), maxW: 900 });
+      T(g, t('sf_season_line', { when }), 90, 430, { size: 80, w: 800, a: ap(tt, 0.1), maxW: 900 });
       const a = ap(tt, 0.3, 0.7);
       g.save(); g.translate(540, 900); g.rotate((1 - a) * 0.3 - 0.04); g.globalAlpha = a;
-      cover(g, picKey('s', D.season.song, D.season.artist), -320, -320, 640); g.restore();
-      const y1 = T(g, D.season.song, 90, 1400, { size: fit(g, D.season.song, 110, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
-      T(g, `${D.season.artist} · ${t('sf_n_plays', { n: fmt(D.season.plays) })}`, 90, y1 + 50, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
-    }, { best: true, song: [D.season.song, D.season.artist] });
+      cover(g, picKey('s', song, artist), -320, -320, 640); g.restore();
+      const y1 = T(g, song, 90, 1400, { size: fit(g, song, 110, 900), w: 800, a: ap(tt, 0.8), maxW: 900, lines: 2 });
+      T(g, `${artist} · ${t('sf_n_plays', { n: fmt(plays) })}`, 90, y1 + 50, { size: 44, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
+    }, { best: true, song: [song, artist] });
+    if (D.season && D.season.four) {
+      const all = D.raw && D.raw.per === 'all' ? '_all' : '';
+      D.season.four.forEach(x => seasonSlide('season_' + x.k, t('sf_season_' + x.k + all), t('sf_when_' + x.k + all), x.song, x.artist, x.plays));
+    } else if (D.season) seasonSlide('season', D.season.name, D.season.when, D.season.song, D.season.artist, D.season.plays);
 
     if (D.night) add('night', t('sf_n_night'), (g, tt) => {
       bg(g, tt, PALS[0]);
