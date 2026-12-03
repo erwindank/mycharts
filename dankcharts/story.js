@@ -425,6 +425,36 @@
     let ba = null; for (const [k, set] of artDays) { const n = runOf(set); if (!ba || n > ba.n) ba = { k, n }; }
     const bsSong = bs && songMap.get(bs.k);
     D.streak = bs && bs.n >= 2 ? { song: bsSong.title, artist: bsSong.artist, songDays: bs.n, days: ba ? ba.n : 0, dayArtist: ba ? ba.k : '' } : null;
+    // 2026-12-03, the streak slide redo: when the run was, the plays in it,
+    // whether it's still going (or the day it broke), and where it ranks
+    // among every song streak you've ever had
+    if (D.streak) {
+      try {
+        const days = [...songDays.get(bs.k)].sort((x, y) => x - y);
+        let st = days[0], best0 = days[0], bestN = 1, cur = 1;
+        for (let i = 1; i < days.length; i++) { if (days[i] === days[i - 1] + 1) cur++; else { cur = 1; st = days[i]; } if (cur > bestN) { bestN = cur; best0 = st; } }
+        const a0 = best0, a1 = best0 + bestN - 1;
+        D.streak.runPlays = plays.filter((p, i) => songKey(p) === bs.k && dayIdx(td[i]) >= a0 && dayIdx(td[i]) <= a1).length;
+        // every song's days, all history: the full run (it can reach past
+        // the period) and every other streak, for the rank
+        const allDays = new Map();
+        for (const p of allPlays) { const k = songKey(p); (allDays.get(k) || allDays.set(k, new Set()).get(k)).add(dayIdx(tzDateOf(p))); }
+        const mineD = allDays.get(bs.k) || new Set();
+        let f0 = a0, f1 = a1; while (mineD.has(f0 - 1)) f0--; while (mineD.has(f1 + 1)) f1++;
+        const full = f1 - f0 + 1, today = dayIdx(tzNow());
+        let longer = 0;
+        for (const set of allDays.values()) {
+          if (set.size <= full) continue;
+          const ds = [...set].sort((x, y) => x - y); let c = 1;
+          for (let i = 1; i < ds.length; i++) { c = ds[i] === ds[i - 1] + 1 ? c + 1 : 1; if (c === full + 1) longer++; }
+        }
+        D.streak.rank = longer + 1;
+        D.streak.going = f1 >= today - 1;   // played today or yesterday: not broken yet
+        const fromIdx = i => { const d = new Date(i * DAY); return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()]; };
+        R.stA = fromIdx(a0); R.stB = fromIdx(a1); R.stX = D.streak.going ? null : fromIdx(f1 + 1);   // words: sfWords
+        D.streak.cal = bestN;
+      } catch (e) {}
+    }
 
     // #1 on the user's own weekly chart (year / month; needs the chart history)
     D.no1 = null;
@@ -674,6 +704,10 @@
     if (D.peak) D.peak.date = per === 'all' ? dateYear(kd(R.peak)) : dateLong(kd(R.peak));
     if (D.disc && R.since) D.disc.since = per === 'all' ? dateYear(kd(R.since)) : dateShort(kd(R.since));
     if (D.loyal) D.loyal.labels = gk.map(g => per === 'year' ? monthShort((g + 12) % 12).slice(0, 1) : String(g).slice(2));
+    if (D.streak && R.stA) {
+      D.streak.span = t('sf_replay_span', { a: dateShort(kd(R.stA)), b: dateShort(kd(R.stB)) });
+      D.streak.status = R.stX ? t('sf_replay_broke', { d: dateShort(kd(R.stX)) }) : t('sf_replay_going');
+    }
     if (D.loyal && R.lpg != null) D.loyal.peakLab = per === 'year' ? cap(monthLong((R.lpg + 12) % 12)) : String(R.lpg);
     if (D.compare) D.compare.prev = per === 'week' ? t('sf_prev_week') : per === 'day' ? t('sf_prev_usual') : per === 'year' ? String(y - 1) : monthLong(R.pm - 1);
     if (D.miles && R.miles) D.miles.forEach((x, i) => {
@@ -801,6 +835,7 @@
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
     if (D.loyal && D.loyal.songs) D.loyal.songs.forEach(x => x && wantPic(picKey('s', x[0], x[1])));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
+    if (D.streak && D.streak.days >= 2) wantPic(picKey('r', D.streak.dayArtist));
     if (D.rating) wantPic(picKey('a', D.rating.album, D.rating.artist));
     // the week's chart screens: the countdown's covers, climber, debut, charted artists + albums
     if (D.wk) {
@@ -1503,8 +1538,64 @@
       });
     }, { song: artistSong(D.loyal.artist) });
 
+    // the streak slide (2026-12-03): the song's cover as a sleeve with the
+    // record sliding out and a tonearm dropping on, the run as a calendar
+    // that fills in, its dates, whether it's still going, plays in it, its
+    // rank among all your streaks, and the artist streak as a scoreboard
+    const replayNew = (g, tt) => {
+      const S = D.streak, key = picKey('s', S.song, S.artist), fire = '#ffbb33';
+      T(g, t('sf_replay_title'), 90, 400, { size: 64, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 2 });
+      // record slides out of the sleeve to the right, then the arm drops
+      const slide = ap(tt, 0.35, 0.8), rcx = 300 + 360 * slide, rcy = 760, rr0 = 185;
+      record(g, rcx, rcy, rr0, tt * 1.5, key);
+      g.save(); g.globalAlpha = ap(tt, 0.15, 0.5);
+      cover(g, key, 100, 570, 380); g.restore();
+      const arm = ap(tt, 1.0, 0.6), px = 990, py = 560, ang = (1 - arm) * -0.5 + 0.62;   // pivot top-right; swings onto the record
+      const ex = px - Math.sin(ang) * 345, ey = py + Math.cos(ang) * 345;
+      g.save(); g.globalAlpha = ap(tt, 0.8, 0.3); g.lineCap = 'round';
+      g.strokeStyle = '#cfd3da'; g.lineWidth = 12; g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke();
+      g.fillStyle = '#cfd3da'; g.beginPath(); g.arc(px, py, 26, 0, 7); g.fill();
+      g.fillStyle = '#8a8f98'; g.save(); g.translate(ex, ey); g.rotate(ang); rr(g, -16, -6, 32, 46, 6); g.fill(); g.restore();
+      g.restore();
+      // the song and the run
+      let y = T(g, t('sf_replay_song', { s: S.song, n: S.songDays }), 90, 1060, { size: 64, w: 800, a: ap(tt, 0.7), maxW: 900, lines: 2 });
+      y += 58;
+      T(g, S.span + ' · ' + S.status + (S.going ? ' 🔥' : ''), 90, y, { size: 36, w: 700, a: ap(tt, 0.9), c: fire, maxW: 900, lines: 1 });
+      y += 50;
+      const perDay = Math.max(1, Math.round(S.runPlays / Math.max(1, S.cal)));
+      T(g, t('sf_replay_plays', { n: fmt(S.runPlays), d: S.cal, p: perDay }), 90, y, { size: 32, w: 400, f: F.s, a: ap(tt, 1.0), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 1 });
+      y += 48;
+      T(g, S.rank === 1 ? t('sf_replay_rank1') : t('sf_replay_rankn', { n: S.rank }), 90, y, { size: 34, w: 700, a: ap(tt, 1.1), c: '#fff', maxW: 900, lines: 1 });
+      // the calendar: one square a day, filling in order; the last pulses while it's going
+      y += 34;
+      const n = S.cal, gap = 6, cols = n <= 30 ? Math.max(n, 10) : n <= 120 ? 30 : 45, rows = Math.ceil(n / cols);
+      let sq = (900 - (cols - 1) * gap) / cols; const maxH = S.days >= 2 ? 170 : 300;
+      if (rows * (sq + gap) > maxH) sq = maxH / rows - gap;
+      for (let i = 0; i < n; i++) {
+        const a = ap(tt, 1.2 + i * (1.0 / n), 0.15); if (a <= 0) continue;
+        const last = i === n - 1 && S.going, pulse = last ? 0.6 + 0.4 * Math.abs(Math.sin(tt * 3)) : 1;
+        g.save(); g.globalAlpha = a * pulse; g.fillStyle = last ? fire : '#ff8a3c';
+        if (last && !LITE) { g.shadowColor = fire; g.shadowBlur = 20; }
+        rr(g, 90 + (i % cols) * (sq + gap), y + Math.floor(i / cols) * (sq + gap), sq, sq, Math.min(6, sq / 4)); g.fill(); g.restore();
+      }
+      y += rows * (sq + gap) + 30;
+      // the artist streak: photo, a big number, the words
+      if (S.days >= 2) {
+        const a = ap(tt, 2.0, 0.5), ps = 140;
+        g.save(); g.globalAlpha = a;
+        rr(g, 90, y, 900, ps + 40, 30); g.fillStyle = 'rgba(0,0,0,.22)'; g.fill();
+        cover(g, picKey('r', S.dayArtist), 110, y + 20, ps, { round: true, shadow: false });
+        T(g, '🔥', 110 + ps - 22, y + 20 + ps, { size: 44, align: 'center' });
+        T(g, fmt(S.days), 290, y + 108, { size: 96, w: 800, c: fire });
+        g.font = `800 96px ${F.d}`;
+        const nx = 290 + g.measureText(fmt(S.days)).width + 24;
+        T(g, t('sf_replay_artist2', { a: S.dayArtist }), Math.min(nx, 520), y + 100, { size: 34, w: 600, f: F.s, maxW: 990 - Math.min(nx, 520) - 20, lines: 2 });
+        g.restore();
+      }
+    };
     if (D.streak) add('replay', t('sf_n_replay'), (g, tt) => {
       bg(g, tt, PALS[7]);
+      if (D.streak.span) { replayNew(g, tt); return; }   // links saved before 2026-12-03 keep the old look
       T(g, t('sf_replay_title'), 90, 430, { size: 74, w: 800, a: ap(tt, 0.1), maxW: 900 });
       record(g, 540, 820, 300 * ap(tt, 0.2, 0.6), tt * 1.5, picKey('s', D.streak.song, D.streak.artist));
       T(g, t('sf_replay_song', { s: D.streak.song, n: D.streak.songDays }), 90, 1300, { size: 76, w: 800, a: ap(tt, 0.7), maxW: 900, lines: 3 });
