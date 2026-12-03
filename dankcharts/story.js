@@ -720,6 +720,8 @@
     // award winners' photos (real wins + My Grammys)
     [D.awards, D.myAwards].forEach(A => A && A.list.forEach(l => wantPic(picKey('r', l.artist))));
     if (D.disc) wantPic(picKey('r', D.disc.best));
+    // the sequel slide: last period's top artist next to this one's
+    if (D.compare && D.compare.prevTop) { wantPic(picKey('r', D.compare.prevTop)); wantPic(picKey('r', D.topArtists[0][0])); }
     if (D.loyal) wantPic(picKey('r', D.loyal.artist));
     if (D.streak) wantPic(picKey('s', D.streak.song, D.streak.artist));
     if (D.rating) wantPic(picKey('a', D.rating.album, D.rating.artist));
@@ -1554,7 +1556,30 @@
         g.fillStyle = c; rr(g, 90, y, Math.max(w, 1), 110, 24); g.fill();
         T(g, txt, 120, y + 72, { size: 40, w: 700, f: F.m, c: w >= tw ? tc : '#fff', a: ap(tt, 0.9 + i * 0.3) });
       });
-      if (D.compare.prevTop) T(g, D.compare.same ? t('sf_seq_same', { a: ta[0] }) : t('sf_seq_new', { a: ta[0], b: D.compare.prevTop, p: D.compare.prev }), 90, 1360, { size: 54, w: 700, a: ap(tt, 1.4), maxW: 900, lines: 3 });
+      // 2026-12-03: the top artists as photos, not just a line — last
+      // period's on the left, an arrow, this one's on the right (wearing the
+      // crown); the same artist both times stands alone in the middle
+      if (D.compare.prevTop) {
+        const a = ap(tt, 1.3, 0.6), ps = 200, py = 1270, nameY = py + ps + 62;   // the crown clears the bars above
+        const face = (name, cx, lab, now) => {
+          g.save(); g.globalAlpha = a * (now ? 1 : 0.75);
+          g.beginPath(); g.arc(cx, py + ps / 2, ps / 2 + 8, 0, 7); g.fillStyle = now ? '#9be15d' : 'rgba(255,255,255,.35)'; g.fill();
+          cover(g, picKey('r', name), cx - ps / 2, py, ps, { round: true, shadow: false });
+          if (now) T(g, '👑', cx, py - 6, { size: 70, align: 'center' });
+          T(g, lab, cx, nameY, { size: 30, w: 700, f: F.m, ls: '4px', align: 'center', c: now ? '#9be15d' : 'rgba(255,255,255,.7)', maxW: 380, lines: 1 });
+          T(g, name, cx, nameY + 50, { size: 40, w: 700, align: 'center', maxW: 400, lines: 1 });
+          g.restore();
+        };
+        if (D.compare.same) face(ta[0], 540, D.compare.prev + ' · ' + D.label, true);
+        else {
+          face(D.compare.prevTop, 270, D.compare.prev, false); face(ta[0], 810, D.label, true);
+          // the arrow between them, drawn in as the slide goes
+          const ax = 430, aw = 220 * ap(tt, 1.6, 0.5), ay = py + ps / 2;
+          g.save(); g.globalAlpha = a; g.strokeStyle = '#fff'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
+          g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + aw, ay); if (aw > 40) { g.moveTo(ax + aw - 30, ay - 28); g.lineTo(ax + aw, ay); g.lineTo(ax + aw - 30, ay + 28); } g.stroke(); g.restore();
+        }
+        T(g, D.compare.same ? t('sf_seq_same', { a: ta[0] }) : t('sf_seq_new', { a: ta[0], b: D.compare.prevTop }), 540, nameY + 140, { size: 44, w: 700, align: 'center', a: ap(tt, 1.9), maxW: 900, lines: 2 });
+      }
     // the line at the bottom names the top artist, so their top song plays
     // (2026-12-01, the user's ask); without that line the music carries on
     }, { song: D.compare.prevTop ? artistSong(ta[0]) : null });
