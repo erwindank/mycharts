@@ -1242,7 +1242,17 @@
       cover(g, key, 210, y + 20, 150, { round: kind === 'artist' });
       const val = kind === 'artist' ? r[1] : r[2];
       T(g, r[0], 400, y + 82, { size: fit(g, r[0], 62, 600, 700), w: 700, maxW: 600, lines: 1 });
-      T(g, subs && subs[i] ? subs[i] : kind === 'artist' ? t('sf_n_plays', { n: fmt(val) }) : r[1], 400, y + 132, { size: 34, w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: 600, lines: 1 });
+      // songs/albums: the artist on the left and the real play count on the
+      // right of the same line, so the bar below is not the only clue to how
+      // much it was played (artists already say "N plays" as their sub-line)
+      let subW = 600;
+      if (kind !== 'artist' && !(subs && subs[i])) {
+        const pl = t('sf_n_plays', { n: fmt(val) });
+        g.save(); g.font = `700 32px ${F.s}`; const pw = g.measureText(pl).width; g.restore();
+        T(g, pl, 990, y + 132, { size: 32, w: 700, f: F.s, c: '#fff', align: 'right', maxW: 400, lines: 1 });
+        subW = Math.max(180, 590 - Math.min(pw, 400) - 24);
+      }
+      T(g, subs && subs[i] ? subs[i] : kind === 'artist' ? t('sf_n_plays', { n: fmt(val) }) : r[1], 400, y + 132, { size: 34, w: 400, f: F.s, c: 'rgba(255,255,255,.7)', maxW: subW, lines: 1 });
       g.fillStyle = 'rgba(255,255,255,.14)'; rr(g, 400, y + 160, 590, 12, 6); g.fill();
       g.fillStyle = '#fff'; rr(g, 400, y + 160, 590 * (val / max) * ap(tt, 0.5 + (rows.length - 1 - i) * 0.32, 0.7), 12, 6); g.fill();
       g.restore();
