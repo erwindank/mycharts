@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "The Charts Guide shows how the soundtrack slideshows work":
+    ["La Guía de Charts muestra cómo funcionan las presentaciones de tu banda sonora",
+     "La lección Tu Banda Sonora de la Guía de Charts ahora explica las presentaciones paso a paso, con imágenes nuevas: reproducir la semana pasada o ayer (la semana se reproduce como una cuenta atrás hasta tu #1), los botones de velocidad y sonido, elegir y ordenar tus diapositivas en Compartir, ponerle nombre a tu banda sonora, crear un vídeo y compartirlo, añadir la música en Instagram, guardar cada diapositiva como su propio vídeo o imagen y mandar un enlace a tus amigos. Vienen con tres retos nuevos."],
   "A new look for the Community Board":
     ["Un nuevo aspecto para el Foro de la comunidad",
      "El Foro es más fácil de usar. Un solo botón Nueva publicación arriba, las categorías en una fila de pestañas (deslízala de lado en el móvil) y Top / Nuevo / Activo, búsqueda y estado en una sola línea. Las publicaciones son tarjetas: quién publicó y cuándo, el título y luego una fila con voto, reacciones, respuestas y seguir. Las ideas y los errores muestran cuánto han avanzado. El tema de la semana está arriba, y un panel lateral tiene tus insignias, las publicaciones que sigues, las tuyas, la hoja de ruta y el hilo más nuevo del Dank 100. Ahora una publicación se abre en su propia página con Volver, y Nueva publicación se abre en una ventana donde cada tipo de publicación dice para qué sirve. Todo lo que tenías sigue ahí."],

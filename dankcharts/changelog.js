@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 556;
+const DC_CL_I18N_V = 557;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-03', t: 'change', a: 'guide',
+    title: "The Charts Guide shows how the soundtrack slideshows work",
+    detail: "The Your Soundtrack lesson in the Charts Guide now walks through the slideshows step by step, with new pictures: playing last week or yesterday (the week plays as a countdown to your #1), the speed and sound buttons, picking and ordering your slides in Share, naming your soundtrack, making a video and sharing it, adding the music in Instagram, saving each slide as its own video or picture, and sending friends a link. Three new challenges go with it." },
   { d: '2026-12-02', t: 'change', a: 'ui',
     title: "A new look for the Community Board",
     detail: "The Board is easier to use. One New post button at the top, the categories in one row of tabs (slide it sideways on a phone), and Top / New / Active, search and status on one line. Posts are cards: who posted and when, the title, then one row with vote, reactions, replies and follow. Ideas and bugs show how far along they are. The weekly topic sits at the top, and a side panel holds your badges, posts you follow, your own posts, the roadmap and the newest Dank 100 thread. A post now opens on its own page with Back, and New post opens in a window where each kind of post says what it's for. Every feature you had is still there." },

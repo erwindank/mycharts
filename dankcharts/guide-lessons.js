@@ -635,10 +635,10 @@ window.GL = {
         ['aw-picker', 'quick', 'aw.pick'], ['aw-config', 'favs', 'aw.config'] ]
     },
     /* ── Lesson 10: Your Soundtrack (twelve chapters, Play your year) ── */
-    { id: 'soundtrack', area: 'insights', nav: 'soundtrack', mins: 8, cover: 'st-top',
+    { id: 'soundtrack', area: 'insights', nav: 'soundtrack', mins: 11, cover: 'st-top',
       scenes: [
         { id: 'top', shot: 'st-top', phone: true,
-          spots: ['period', 'nav', 'story', 'replay', 'share', 'hero', 'mosaic', 'stats', 'stat', 'reel', 'pl'] },
+          spots: ['period', 'nav', 'story', 'week', 'day', 'replay', 'share', 'hero', 'mosaic', 'stats', 'stat', 'reel', 'pl'] },
         { id: 'artist', shot: 'st-artist', spots: ['name', 'count', 'big', 'favs', 'stats'] },
         { id: 'tops', shot: 'st-tops', spots: ['head', 'songs', 'center', 'prev', 'next', 'count', 'artists', 'albums'] },
         { id: 'no1', shot: 'st-no1', spots: ['head', 'seg', 'sum', 'strip', 'row', 'more'] },
@@ -652,7 +652,12 @@ window.GL = {
         { id: 'grammys', shot: 'st-grammys', spots: ['head', 'grid', 'card'] },
         { id: 'end', shot: 'st-end', spots: ['replay', 'share'] },
         { id: 'replay', shot: 'st-replay', spots: ['canvas', 'speed', 'prev', 'pause', 'next', 'stop'] },
-        { id: 'story', shot: 'st-story', spots: ['bars', 'pause', 'close', 'share'] },
+        { id: 'story', shot: 'st-story', spots: ['bars', 'rate', 'sound', 'pause', 'close', 'share'] },
+        // The slideshows (story.js): a week's chart show, and the Share screen
+        // in two halves (edit the slides, then save a video or pictures)
+        { id: 'week', shot: 'st-week', spots: ['bars', 'act', 'share'] },
+        { id: 'share', shot: 'st-share', spots: ['title', 'link', 'on', 'tools', 'tile', 'off', 'close'] },
+        { id: 'export', shot: 'st-export', spots: ['speed', 'len', 'make', 'music', 'each', 'cliplen', 'clips', 'images'] },
         { id: 'card', shot: 'st-card', spots: ['preview', 'tpl', 'pal', 'fmt', 'art', 'src', 'topn', 'copy', 'dl'] }
       ],
       howto: [
@@ -661,7 +666,17 @@ window.GL = {
           { shot: 'st-top', spot: 'nav' } ] },
         { id: 'story', challenge: 'st.story', slides: [
           { shot: 'st-top', spot: 'story' }, { shot: 'st-story', spot: 'bars' }, { shot: 'st-story', spot: 'pause' },
-          { shot: 'st-story', spot: 'share' } ] },
+          { shot: 'st-story', spot: 'rate' }, { shot: 'st-story', spot: 'sound' }, { shot: 'st-story', spot: 'share' } ] },
+        { id: 'short', challenge: 'st.short', slides: [
+          { shot: 'st-top', spot: 'week' }, { shot: 'st-top', spot: 'day' }, { shot: 'st-week', spot: 'bars' },
+          { shot: 'st-week', spot: 'act' }, { shot: 'st-week', spot: 'share' } ] },
+        { id: 'edit', challenge: 'st.edit', slides: [
+          { shot: 'st-story', spot: 'share' }, { shot: 'st-share', spot: 'title' }, { shot: 'st-share', spot: 'on' },
+          { shot: 'st-share', spot: 'tile' }, { shot: 'st-share', spot: 'off' }, { shot: 'st-share', spot: 'tools' } ] },
+        { id: 'video', challenge: 'st.video', slides: [
+          { shot: 'st-export', spot: 'speed' }, { shot: 'st-export', spot: 'len' }, { shot: 'st-export', spot: 'make' },
+          { shot: 'st-export', spot: 'music' }, { shot: 'st-export', spot: 'clips' }, { shot: 'st-export', spot: 'images' },
+          { shot: 'st-share', spot: 'link' } ] },
         { id: 'read', challenge: 'st.stat', slides: [
           { shot: 'st-top', spot: 'hero' }, { shot: 'st-top', spot: 'stat' }, { shot: 'st-top', spot: 'reel' },
           { shot: 'st-top', spot: 'pl' }, { shot: 'st-artist', spot: 'favs' } ] },
@@ -692,15 +707,20 @@ window.GL = {
           { id: 'stat', shot: 'st-top', spot: 'stats', def: '{{t:st_stat_plays}}' }, { id: 'pl', shot: 'st-top', spot: 'pl' },
           { id: 'no1', shot: 'st-no1', spot: 'seg', def: '{{t:sx_cmp_type_songs}}' }, { id: 'more', shot: 'st-mil', spot: 'toggle' },
           { id: 'speed', shot: 'st-replay', spot: 'speed' } ] },
+        { id: 'film', items: [
+          { id: 'rate', shot: 'st-story', spot: 'rate', def: '0.75×' }, { id: 'sound', shot: 'st-story', spot: 'sound', def: 'on' },
+          { id: 'title', shot: 'st-share', spot: 'title' }, { id: 'speed', shot: 'st-export', spot: 'speed', def: '{{t:sf_speed_normal}}' },
+          { id: 'cliplen', shot: 'st-export', spot: 'cliplen', def: '5 s' } ] },
         { id: 'card', items: [
           { id: 'tpl', shot: 'st-card', spot: 'tpl' }, { id: 'pal', shot: 'st-card', spot: 'pal' }, { id: 'fmt', shot: 'st-card', spot: 'fmt' },
           { id: 'art', shot: 'st-card', spot: 'art', def: 'on' }, { id: 'topn', shot: 'st-card', spot: 'topn', def: '5' },
           { id: 'copy', shot: 'st-card', spot: 'copy' } ] }
       ],
-      challenges: ['st.period', 'st.nav', 'st.story', 'st.stat', 'st.no1', 'st.bubble', 'st.replay', 'st.card'],
+      challenges: ['st.period', 'st.nav', 'st.story', 'st.short', 'st.edit', 'st.video', 'st.stat', 'st.no1', 'st.bubble', 'st.replay', 'st.card'],
       quiz: [ { id: 'q1', answer: 1 }, { id: 'q2', answer: 2 }, { id: 'q3', answer: 0 } ],
       tips: [ ['st-top', 'story', 'st.story'], ['st-new', 'bubble', 'st.bubble'], ['st-top', 'stat', 'st.stat'],
-        ['st-replay', 'canvas', 'st.replay'], ['st-card', 'tpl', 'st.card'] ]
+        ['st-replay', 'canvas', 'st.replay'], ['st-card', 'tpl', 'st.card'],
+        ['st-week', 'bars', 'st.short'], ['st-share', 'on', 'st.edit'], ['st-export', 'make', 'st.video'] ]
     },
     /* ── Lesson 11: The Dank 100 (everyone's weekly charts in one) ── */
     { id: 'dank100', area: 'more', nav: 'dank100', mins: 6, cover: 'd1-top',
@@ -3225,12 +3245,14 @@ window.GL_TEXT.en = {
     },
     soundtrack: {
       title: '{{t:nav_soundtrack}}',
-      promise: 'A year, a month or all of your listening told as a story in chapters, played track by track and shared as a video.',
+      promise: 'A year, a month, a week, a day or all of your listening told as a story, played slide by slide with music and shared as a video.',
       scenes: {
         top: { title: 'Chapter 1: the period', spots: {
           period: ['{{t:st_period_year}} / {{t:st_period_month}} / {{t:st_period_alltime}}', 'Which story to tell.'],
           nav: ['Which one', 'Step to the year or month before or after, or click the name to pick one.'],
           story: ['{{t:st_story_play_all}}', 'Your period as the soundtrack of your life, track by track, to watch and share.'],
+          week: ['{{t:st_story_week}}', 'Last week as a chart show, counting down to your #1. Also in the weekly chart’s ⋮ menu.'],
+          day: ['{{t:st_story_day}}', 'Yesterday as a short slideshow. {{t:dy_recap}} in the {{t:nav_daily}} tab plays any day.'],
           replay: ['{{t:st_replay_title}}', 'Jumps to the replay of your top artists, week by week.'],
           share: ['{{t:st_share_btn}}', 'Share the slideshow (a video, or every slide as a picture) or a share card.'],
           hero: ['The period', 'Its name, over a wall of the covers you played.'],
@@ -3324,10 +3346,36 @@ window.GL_TEXT.en = {
           stop: ['{{t:st_replay_stop}}', 'Ends the replay.']
         } },
         story: { title: '{{t:st_story_play_all}}', spots: {
-          bars: ['Tracks', 'One line per track; they fill as it plays by itself.'],
+          bars: ['Slides', 'One line per slide; they fill as it plays by itself.'],
+          rate: ['Speed', '0.75×, 1× or 1.5×: how fast it moves on.'],
+          sound: ['Sound', 'Music on or off. Each slide plays a song from your period.'],
           pause: ['Pause', 'Or hold anywhere on the screen. Space too.'],
           close: ['Close', 'Back to the page. Esc or a swipe down too.'],
-          share: ['{{t:sf_share}}', 'Pick slides and make a video for Instagram Stories.']
+          share: ['{{t:sf_share}}', 'Opens {{t:sf_share_title}}: pick the slides, then save a video or pictures.']
+        } },
+        week: { title: 'A week’s soundtrack', spots: {
+          bars: ['Slides', 'Your week as a chart show: how much you played, the countdown from #10, then your #1.'],
+          act: ['{{t:sf_top_pl_btn}}', 'Some slides have a button. This one makes a playlist of the week’s top songs.'],
+          share: ['{{t:sf_share}}', 'The same Share screen as for a year.']
+        } },
+        share: { title: '{{t:sf_share_title}}', spots: {
+          title: ['{{t:sf_title_label}}', 'The name on the cover. Pick one, or {{t:sf_title_own}} to type your own.'],
+          link: ['{{t:sf_link_title}}', 'A link that plays the slideshow with its music for anyone. Sign in with Google to make one.'],
+          on: ['{{t:sf_in_video}}', 'The slides in your video, in order. The best ones are already in.'],
+          tools: ['{{t:sf_pick_best}} / {{t:sf_pick_order}} / {{t:sf_pick_clear}}', 'Back to the suggested slides, every slide in order, or start empty.'],
+          tile: ['A slide', 'Drag it to move it. Click it, or drag it down, to take it out. On a phone: hold, then drag.'],
+          off: ['{{t:sf_more_slides}}', 'The slides left out. Click one to add it, or drag it up to a spot. {{t:sf_pick_all}} adds them all.'],
+          close: ['Close', 'Back to the slideshow. Your picks are kept for next time.']
+        } },
+        export: { title: 'Save and share', spots: {
+          speed: ['{{t:sf_speed}}', '{{t:sf_speed_short}}, {{t:sf_speed_normal}} or {{t:sf_speed_long}}: how long each slide stays.'],
+          len: ['{{t:sf_length}}', 'How long the video runs, up to 3 minutes.'],
+          make: ['{{t:sf_make_video}}', 'Makes an MP4 video. Then {{t:sf_share_video}} on a phone, or {{t:sf_download_video}} on a computer.'],
+          music: ['{{t:sf_music_title}}', 'The video has no sound. Copy the song and add it in Instagram: a Story up to 60 seconds, a Reel if longer.'],
+          each: ['{{t:sf_music_each}}', 'The song each slide plays, for posting the slides as pictures.'],
+          cliplen: ['{{t:sf_clip_len}}', 'For the slide videos below: 5 to 30 seconds each.'],
+          clips: ['{{t:sf_save_vids}}', 'One short video per slide. The button next to it saves just the slide you were on.'],
+          images: ['{{t:sf_save_images}}', 'Every slide as a picture. The button next to it saves just the slide you were on.']
         } },
         card: { title: '{{t:st_card_title}}', spots: {
           preview: ['Preview', 'The picture as it will look.'],
@@ -3350,9 +3398,35 @@ window.GL_TEXT.en = {
         ] },
         story: { title: '{{t:st_story_play_all}}', slides: [
           'Press the play button at the top.',
-          'It plays by itself, track by track.',
+          'It plays by itself, slide by slide, with music.',
           'Tap the right side to skip, the left to go back; hold to pause.',
-          '{{t:sf_share}} makes a video of the slides you pick. Close whenever you like.'
+          'Change the speed.',
+          'Turn the music on or off.',
+          '{{t:sf_share}} opens the Share screen. Close whenever you like.'
+        ] },
+        short: { title: 'Play last week or yesterday', slides: [
+          'Press {{t:st_story_week}} for last week…',
+          '…or {{t:st_story_day}} for yesterday.',
+          'A week plays as a chart show, counting down to your #1.',
+          'Some slides have a button, like a playlist of the week.',
+          '{{t:sf_share}} works just like it does for a year.'
+        ] },
+        edit: { title: 'Choose your slides', slides: [
+          'In the slideshow, press {{t:sf_share}}.',
+          'Pick a name for the cover.',
+          '{{t:sf_in_video}}: the slides in your video, in order.',
+          'Drag a slide to move it; click it to take it out.',
+          'Click a slide in {{t:sf_more_slides}} to add it.',
+          'Or start over: {{t:sf_pick_best}}, {{t:sf_pick_order}} or {{t:sf_pick_clear}}.'
+        ] },
+        video: { title: 'Make a video and share it', slides: [
+          'Pick a speed.',
+          'Check the length: up to 60 seconds fits a Story, up to 3 minutes a Reel.',
+          'Press {{t:sf_make_video}}. Then share it from your phone, or download it on a computer.',
+          'The video has no sound: copy the song and add it in Instagram.',
+          'Or save each slide as its own short video…',
+          '…or as pictures.',
+          'Or send friends a link that plays it with music.'
         ] },
         read: { title: 'Read the first chapter', slides: [
           'The period, over its covers.',
@@ -3416,6 +3490,13 @@ window.GL_TEXT.en = {
           more: ['Show more', 'Longer milestone lists.'],
           speed: ['Replay speed', 'Slower or faster.']
         } },
+        film: { title: 'The slideshow', items: {
+          rate: ['Speed while watching', '0.75×, 1× or 1.5×.'],
+          sound: ['Sound', 'Music on or off.'],
+          title: ['{{t:sf_title_label}}', 'The name on the cover.'],
+          speed: ['{{t:sf_speed}}', 'How long each slide stays in the video.'],
+          cliplen: ['{{t:sf_clip_len}}', '5 to 30 seconds.']
+        } },
         card: { title: '{{t:st_card_title}}', items: {
           tpl: ['Design', 'Five designs.'],
           pal: ['Palette', 'Eight colour sets.'],
@@ -3433,7 +3514,10 @@ window.GL_TEXT.en = {
         'st.no1': ['See artist or album #1s', 'In {{t:d100_no1_title}}.'],
         'st.bubble': ['Open a new discovery', 'Click a bubble in {{t:st_discoveries_title}}.'],
         'st.replay': ['Play the chart history', '{{t:st_replay_title}}.'],
-        'st.card': ['Open the share window', '{{t:st_share_btn}}.']
+        'st.card': ['Open the share window', '{{t:st_share_btn}}.'],
+        'st.short': ['Play last week or yesterday', '{{t:st_story_week}} or {{t:st_story_day}}, next to the play button.'],
+        'st.edit': ['Change the slides in your video', '{{t:sf_share}}, inside the slideshow.'],
+        'st.video': ['Save a video or the pictures', 'At the bottom of {{t:sf_share_title}}.']
       },
       quiz: {
         q1: ['What changes when you click one of the five numbers?',

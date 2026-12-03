@@ -1397,7 +1397,8 @@ const SHOTS = [
     setup: async pg => { await stView(pg); },
     clip: { from: '#soundtrackView > .section-header', to: '#stReelSection', pad: 14 },
     spots: { period: '#stPeriodNav', nav: '#stNavBar', label: '#stNavLabel', story: '#stStoryBtn', replay: '#stTopReplayBtn',
-      share: '#soundtrackView .st-controls [onclick*="stOpenCard"]', hero: '#stChYear .st-chap-l', mosaic: '#stYearMosaic',
+      // Share is a menu since 2026-12-01; last week / yesterday play buttons since 2026-12-02
+      share: '#stShareBtn', week: '#stWeekBtn', day: '#stDayBtn', hero: '#stChYear .st-chap-l', mosaic: '#stYearMosaic',
       stats: '#stStatsStrip', stat: '#stStatsStrip .st-stat.active', reel: '#stReelTickerOuter', pl: '#stReelPlBtn' } },
   { id: 'st-month', lesson: 'soundtrack',
     setup: async pg => { await stView(pg, 'month'); },
@@ -1479,9 +1480,48 @@ const SHOTS = [
   // The soundtrack film (story.js): opened on the Starring track, still playing
   { id: 'st-story', lesson: 'soundtrack', vp: { width: 1280, height: 860 },
     setup: async pg => { await stView(pg); await pg.evaluate(() => stStoryOpen()); await wait(pg, 2500);
+      // past the loading screen (since 2026-12-01 it hides the buttons while it runs)
+      await pg.waitForFunction(() => { const P = _sf.state(); return P && P.slides && P.slides.length && !P.loading; }, null, { timeout: 60000 });
       await pg.evaluate(() => { const P = _sf.state(); P.i = Math.max(0, P.slides.findIndex(s => s.id === 'star')); P.t = 3; P.playing = true; }); await wait(pg, 1800); },
     clip: { from: '#sfStory .sf-frame', to: '#sfStory .sf-frame', narrow: true },
-    spots: { bars: '#sfStory .sf-bars', pause: '#sfStory [data-sf="pause"]', close: '#sfStory [data-sf="close"]', share: '#sfStory [data-sf="share"]' } },
+    spots: { bars: '#sfStory .sf-bars', pause: '#sfStory [data-sf="pause"]', close: '#sfStory [data-sf="close"]', share: '#sfStory [data-sf="share"]',
+      rate: '#sfStory [data-sf="rate"]', sound: '#sfStory [data-sf="sound"]' } },
+  // The weekly slideshow (2026-12-02): a chart show, on its #10→#2 countdown.
+  // Opened on the week of 27 Oct 2026 (a busy week in the demo library, the
+  // same one the Daily shots use) so a retake on a later day shows the same week.
+  { id: 'st-week', lesson: 'soundtrack', vp: { width: 1280, height: 860 },
+    setup: async pg => { await stView(pg);
+      await pg.evaluate(() => { const d = new Date(2026, 9, 27);
+        sfOpenWeek(localDateStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - weekStartDay + 7) % 7)))); });
+      // past the loading screen, with the slides built
+      await pg.waitForFunction(() => { const P = _sf.state(); return P && P.slides && P.slides.length && !P.loading; }, null, { timeout: 60000 });
+      await pg.evaluate(() => { const P = _sf.state(); P.i = Math.max(0, P.slides.findIndex(s => s.id === 'wk_countdown')); P.t = 1.5; P.playing = true; }); await wait(pg, 1800); },
+    clip: { from: '#sfStory .sf-frame', to: '#sfStory .sf-frame', narrow: true },
+    spots: { bars: '#sfStory .sf-bars', act: '#sfStory [data-sf="act"]', share: '#sfStory [data-sf="share"]' } },
+  // The slideshow's Share screen, top half: its name, the friends link and the
+  // two rows of slide tiles. A tall window so the whole screen fits without
+  // scrolling (it scrolls inside the full-screen layer on a normal screen).
+  { id: 'st-share', lesson: 'soundtrack', vp: { width: 1280, height: 2600 },
+    setup: async pg => { await stView(pg); await pg.evaluate(() => sfOpenShare());
+      // the slide tiles are drawn once the covers are in
+      await pg.waitForFunction(() => document.querySelectorAll('#sfStory .sf-sh-thumbs[data-zone="on"] > *').length >= 3, null, { timeout: 60000 });
+      await wait(pg, 3500); },
+    clip: { from: '#sfStory .sf-sh-head', to: '#sfStory .sf-sh-sec[data-sec="off"]', pad: 14, narrow: true },
+    spots: { title: '#sfStory .sf-sh-title-row', link: '#sfStory .sf-link', on: '#sfStory .sf-sh-sec[data-sec="on"]',
+      tools: '#sfStory .sf-sh-sec[data-sec="on"] .sf-sh-tools', tile: '#sfStory .sf-sh-thumbs[data-zone="on"] > *',
+      off: '#sfStory .sf-sh-sec[data-sec="off"]', close: '#sfStory [data-sh="close"]' } },
+  // Same screen, bottom half: length, Make video, the music and the clips/pictures
+  { id: 'st-export', lesson: 'soundtrack', vp: { width: 1280, height: 2600 },
+    setup: async pg => { await stView(pg); await pg.evaluate(() => sfOpenShare());
+      await pg.waitForFunction(() => document.querySelectorAll('#sfStory .sf-sh-thumbs[data-zone="on"] > *').length >= 3, null, { timeout: 60000 });
+      // "A song for each slide" open, so its list is in the picture
+      await pg.evaluate(() => { const d = document.querySelector('#sfStory .sf-music-each'); if (d) d.open = true; });
+      await wait(pg, 3000); },
+    clip: { from: '#sfStory .sf-sh-box', to: '#sfStory .sf-sh-box', pad: 14, narrow: true, maxH: 1500 },
+    spots: { speed: { js: "document.querySelector('#sfStory [data-sh=\"speed\"]').closest('.sf-sh-row')" }, len: '#sfStory .sf-sh-len',
+      make: '#sfStory [data-sh="make"]', music: '#sfStory .sf-music', each: '#sfStory .sf-music-each',
+      cliplen: { js: "document.querySelector('#sfStory [data-sh=\"cliplen\"]').closest('.sf-sh-row')" },
+      clips: '#sfStory [data-sh="clips"]', images: '#sfStory [data-sh="images"]' } },
   { id: 'st-card', lesson: 'soundtrack',
     setup: async pg => { await stView(pg); await pg.evaluate(() => stOpenCard()); await wait(pg, 4500); },
     clip: { from: '#stCardModal .dc-modal', to: '#stCardModal .dc-modal', pad: 10, narrow: true },

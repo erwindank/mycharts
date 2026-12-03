@@ -32,7 +32,7 @@
   'use strict';
 
   // Bump when the lesson files or the pictures change (it's their ?v=)
-  const GUIDE_V = '53';
+  const GUIDE_V = '54';
   const STORE = 'dc_guide_progress';
   const LANG_FILES = ['es', 'pt-BR', 'pt-PT'];
 
@@ -239,6 +239,12 @@
     'st.bubble':     { lesson: 'soundtrack', open: '#stArtistModal' },
     'st.replay':     { lesson: 'soundtrack', fn: 'stStartReplay' },
     'st.card':       { lesson: 'soundtrack', fn: 'stOpenCard' },
+    // The soundtrack slideshows (story.js, 2026-12-03 guide steps): play a
+    // week / day one, edit the Share screen, save a video or pictures.
+    // Capture-phase clicks, so the slideshow's own handlers can't hide them.
+    'st.short':      { lesson: 'soundtrack', click: '#stWeekBtn, #stDayBtn, #weekStoryBtn' },
+    'st.edit':       { lesson: 'soundtrack', click: '#sfStory [data-sh="title"], #sfStory [data-sh="best"], #sfStory [data-sh="order"], #sfStory [data-sh="clear"], #sfStory [data-sh="all"], #sfStory .sf-th' },
+    'st.video':      { lesson: 'soundtrack', click: '#sfStory [data-sh="make"], #sfStory [data-sh="clip"], #sfStory [data-sh="clips"], #sfStory [data-sh="slide"], #sfStory [data-sh="images"]' },
     // The Dank 100 (dank100.js draws it with inline onclick handlers on
     // dcDank100.*, which is an object, so these are noticed by their clicks)
     'd1.week':       { lesson: 'dank100', click: '#dank100View .d100-wk-btn', input: '#dank100View .d100-wk-select' },
@@ -429,6 +435,9 @@
     'st.bubble':     { nav: 'soundtrack', ring: '#stDiscoveriesBubbles' },
     'st.replay':     { nav: 'soundtrack', ring: '#stTopReplayBtn, #stReplayBtn' },
     'st.card':       { nav: 'soundtrack', ring: '#stShareBtn' },   // Share opens a menu since 2026-12-01
+    'st.short':      { nav: 'soundtrack', ring: '#stWeekBtn, #stDayBtn' },
+    'st.edit':       { nav: 'soundtrack', ring: '#stStoryBtn' },   // the slideshow's Share button is inside it
+    'st.video':      { nav: 'soundtrack', ring: '#stStoryBtn' },
     'd1.week':       { nav: 'dank100', ring: '#dank100View .d100-weeknav' },
     'd1.type':       { nav: 'dank100', ring: '#dank100View .d100-seg' },
     'd1.run':        { nav: 'dank100', ring: '#dank100View .d100-row' },

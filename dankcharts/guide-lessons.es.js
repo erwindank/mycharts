@@ -1990,12 +1990,14 @@ window.GL_TEXT.es = {
     },
     soundtrack: {
       title: '{{t:nav_soundtrack}}',
-      promise: 'Un año, un mes o todo lo que has escuchado contado como una historia por capítulos, reproducido pista a pista y compartido como vídeo.',
+      promise: 'Un año, un mes, una semana, un día o todo lo que has escuchado contado como una historia, diapositiva a diapositiva con música, y compartido como vídeo.',
       scenes: {
         top: { title: 'Capítulo 1: el periodo', spots: {
           period: ['{{t:st_period_year}} / {{t:st_period_month}} / {{t:st_period_alltime}}', 'Qué historia contar.'],
           nav: ['Cuál', 'Pasa al año o mes anterior o siguiente, o haz clic en el nombre para elegir uno.'],
           story: ['{{t:st_story_play_all}}', 'Tu periodo como la banda sonora de tu vida, pista a pista, para ver y compartir.'],
+          week: ['{{t:st_story_week}}', 'La semana pasada como un programa de rankings, en cuenta atrás hasta tu #1. También en el menú ⋮ del ranking semanal.'],
+          day: ['{{t:st_story_day}}', 'Ayer como una presentación corta. El {{t:dy_recap}} de la pestaña {{t:nav_daily}} reproduce cualquier día.'],
           replay: ['{{t:st_replay_title}}', 'Salta a la repetición de tus artistas top, semana a semana.'],
           share: ['{{t:st_share_btn}}', 'Comparte la presentación (un vídeo, o cada diapositiva como imagen) o una tarjeta.'],
           hero: ['El periodo', 'Su nombre, sobre un muro de las portadas que escuchaste.'],
@@ -2089,10 +2091,36 @@ window.GL_TEXT.es = {
           stop: ['{{t:st_replay_stop}}', 'Termina la repetición.']
         } },
         story: { title: '{{t:st_story_play_all}}', spots: {
-          bars: ['Pistas', 'Una línea por pista; se llenan mientras avanza sola.'],
+          bars: ['Diapositivas', 'Una línea por diapositiva; se llenan mientras avanza sola.'],
+          rate: ['Velocidad', '0.75×, 1× o 1.5×: lo rápido que avanza.'],
+          sound: ['Sonido', 'Música sí o no. Cada diapositiva suena con una canción de tu periodo.'],
           pause: ['Pausa', 'O mantén pulsada la pantalla. También con Espacio.'],
           close: ['Cerrar', 'Vuelve a la página. También con Esc o deslizando hacia abajo.'],
-          share: ['{{t:sf_share}}', 'Elige diapositivas y crea un vídeo para las historias de Instagram.']
+          share: ['{{t:sf_share}}', 'Abre {{t:sf_share_title}}: elige las diapositivas y guarda un vídeo o imágenes.']
+        } },
+        week: { title: 'La banda sonora de una semana', spots: {
+          bars: ['Diapositivas', 'Tu semana como un programa de rankings: cuánto escuchaste, la cuenta atrás desde el #10 y luego tu #1.'],
+          act: ['{{t:sf_top_pl_btn}}', 'Algunas diapositivas tienen un botón. Este crea una lista con las canciones top de la semana.'],
+          share: ['{{t:sf_share}}', 'La misma pantalla de compartir que la de un año.']
+        } },
+        share: { title: '{{t:sf_share_title}}', spots: {
+          title: ['{{t:sf_title_label}}', 'El nombre de la portada. Elige uno, o {{t:sf_title_own}} para escribir el tuyo.'],
+          link: ['{{t:sf_link_title}}', 'Un enlace que reproduce la presentación con su música para cualquiera. Inicia sesión con Google para crearlo.'],
+          on: ['{{t:sf_in_video}}', 'Las diapositivas de tu vídeo, en orden. Las mejores ya están dentro.'],
+          tools: ['{{t:sf_pick_best}} / {{t:sf_pick_order}} / {{t:sf_pick_clear}}', 'Vuelve a las sugeridas, pon todas en orden o empieza de cero.'],
+          tile: ['Una diapositiva', 'Arrástrala para moverla. Haz clic en ella, o arrástrala hacia abajo, para quitarla. En el móvil: mantén pulsado y arrastra.'],
+          off: ['{{t:sf_more_slides}}', 'Las que se quedaron fuera. Haz clic en una para añadirla, o arrástrala arriba a su sitio. {{t:sf_pick_all}} las añade todas.'],
+          close: ['Cerrar', 'Vuelve a la presentación. Tu selección se guarda para la próxima vez.']
+        } },
+        export: { title: 'Guardar y compartir', spots: {
+          speed: ['{{t:sf_speed}}', '{{t:sf_speed_short}}, {{t:sf_speed_normal}} o {{t:sf_speed_long}}: cuánto dura cada diapositiva.'],
+          len: ['{{t:sf_length}}', 'Lo que dura el vídeo, hasta 3 minutos.'],
+          make: ['{{t:sf_make_video}}', 'Crea un vídeo MP4. Luego {{t:sf_share_video}} en el móvil, o {{t:sf_download_video}} en el ordenador.'],
+          music: ['{{t:sf_music_title}}', 'El vídeo no tiene sonido. Copia la canción y añádela en Instagram: una historia hasta 60 segundos, un Reel si dura más.'],
+          each: ['{{t:sf_music_each}}', 'La canción de cada diapositiva, para publicarlas como imágenes.'],
+          cliplen: ['{{t:sf_clip_len}}', 'Para los vídeos de diapositivas de abajo: de 5 a 30 segundos cada uno.'],
+          clips: ['{{t:sf_save_vids}}', 'Un vídeo corto por diapositiva. El botón de al lado guarda solo la diapositiva en la que estabas.'],
+          images: ['{{t:sf_save_images}}', 'Cada diapositiva como imagen. El botón de al lado guarda solo la diapositiva en la que estabas.']
         } },
         card: { title: '{{t:st_card_title}}', spots: {
           preview: ['Vista previa', 'Cómo quedará la imagen.'],
@@ -2115,9 +2143,35 @@ window.GL_TEXT.es = {
         ] },
         story: { title: '{{t:st_story_play_all}}', slides: [
           'Pulsa el botón de reproducir de arriba.',
-          'Avanza sola, pista a pista.',
+          'Avanza sola, diapositiva a diapositiva, con música.',
           'Toca la derecha para avanzar y la izquierda para volver; mantén pulsado para pausar.',
-          '{{t:sf_share}} crea un vídeo con las diapositivas que elijas. Ciérralo cuando quieras.'
+          'Cambia la velocidad.',
+          'Activa o quita la música.',
+          '{{t:sf_share}} abre la pantalla de compartir. Ciérrala cuando quieras.'
+        ] },
+        short: { title: 'Reproducir la semana pasada o ayer', slides: [
+          'Pulsa {{t:st_story_week}} para la semana pasada…',
+          '…o {{t:st_story_day}} para ayer.',
+          'Una semana se reproduce como un programa de rankings, en cuenta atrás hasta tu #1.',
+          'Algunas diapositivas tienen un botón, como una lista de la semana.',
+          '{{t:sf_share}} funciona igual que en un año.'
+        ] },
+        edit: { title: 'Elegir tus diapositivas', slides: [
+          'En la presentación, pulsa {{t:sf_share}}.',
+          'Elige un nombre para la portada.',
+          '{{t:sf_in_video}}: las diapositivas de tu vídeo, en orden.',
+          'Arrastra una para moverla; haz clic en ella para quitarla.',
+          'Haz clic en una de {{t:sf_more_slides}} para añadirla.',
+          'O empieza de nuevo: {{t:sf_pick_best}}, {{t:sf_pick_order}} o {{t:sf_pick_clear}}.'
+        ] },
+        video: { title: 'Crear un vídeo y compartirlo', slides: [
+          'Elige una velocidad.',
+          'Mira la duración: hasta 60 segundos cabe en una historia, hasta 3 minutos en un Reel.',
+          'Pulsa {{t:sf_make_video}}. Luego compártelo desde el móvil o descárgalo en el ordenador.',
+          'El vídeo no tiene sonido: copia la canción y añádela en Instagram.',
+          'O guarda cada diapositiva como un vídeo corto…',
+          '…o como imágenes.',
+          'O manda a tus amigos un enlace que la reproduce con música.'
         ] },
         read: { title: 'Leer el primer capítulo', slides: [
           'El periodo, sobre sus portadas.',
@@ -2181,6 +2235,13 @@ window.GL_TEXT.es = {
           more: ['Ver más', 'Listas de hitos más largas.'],
           speed: ['Velocidad de repetición', 'Más lenta o más rápida.']
         } },
+        film: { title: 'La presentación', items: {
+          rate: ['Velocidad al verla', '0.75×, 1× o 1.5×.'],
+          sound: ['Sonido', 'Música sí o no.'],
+          title: ['{{t:sf_title_label}}', 'El nombre de la portada.'],
+          speed: ['{{t:sf_speed}}', 'Cuánto dura cada diapositiva en el vídeo.'],
+          cliplen: ['{{t:sf_clip_len}}', 'De 5 a 30 segundos.']
+        } },
         card: { title: '{{t:st_card_title}}', items: {
           tpl: ['Diseño', 'Cinco diseños.'],
           pal: ['Paleta', 'Ocho combinaciones de colores.'],
@@ -2198,7 +2259,10 @@ window.GL_TEXT.es = {
         'st.no1': ['Mira los #1 de artistas o álbumes', 'En {{t:d100_no1_title}}.'],
         'st.bubble': ['Abre un nuevo descubrimiento', 'Haz clic en una burbuja de {{t:st_discoveries_title}}.'],
         'st.replay': ['Reproduce el historial', '{{t:st_replay_title}}.'],
-        'st.card': ['Abre la ventana de compartir', '{{t:st_share_btn}}.']
+        'st.card': ['Abre la ventana de compartir', '{{t:st_share_btn}}.'],
+        'st.short': ['Reproduce la semana pasada o ayer', '{{t:st_story_week}} o {{t:st_story_day}}, junto al botón de reproducir.'],
+        'st.edit': ['Cambia las diapositivas de tu vídeo', '{{t:sf_share}}, dentro de la presentación.'],
+        'st.video': ['Guarda un vídeo o las imágenes', 'Al final de {{t:sf_share_title}}.']
       },
       quiz: {
         q1: ['¿Qué cambia al hacer clic en una de las cinco cifras?',

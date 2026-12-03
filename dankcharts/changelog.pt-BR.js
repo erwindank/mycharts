@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "The Charts Guide shows how the soundtrack slideshows work":
+    ["O Guia de Charts mostra como funcionam as apresentações da sua trilha sonora",
+     "A lição Sua Trilha Sonora do Guia de Charts agora mostra as apresentações passo a passo, com imagens novas: tocar a semana passada ou ontem (a semana toca como uma contagem regressiva até o seu #1), os botões de velocidade e som, escolher e ordenar seus slides em Compartilhar, dar um nome à sua trilha sonora, criar um vídeo e compartilhar, adicionar a música no Instagram, salvar cada slide como vídeo ou imagem e mandar um link para os amigos. Vêm com três desafios novos."],
   "A new look for the Community Board":
     ["Um novo visual para o Fórum da comunidade",
      "O Fórum ficou mais fácil de usar. Um só botão Nova publicação no topo, as categorias em uma fileira de abas (deslize para o lado no celular) e Top / Novo / Ativo, busca e status em uma linha só. As publicações são cartões: quem postou e quando, o título e depois uma fileira com voto, reações, respostas e seguir. Ideias e bugs mostram em que pé estão. O tema da semana fica no topo, e um painel lateral reúne suas insígnias, os posts que você segue, os seus posts, os planos e o tópico mais novo do Dank 100. Agora um post abre na própria página com Voltar, e Nova publicação abre numa janela onde cada tipo de post diz para que serve. Tudo o que você tinha continua lá."],
