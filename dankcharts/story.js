@@ -420,6 +420,9 @@
 
     // the sequel: the same stretch one period earlier
     D.compare = null;
+    // (last period's plays + "was this artist new then?": the role slide's
+    // "In 2025 you were a …" line, 2026-12-03)
+    let prevPlays = null, inPrev = null;
     if (per === 'week') {
       // last week, the same seven days one week earlier
       const ps = new Date(rs.getFullYear(), rs.getMonth(), rs.getDate() - 7);
@@ -445,6 +448,7 @@
       const prev = allPlays.filter(p => { const d = tzDateOf(p); return decNov ? inYr(d, py) : d.getFullYear() === py && (per === 'year' || d.getMonth() + 1 === pm) && inCut(d); });
       if (prev.length >= 20) {
         const prevTop = topArtistOf(prev);
+        prevPlays = prev; inPrev = d => decNov || per === 'year' ? inYr(d, py) : d.getFullYear() === py && d.getMonth() + 1 === pm;
         R.pm = pm;
         D.compare = { pct: Math.round((plays.length / prev.length - 1) * 100), prevPlays: prev.length,
           prev: '', prevTop: prevTop ? prevTop[0] : '', same: prevTop && prevTop[0] === D.topArtists[0][0] };
@@ -563,9 +567,41 @@
     // who you were: time-of-day trait + listening kind → role, film genre and title
     const time = nightShare > 0.22 ? 'night' : morningShare > 0.25 ? 'morning' : 'day';
     const topShare = D.topArtists[0][1] / plays.length;
+    const ta0 = () => D.topArtists[0][0];
     const discShare = fresh.length / Math.max(1, artMap.size);
     const kind = (D.loyal && D.loyal.n === D.loyal.of) || topShare > 0.09 ? 'loyal' : per !== 'all' && discShare > 0.3 ? 'explorer' : (D.streak && D.streak.songDays >= 5) ? 'replay' : 'mixer';
     R.time = time; R.kind = kind;   // D.role: sfWords
+    // 2026-12-03: the facts behind the type, as numbers (sfWords words them)
+    const hourShare = (T, f) => T.filter(d => f(d.getHours())).length / Math.max(1, T.length);
+    const band = { night: h => h >= 22 || h < 3, morning: h => h >= 5 && h < 10, day: h => h >= 10 && h < 22 };
+    R.role = { tp: Math.round(hourShare(td, band[time]) * 100), top: ta0(), tsh: Math.round(topShare * 100),
+      every: D.loyal && D.loyal.n === D.loyal.of && topShare <= 0.09 ? D.loyal.artist : '', unit: per === 'all' ? 'year' : 'month',
+      fresh: D.disc ? D.disc.count : 0, artists: artMap.size, streak: D.streak ? [D.streak.song, D.streak.songDays] : null,
+      // loyal to a few but new artists everywhere: "…but curious" — one story, not two
+      curious: kind === 'loyal' && per !== 'all' && discShare > 0.3 };
+    // last year's (last month's) type, by the same rules
+    if (prevPlays && (per === 'year' || per === 'month')) {
+      try {
+        const pt = prevPlays.map(p => tzDateOf(p)), n = prevPlays.length;
+        const pTime = hourShare(pt, band.night) > 0.22 ? 'night' : hourShare(pt, band.morning) > 0.25 ? 'morning' : 'day';
+        const am = new Map(); prevPlays.forEach(p => { for (const a of artistsOf(p)) am.set(a, (am.get(a) || 0) + 1); });
+        const pTop = Math.max(0, ...am.values()) / n;
+        // in every month of last year (≥ 5 plays), like D.loyal
+        let everyMonth = false;
+        if (per === 'year') {
+          const months = new Set(pt.map(d => d.getMonth())), pres = new Map();
+          prevPlays.forEach((p, i) => { for (const a of artistsOf(p)) if (am.get(a) >= 5) (pres.get(a) || pres.set(a, new Set()).get(a)).add(pt[i].getMonth()); });
+          everyMonth = months.size >= 3 && [...pres.values()].some(s => s.size === months.size);
+        }
+        const pFresh = [...am.keys()].filter(a => fs[a] && inPrev(tzDate(fs[a]))).length / Math.max(1, am.size);
+        // a song on repeat: 5+ days in a row (top 40 songs, like D.streak)
+        const sm = new Map(); prevPlays.forEach((p, i) => { const k = songKey(p); (sm.get(k) || sm.set(k, []).get(k)).push(dayIdx(pt[i])); });
+        const top40 = [...sm].sort((a, b) => b[1].length - a[1].length).slice(0, 40);
+        const pRun = Math.max(0, ...top40.map(([, d]) => runOf(new Set(d))));
+        const pKind = everyMonth || pTop > 0.09 ? 'loyal' : pFresh > 0.3 ? 'explorer' : pRun >= 5 ? 'replay' : 'mixer';
+        R.role.prev = pTime + '_' + pKind;
+      } catch (e) {}
+    }
     sfWords(D);   // every word, including D.titles (the name chips)
     let pick = null; try { pick = JSON.parse(localStorage.getItem(sfTitleKey(D)) || 'null'); } catch (e) {}
     D.titleKind = pick && (pick.k === 'custom' ? pick.text : D.titles.some(x => x.k === pick.k)) ? pick.k : D.titles[0].k;
@@ -622,7 +658,22 @@
     });
     if (D.certs) D.certs.level = D.certs.tier === 'diamond' ? (typeof tDiamondLabel === 'function' ? tDiamondLabel(D.certs.mult || 1) : t('sf_diamond')) : t(D.certs.tier === 'plat' ? 'cert_plat' : 'cert_gold');
     if (D.wk && D.wk.trend) D.wk.trend.forEach(x => { if (x.k) x.lab = dayMonth(ymd(x.k)); });
-    D.role = { title: t('sf_role', { a: t('sf_trait_' + R.time), b: t('sf_kind_' + R.kind) }),
+    // who you were (2026-12-03): one name per time × kind ("|" = where it
+    // breaks onto two lines), the facts behind it as numbers, "…but curious"
+    // when a loyal listener also found lots of new artists, and last
+    // period's type. A link saved before this has no R.role: old words.
+    const Ro = R.role;
+    if (Ro) {
+      const facts = [t('sf_fact_' + R.time, { p: Ro.tp })];
+      const freshF = Ro.fresh ? t('sf_fact_new', { n: fmt(Ro.fresh) }) : '', allF = t('sf_fact_artists', { n: fmt(Ro.artists) });
+      if (R.kind === 'loyal') facts.push(Ro.every ? t('sf_fact_every_' + Ro.unit, { a: Ro.every }) : t('sf_fact_top', { a: Ro.top, p: Ro.tsh }), freshF || allF);
+      else if (R.kind === 'explorer') facts.push(freshF || allF, allF);
+      else if (R.kind === 'replay' && Ro.streak) facts.push(t('sf_fact_streak', { s: Ro.streak[0], n: Ro.streak[1] }), freshF || allF);
+      else facts.push(allF, ...(freshF ? [freshF] : []));
+      const prevName = Ro.prev ? t('sf_rn_' + Ro.prev).replace('|', ' ') : '';
+      D.role = { title: t('sf_rn_' + R.time + '_' + R.kind), traits: [...new Set(facts)], curious: !!Ro.curious, clock: true, time: R.time,
+        prev: Ro.prev && D.compare ? (Ro.prev === R.time + '_' + R.kind ? t('sf_role_prev_same', { p: D.compare.prev }) : t('sf_role_prev', { p: D.compare.prev, r: prevName })) : '' };
+    } else D.role = { title: t('sf_role', { a: t('sf_trait_' + R.time), b: t('sf_kind_' + R.kind) }),
       traits: [t('sf_tr_' + R.time), t('sf_tr_' + R.kind), D.disc ? t('sf_tr_finds', { n: fmt(D.disc.count) }) : t('sf_tr_artists', { n: fmt(D.artists) })] };
     // The soundtrack's name: the Share panel offers these chips or your own
     // words, remembered per period (sfTitleKey).
@@ -1735,20 +1786,74 @@
 
     add('role', nm('sf_n_role'), (g, tt) => {
       bg(g, tt, PALS[0]);
-      T(g, (D.name ? t('sf_role_name_' + D.id, { name: D.name }) : t('sf_role_you_' + D.id)), 90, 470, { size: 60, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.85)', maxW: 900 });
-      const words = D.role.title.split(' ');
-      words.forEach((w, i) => {
+      const RL = D.role;
+      // a saved link from before 2026-12-03: the old layout, word by word
+      if (!RL.clock) {
+        T(g, (D.name ? t('sf_role_name_' + D.id, { name: D.name }) : t('sf_role_you_' + D.id)), 90, 470, { size: 60, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.85)', maxW: 900 });
+        const words = RL.title.split(' ');
+        words.forEach((w, i) => {
+          const a = apb(tt, 0.3 + i * 0.35, 0.6), txt = w.toUpperCase();
+          g.save(); g.translate(90, 700 + i * 230); g.scale(1, clamp(a, 0, 1.3)); g.globalAlpha = clamp(a);
+          T(g, txt, 0, 0, { size: fit(g, txt, 220, 900, 800), w: 800, c: i % 2 ? '#b146ff' : '#fff' });
+          g.restore();
+        });
+        RL.traits.forEach((tr, i) => {
+          const a = ap(tt, 1.3 + i * 0.2, 0.4), y = 700 + words.length * 230 - 80 + i * 120;
+          g.save(); g.globalAlpha = a; g.font = `600 44px ${F.s}`; const w = Math.min(900, g.measureText(tr).width + 70);
+          rr(g, 90, y, w, 90, 45); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; g.stroke();
+          T(g, tr, 125, y + 62, { size: 44, w: 600, f: F.s, maxW: 830, lines: 1 }); g.restore();
+        });
+        return;
+      }
+      // 2026-12-03: the type as a name on two lines ("|" breaks it), then
+      // "…but curious", the facts as numbers, last period's type and a
+      // sun / moon dial of your listening hours
+      const hue = RL.time === 'night' ? '#b146ff' : '#ffbb33';
+      T(g, (D.name ? t('sf_role_name_' + D.id, { name: D.name }) : t('sf_role_you_' + D.id)), 90, 400, { size: 54, w: 500, f: F.s, a: ap(tt, 0.1), c: 'rgba(255,255,255,.85)', maxW: 900 });
+      const lines = RL.title.split('|');
+      lines.forEach((w, i) => {
         const a = apb(tt, 0.3 + i * 0.35, 0.6), txt = w.toUpperCase();
-        g.save(); g.translate(90, 700 + i * 230); g.scale(1, clamp(a, 0, 1.3)); g.globalAlpha = clamp(a);
-        T(g, txt, 0, 0, { size: fit(g, txt, 220, 900, 800), w: 800, c: i % 2 ? '#b146ff' : '#fff' });
+        g.save(); g.translate(90, 590 + i * 185); g.scale(1, clamp(a, 0, 1.3)); g.globalAlpha = clamp(a);
+        T(g, txt, 0, 0, { size: fit(g, txt, 180, 900, 800), w: 800, c: i % 2 ? hue : '#fff' });
         g.restore();
       });
-      D.role.traits.forEach((tr, i) => {
-        const a = ap(tt, 1.3 + i * 0.2, 0.4), y = 700 + words.length * 230 - 80 + i * 120;
-        g.save(); g.globalAlpha = a; g.font = `600 44px ${F.s}`; const w = Math.min(900, g.measureText(tr).width + 70);
-        rr(g, 90, y, w, 90, 45); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; g.stroke();
-        T(g, tr, 125, y + 62, { size: 44, w: 600, f: F.s, maxW: 830, lines: 1 }); g.restore();
+      let y = 590 + (lines.length - 1) * 185;
+      if (RL.curious) { y += 85; T(g, t('sf_role_curious'), 90, y, { size: 56, w: 700, a: ap(tt, 1.0), c: hue, maxW: 900, lines: 1 }); }
+      y += 60;
+      RL.traits.forEach((tr, i) => {
+        const a = ap(tt, 1.3 + i * 0.2, 0.4), yy = y + i * 108;
+        g.save(); g.globalAlpha = a; g.font = `600 40px ${F.s}`; const w = Math.min(900, g.measureText(tr).width + 70);
+        rr(g, 90, yy, w, 84, 42); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.stroke();
+        T(g, tr, 125, yy + 57, { size: 40, w: 600, f: F.s, maxW: 830, lines: 1 }); g.restore();
       });
+      y += RL.traits.length * 108;
+      if (RL.prev) { y += 50; T(g, RL.prev, 90, y, { size: 40, w: 500, f: F.s, a: ap(tt, 2.0), c: 'rgba(255,255,255,.7)', maxW: 900, lines: 2 }); }
+      // the dial: 24 bars round a sun (day), a rising sun (morning) or a
+      // moon (night); the hours of your type glow in its colour
+      const inBand = h => RL.time === 'night' ? h >= 22 || h < 3 : RL.time === 'morning' ? h >= 5 && h < 10 : h >= 10 && h < 22;
+      const cx = 540, cy = Math.max(y + 230, 1530), r0 = 92, mx = Math.max(...D.clock, 1), da = ap(tt, 1.6, 0.8);
+      g.save(); g.globalAlpha = da;
+      D.clock.forEach((v, h) => {
+        // noon at the top, midnight at the bottom: day hours shine up like rays
+        const ang = ((h - 12) / 24) * Math.PI * 2 - Math.PI / 2, len = 14 + (v / mx) * 78 * ap(tt, 1.7 + h * 0.03, 0.5);
+        g.save(); g.translate(cx, cy); g.rotate(ang);
+        g.fillStyle = inBand(h) ? hue : 'rgba(255,255,255,.25)';
+        if (inBand(h) && !LITE) { g.shadowColor = hue; g.shadowBlur = 18; }
+        rr(g, r0 + 14, -8, len, 16, 8); g.fill(); g.restore();
+      });
+      g.save(); if (!LITE) { g.shadowColor = hue; g.shadowBlur = 50; }
+      g.fillStyle = hue;
+      if (RL.time === 'night') {
+        // a crescent: the moon with a bite out of it
+        // (clipped, not erased: erasing would punch through the background)
+        g.beginPath(); g.arc(cx, cy, 62, 0, 7); g.clip();
+        g.beginPath(); g.rect(cx - 80, cy - 80, 160, 160); g.arc(cx + 28, cy - 20, 54, 0, 7); g.fill('evenodd');
+      } else if (RL.time === 'morning') {
+        // half a sun on the horizon
+        g.beginPath(); g.arc(cx, cy + 14, 60, Math.PI, 0); g.closePath(); g.fill();
+        g.shadowBlur = 0; g.fillRect(cx - 78, cy + 22, 156, 8);
+      } else { g.beginPath(); g.arc(cx, cy, 58, 0, 7); g.fill(); }
+      g.restore(); g.restore();
     }, { best: true });
 
     // The soundtrack album: a record sleeve + the scene tracklist; saves as a playlist
