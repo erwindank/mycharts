@@ -324,6 +324,13 @@
       const s = topSongOf(by[name]);
       R.season = name;   // name / when: sfWords
       D.season = { song: s.title, artist: s.artist, plays: s.n };
+      // 2026-12-03: all four seasons on one slide, each with its top song,
+      // in the order they come in the year (south: summer first). The
+      // busiest one is marked and its song plays under the slide.
+      const four = [0, 2, 5, 8].map(seasonOf).filter(k => by[k]).map(k => {
+        const x = topSongOf(by[k]); return { k, song: x.title, artist: x.artist, plays: x.n, top: k === name };
+      });
+      if (four.length >= 2) D.season.four = four;
     } else if (per === 'day') {
       D.season = null;
     } else {
@@ -703,6 +710,7 @@
     D.scenes.forEach(r => wantPic(picKey('s', r[1], r[2])));
     wantPic(picKey('s', D.first.song, D.first.artist));
     if (D.season) wantPic(picKey('s', D.season.song, D.season.artist));
+    if (D.season && D.season.four) D.season.four.forEach(x => wantPic(picKey('s', x.song, x.artist)));
     // late nights slide: the song's cover in the clock + the artist's photo
     if (D.night) { wantPic(picKey('s', D.night.song, D.night.artist)); wantPic(picKey('r', D.night.artist)); }
     // busiest day slide: that day's top song cover + its artist's photo
@@ -1190,7 +1198,24 @@
       });
     }, { best: true, long: true });
 
-    if (D.season) add('season', D.season.name, (g, tt) => {
+    // the four seasons: a 2 × 2 grid, one cover + song per season (year / All-Time)
+    if (D.season && D.season.four) add('season', t('sf_n_seasons'), (g, tt) => {
+      bg(g, tt, PALS[7]);
+      T(g, t(D.id === 'all' || (D.raw && D.raw.per === 'all') ? 'sf_seasons_title_all' : 'sf_seasons_title'), 90, 420, { size: 72, w: 800, a: ap(tt, 0.1), maxW: 900, lines: 2 });
+      const cs = 380, xs = [90, 610], ys = [560, 1130];   // bottom row clear of the logo
+      D.season.four.forEach((x, i) => {
+        const cx = xs[i % 2], cy = ys[Math.floor(i / 2)], a = ap(tt, 0.3 + i * 0.25, 0.5);
+        g.save(); g.globalAlpha = a; g.translate(0, (1 - a) * 50);
+        // the busiest season: a yellow frame round its cover
+        if (x.top) { g.fillStyle = '#ffbb33'; rr(g, cx - 10, cy - 10, cs + 20, cs + 20, 22); g.fill(); }
+        cover(g, picKey('s', x.song, x.artist), cx, cy, cs, { shadow: !x.top });
+        T(g, t('sf_s_' + x.k).toUpperCase(), cx, cy + cs + 56, { size: 30, w: 700, f: F.m, ls: '6px', c: x.top ? '#ffbb33' : 'rgba(255,255,255,.7)', maxW: cs, lines: 1 });
+        T(g, x.song, cx, cy + cs + 112, { size: 44, w: 700, maxW: cs, lines: 1 });
+        T(g, `${x.artist} · ${t('sf_n_plays', { n: fmt(x.plays) })}`, cx, cy + cs + 156, { size: 30, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: cs, lines: 1 });
+        g.restore();
+      });
+    }, { best: true, long: true, song: [D.season.song, D.season.artist] });
+    else if (D.season) add('season', D.season.name, (g, tt) => {
       bg(g, tt, PALS[7]);
       T(g, t('sf_season_line', { when: D.season.when }), 90, 430, { size: 80, w: 800, a: ap(tt, 0.1), maxW: 900 });
       const a = ap(tt, 0.3, 0.7);
