@@ -6908,7 +6908,7 @@ const TRANSLATIONS = {
     sf_rate_yours: "your rating",
     sf_rate_master: "Masterpiece",
     sf_rate_rank: "No. {{n}} on your all-time album chart",
-    sf_rate_line_tie: "{{n}} albums tied at {{s}}, so the one you played most wins",
+    sf_rate_line_tie: "{{n}} albums tied at {{s}}",
     sf_rate_line_date: "You rated it on {{d}} and nothing beat it",
     sf_rate_tracks: "Your rating, song by song",
     sf_ms_title: "{{n}} milestones in {{p}}",

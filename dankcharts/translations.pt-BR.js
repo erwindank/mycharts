@@ -8005,7 +8005,7 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     sf_rate_yours: "sua nota",
     sf_rate_master: "Obra-prima",
     sf_rate_rank: "Nº {{n}} no seu ranking de álbuns de todos os tempos",
-    sf_rate_line_tie: "{{n}} discos empatados em {{s}}: vence o que mais tocou",
+    sf_rate_line_tie: "{{n}} discos empatados em {{s}}",
     sf_rate_line_date: "Você avaliou em {{d}} e nada superou",
     sf_rate_tracks: "Sua nota, música por música",
     sf_ms_title: "{{n}} marcos no seu {{p}}",

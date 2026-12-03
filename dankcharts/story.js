@@ -1968,7 +1968,7 @@
       y += 40;
       if (Rt.ties) {
         // the tie, ranked by plays
-        const rh = Math.min(96, (1760 - y) / Rt.ties.length);
+        const rh = Math.min(96, (1700 - y) / Rt.ties.length);   // clear of the logo
         Rt.ties.forEach((x, i) => {
           const a = ap(tt, 1.3 + i * 0.15, 0.4), yy = y + i * rh, cs = rh - 16;
           g.save(); g.globalAlpha = a;
