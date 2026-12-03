@@ -717,9 +717,14 @@
       x.date = per === 'all' ? dateYear(kd(r.d)) : dateShort(kd(r.d));
       x.text = x.a ? t('sf_ms_artist', { n: fmt(r.n), a: x.a }) : t('sf_ms_all', { n: fmt(r.n) });
       // the redo's words + where on the line it sits (0 = start of the period, 1 = end)
+      // (2026-12-03: "3,000 plays", whose plays they are — the artist's,
+      // every song together, or your whole history — and which song was
+      // the one that reached it)
       x.num = fmt(r.n);
-      x.name = x.a || t('sf_ms_all_short');
-      x.detail = x.a ? t('sf_ms_with', { s: x.song || '', d: x.date }) : t('sf_ms_with_by', { s: x.song || '', a: x.songArtist || '', d: x.date });
+      x.plays = t('sf_n_plays', { n: fmt(r.n) });
+      x.name = x.a ? t('sf_ms_artist_total', { a: x.a }) : t('sf_ms_all_short');
+      // the date first, so a long song name never cuts it off
+      x.detail = x.date + ' · ' + (x.a ? t('sf_ms_hit', { n: fmt(r.n), s: x.song || '' }) : t('sf_ms_hit_by', { n: fmt(r.n), s: x.song || '', a: x.songArtist || '' }));
       const dd = kd(r.d);
       x.pos = per === 'year' ? (((dd.getMonth() + (R.decNov ? 1 : 0)) % 12) + (dd.getDate() - 1) / 31) / 12
         : per === 'month' ? (dd.getDate() - 1) / 31
@@ -1715,8 +1720,11 @@
         if (m.a) cover(g, picKey('r', m.a), px, py, ps, { round: true, shadow: false });
         else cover(g, picKey('s', m.song, m.songArtist), px, py, ps, { shadow: false });
         const tx = px + ps + 28, tw = 990 - tx - 24;
-        T(g, m.num, tx, cy + 74, { size: 62, w: 800, c: gold, maxW: tw, lines: 1 });
-        T(g, m.name, tx, cy + 118, { size: 36, w: 700, maxW: tw, lines: 1 });
+        // the number in gold, "plays" after it in white
+        const pl = m.plays || m.num, rest = pl.startsWith(m.num) ? pl.slice(m.num.length) : '';
+        T(g, rest ? m.num : pl, tx, cy + 74, { size: 62, w: 800, c: gold, maxW: tw, lines: 1 });
+        if (rest) { g.font = `800 62px ${F.d}`; const nw = g.measureText(m.num).width + 14; T(g, rest.trim(), tx + nw, cy + 74, { size: 40, w: 700, maxW: Math.max(60, tw - nw), lines: 1 }); }
+        T(g, m.name, tx, cy + 118, { size: 32, w: 700, maxW: tw, lines: 1 });
         T(g, m.detail, tx, cy + 156, { size: 28, w: 400, f: F.s, c: 'rgba(255,255,255,.75)', maxW: tw, lines: 1 });
         g.restore();
       });
