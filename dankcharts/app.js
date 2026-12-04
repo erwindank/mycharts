@@ -3146,9 +3146,18 @@ const RU_CFG_CHOICES = Object.freeze({
   singleOwn: [false, true]
 });
 
+/* Switches that start ON for everyone who never chose (user, 2026-12-04:
+   "on by default along with the other Billboard-like switches"). Unlike the
+   step-13 rollout this reaches accounts that already had their settings
+   saved, because the saved object simply has no value for it yet. Someone
+   who turns it off keeps it off: the full object (with false) is saved.
+   RU_CFG_DEFAULTS keeps meaning "how the app counted before", which the
+   "Like before" setup and the self-check rely on. */
+const RU_CFG_UNSET_ON = Object.freeze({ singleOwn: true });
+
 // A saved object → a full, valid one (unknown or bad values → default)
 function _ruCfgClean(raw) {
-  const out = { ...RU_CFG_DEFAULTS };
+  const out = { ...RU_CFG_DEFAULTS, ...RU_CFG_UNSET_ON };
   if (raw && typeof raw === 'object') {
     for (const k in RU_CFG_CHOICES) if (k in raw && RU_CFG_CHOICES[k].includes(raw[k])) out[k] = raw[k];
   }
@@ -3158,7 +3167,7 @@ function _ruCfgClean(raw) {
 // Mutated in place (like releaseSeparation) so every closure holding it sees changes
 const ruCfg = (() => {
   try { return _ruCfgClean(JSON.parse(localStorage.getItem(RU_CFG_KEY) || 'null')); }
-  catch (e) { return { ...RU_CFG_DEFAULTS }; }
+  catch (e) { return { ...RU_CFG_DEFAULTS, ...RU_CFG_UNSET_ON }; }
 })();
 
 /* Bumped on every change to ruCfg — the roll-up map's cache compares it, so

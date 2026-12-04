@@ -384,7 +384,10 @@ async function runCombo(browser, name, combo, rows) {
     dc_notice_rollup_soon: '1',
     dc_release_types: MARKS, dc_compilation_albums: COMPILATIONS, dc_album_release_dates: RELEASE_DATES,
     dc_cert_config: CERT_CONFIG, dc_single_rollup: combo.roll, dc_release_separation: combo.sep,
-    dc_rollup_cfg: combo.cfg || {},   // the album counting switches (app.js RU_CFG_DEFAULTS when empty)
+    // the album counting switches (app.js RU_CFG_DEFAULTS when empty). Switch 14
+    // starts ON when never chosen (RU_CFG_UNSET_ON), so it is pinned off unless
+    // a combination turns it on — the saved copies were made without it
+    dc_rollup_cfg: { singleOwn: false, ...(combo.cfg || {}) },
     dc_rollup_defaults: '1:kept',     // the one-time Billboard rollout (step 13) never runs here
     ...(combo.marks ? { dc_release_types: { ...MARKS, ...combo.marks } } : {}),
   } });

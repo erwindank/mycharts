@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 558;
+const DC_CL_I18N_V = 559;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -526,7 +526,7 @@ const DC_CHANGELOG = [
   /* ========== NOVEMBER 2026 ========== */
   { d: '2026-12-04', t: 'feature', a: 'charts',
     title: "A single can count only its own song",
-    detail: "New switch in Settings → Releases → Album Counting: “A single counts only its own song”. Like Billboard, a single then counts its title song and that song’s remixes, acoustic, live and sped-up versions. Other songs that come along on a single, like an earlier single, count for their own single instead, or for the album or EP that has them. It’s off until you turn it on." },
+    detail: "New switch in Settings → Releases → Album Counting: “A single counts only its own song”. Like Billboard, a single then counts its title song and that song’s remixes, acoustic, live and sped-up versions. Other songs that come along on a single, like an earlier single, count for their own single instead, or for the album or EP that has them. It’s on from the start; you can turn it off there." },
   { d: '2026-12-03', t: 'change', a: 'guide',
     title: "The Charts Guide shows how the soundtrack slideshows work",
     detail: "The Your Soundtrack lesson in the Charts Guide now walks through the slideshows step by step, with new pictures: playing last week or yesterday (the week plays as a countdown to your #1), the speed and sound buttons, picking and ordering your slides in Share, naming your soundtrack, making a video and sharing it, adding the music in Instagram, saving each slide as its own video or picture, and sending friends a link. Three new challenges go with it." },
