@@ -2575,6 +2575,16 @@ function soBaseTitle(title) {
   return s.replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
+/* A name compared whole: credits and a " - Single" / "(EP)" tag off, every
+   other word kept. "Kiss - Single" and "Kiss" match; "Kiss (Remixes)" and
+   "Kiss - Tropkillaz Remix" stay different. */
+function soNameKey(name) {
+  let s = String(name || '').toLowerCase();
+  s = s.replace(/\s*[(\[]\s*(?:feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]/g, ' ');
+  s = s.replace(/\s*(?:[-–—]\s*(?:single|ep)|[(\[]\s*(?:single|ep)\s*[)\]])\s*$/, '');
+  return s.replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
 // The title songs a single's name gives: two for a double A-side "A / B"
 function soSingleBases(name) {
   const out = new Set();
@@ -2612,11 +2622,14 @@ function _soIndex(plays) {
     if (!r) rel.set(k, r = { name: a, credit: String(credit).toLowerCase().trim(), type: releaseTypeOf(a, credit), split: rsIdx.byChild.has(k) || rsIdx.byParent.has(k), songs: new Map() });
     const id = _soSongId(p);
     const s = r.songs.get(id);
-    if (s) s.n++; else r.songs.set(id, { n: 1, base: soBaseTitle(p.title) });
+    if (s) s.n++; else r.songs.set(id, { n: 1, base: soBaseTitle(p.title), nk: soNameKey(p.title) });
   }
   // Albums take before EPs, EPs before live / soundtrack releases
   const tier = ty => ty === 'ep' ? 1 : (ty === 'live' || ty === 'soundtrack') ? 2 : 0;
   const better = (cand, have) => !have || cand.tier < have.tier || (cand.tier === have.tier && cand.n > have.n);
+  // Between singles: the one named EXACTLY after the song wins ("Kiss" over
+  // "Kiss (Remixes)" for plain "Kiss"), then the one with more plays
+  const betterSingle = (cand, have) => !have || (cand.named && !have.named) || (cand.named === have.named && cand.n > have.n);
   const ownExact = new Map();    // credit + song id → { name, n, k } (singles named after it that have this exact song)
   const ownSingle = new Map();   // credit + base → { name, n } (singles named after the song)
   const exact = new Map();       // credit + song id → { name, tier, n } (albums / EPs)
@@ -2630,14 +2643,15 @@ function _soIndex(plays) {
       for (const s of r.songs.values()) if (bases.has(s.base)) n += s.n;
       if (!n) continue;   // no song matches the name: leave this single alone
       titled.push([k, r, bases]);
+      const nameKey = soNameKey(r.name);
       for (const [id, s] of r.songs) {
         if (!bases.has(s.base)) continue;
-        const key = r.credit + '\u0001' + id, have = ownExact.get(key);
-        if (!have || s.n > have.n) ownExact.set(key, { name: r.name, n: s.n, k });
+        const key = r.credit + '\u0001' + id, c = { name: r.name, n: s.n, k, named: nameKey === s.nk };
+        if (betterSingle(c, ownExact.get(key))) ownExact.set(key, c);
       }
       for (const b of bases) {
-        const key = r.credit + '\u0001' + b, have = ownSingle.get(key);
-        if (!have || n > have.n) ownSingle.set(key, { name: r.name, n, k });
+        const key = r.credit + '\u0001' + b, c = { name: r.name, n, k, named: nameKey === b };
+        if (betterSingle(c, ownSingle.get(key))) ownSingle.set(key, c);
       }
       continue;
     }
@@ -2654,7 +2668,19 @@ function _soIndex(plays) {
   for (const [k, r, bases] of titled) {
     let moves = null;
     for (const [id, s] of r.songs) {
-      if (bases.has(s.base)) continue;   // the title song or one of its versions: stays
+      if (bases.has(s.base)) {
+        /* The title song or one of its versions stays — unless a single
+           named exactly after this song exists: then it is that single's
+           song. Plain "Kiss" played from "Kiss (Remixes)" goes to the
+           "Kiss" single, so the remix single keeps only the remixes and
+           never pulls in every "Kiss" play (user, 2026-12-04). */
+        const oe = ownExact.get(r.credit + '\u0001' + id);
+        if (oe && oe.named && oe.k !== k) {
+          if (!moves) moves = new Map();
+          moves.set(id, oe.name);
+        }
+        continue;
+      }
       /* The exact same song first (its own single, then an album / EP),
          then the same song in another version (a single named after it,
          then an album / EP) — so a remix never lands on the original's
