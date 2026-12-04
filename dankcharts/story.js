@@ -2784,9 +2784,11 @@
       T(g, t('cd_counting', { n: list.length }), 90, 1700, { size: 44, w: 700, a: ap(tt, 2.2), c: '#ffbb33' });
     });
 
-    // Big moments (cdMoments): a headline, a line on why it matters and the
-    // songs it's about as a grid of covers with their places
-    (D.moments || []).forEach((m, mi) => {
+    // Big moments (cdMoments), told twice so nothing is spoiled (user,
+    // 2026-12-04): a TEASER after the opening (no covers, no places, "?"
+    // tiles, and music from the lowest-placed song it's about), then the
+    // REVEAL after #1 with the songs as a grid of covers and their places.
+    const moment = (m, mi, reveal) => {
       const N = list.length, when = k => { const d = cdDate(per, k); return per === 'week' ? dateYear(d) : cap(monthLong(d.getMonth())) + ' ' + d.getFullYear(); };
       const head = m.kind === 'sweep' ? t('cd_mo_sweep', { a: m.a }) : m.kind === 'block' ? t('cd_mo_block', { a: m.a, k: m.k })
         : m.kind === 'most' ? t('cd_mo_most', { a: m.a }) : m.kind === 'newtop' ? t('cd_mo_newtop', { k: m.k })
@@ -2797,10 +2799,40 @@
         : m.kind === 'newtop' ? w('cd_mo_newtop_sub', { k: m.k }) : m.kind === 'turn' ? w('cd_mo_turn_sub', { k: m.k })
         : m.since ? w('cd_mo_shake_since', { l: fmt(m.l), i: fmt(m.i), d: when(m.since) })
         : w('cd_mo_shake_ever', { l: fmt(m.l), i: fmt(m.i) });
-      const songs = m.songs.slice(0, 10), pal = m.kind === 'sweep' || m.kind === 'block' || m.kind === 'most' ? PALS[3] : PALS[6];
-      add('mo' + mi, t('cd_n_moment'), 8, songOf(songs[0] || list[0]), (g, tt) => {
+      const songs = m.songs.slice(0, 10), artistM = m.kind === 'sweep' || m.kind === 'block' || m.kind === 'most', pal = artistM ? PALS[3] : PALS[6];
+      // the teaser's words: who / what, never where
+      const tHead = m.kind === 'sweep' ? t('cd_mt_sweep', { a: m.a }) : artistM ? w('cd_mt_artist', { a: m.a })
+        : m.kind === 'newtop' ? t('cd_mt_newtop', { k: m.k }) : m.kind === 'turn' ? t('cd_mt_turn', { k: m.k }) : head;
+      const tSub = m.kind === 'sweep' ? t('cd_mt_sweep_sub') : artistM ? t('cd_mt_artist_sub', { a: m.a, n: fmt(m.n), size: fmt(N) }) : sub;
+      const low = m.songs.slice().sort((a, b) => b.r - a.r)[0];
+      if (!reveal) return add('mt' + mi, t('cd_n_moment'), 7, songOf(low || list[list.length - 1]), (g, tt) => {
         bg(g, tt, pal);
         kick(g, w('cd_mo_kicker'), ap(tt, 0.1));
+        const y1 = T(g, tHead, 90, 420, { size: 104, w: 800, a: ap(tt, 0.2), maxW: 900, lh: 1.05, lines: 3 });
+        const y2 = T(g, tSub, 90, y1 + 90, { size: 42, w: 500, f: F.s, a: ap(tt, 0.6), c: 'rgba(255,255,255,.86)', maxW: 900, lines: 3 });
+        if (m.kind === 'shake') {
+          // out / in, big
+          const a = ap(tt, 1.1);
+          T(g, '−' + fmt(m.l), 90, y2 + 260, { size: 170, w: 800, f: F.m, a, c: '#ff6b7f' });
+          T(g, '+' + fmt(m.i), 540, y2 + 260, { size: 170, w: 800, f: F.m, a: ap(tt, 1.4), c: '#9be15d' });
+          T(g, t('cd_cell_off'), 90, y2 + 320, { size: 34, w: 500, f: F.s, a, c: 'rgba(255,255,255,.72)' });
+          T(g, t('cd_cell_in'), 540, y2 + 320, { size: 34, w: 500, f: F.s, a: ap(tt, 1.4), c: 'rgba(255,255,255,.72)' });
+          return;
+        }
+        // mystery tiles, one per song it's about (up to 10), turning up one by one
+        const cw = 160, gap = 25, top = y2 + 110, n = Math.min(10, m.kind === 'newtop' || m.kind === 'turn' ? m.k : m.n);
+        for (let i = 0; i < n; i++) {
+          const a = ap(tt, 1.1 + i * 0.12), cx = 90 + (i % 5) * (cw + gap), cy = top + Math.floor(i / 5) * (cw + 40);
+          const p = RM ? 0 : Math.sin(tt * 2 + i) * 0.04;
+          g.save(); g.globalAlpha *= a; g.translate(0, (1 - a) * 40);
+          g.fillStyle = 'rgba(255,255,255,' + (0.1 + p) + ')'; rr(g, cx, cy, cw, cw, 18); g.fill();
+          g.strokeStyle = 'rgba(255,187,51,.45)'; g.lineWidth = 3; g.stroke(); g.restore();
+          T(g, '?', cx + cw / 2, cy + cw / 2 + 28, { size: 80, w: 800, align: 'center', a, c: '#ffbb33' });
+        }
+      });
+      add('mr' + mi, t('cd_n_moment'), 8, songOf(songs[0] || list[0]), (g, tt) => {
+        bg(g, tt, pal);
+        kick(g, t('cd_mo_reveal'), ap(tt, 0.1));
         const y1 = T(g, head, 90, 420, { size: 104, w: 800, a: ap(tt, 0.2), maxW: 900, lh: 1.05, lines: 3 });
         const y2 = T(g, sub, 90, y1 + 90, { size: 42, w: 500, f: F.s, a: ap(tt, 0.6), c: 'rgba(255,255,255,.86)', maxW: 900, lines: 3 });
         // the songs: 5 a row, the place under each, NEW / RE on new and returning ones
@@ -2819,7 +2851,8 @@
           g.restore();
         });
       });
-    });
+    };
+    (D.moments || []).forEach((m, mi) => moment(m, mi, false));
 
     // Off the Chart: last week's / month's chart songs that are gone now
     if (o.off && D.left.length) add('off', t('sec_off_chart'), 7, songOf(D.left[0]), (g, tt) => {
@@ -2952,6 +2985,9 @@
       n1Lines.forEach((l, j) => { y = T(g, l, 540, y + 40, { size: 38, w: j ? 400 : 700, f: j ? F.s : F.d, align: 'center', a: ap(tt, 1.3 + j * 0.3), c: j ? 'rgba(255,255,255,.86)' : '#ffbb33', maxW: 900, lh: 1.25, lines: 2 }); });
       if (n1.woc > 1) cdRunLine(g, n1, tt - 1.2, 150, Math.max(y + 60, 1480), 830, 170, D, ap(tt, 2.2));
     });
+
+    // the big stories, revealed now that #1 is out
+    (D.moments || []).forEach((m, mi) => moment(m, mi, true));
 
     // Wrap-up: the top 5, the honours, the ones to watch
     add('wrap', t('cd_n_wrap'), 11, songOf(n1), (g, tt) => {

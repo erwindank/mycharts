@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 561;
+const DC_CL_I18N_V = 562;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -526,7 +526,7 @@ const DC_CHANGELOG = [
   /* ========== NOVEMBER 2026 ========== */
   { d: '2026-12-04', t: 'feature', a: 'charts',
     title: "The countdown tells the big story of the week",
-    detail: "When something big happens on your chart, the Countdown now gives it its own screen right after the opening: one artist taking every place, your whole Top 5 or Top 10, or more than half the chart; a brand-new Top 10, or none of last week's Top 10 still in it; or a big shake-up, when many songs leave at once and it's the most change in months, or ever. Each shows the songs it's about with their places. Normal weeks stay as they were." },
+    detail: "When something big happens on your chart, the Countdown now teases it right after the opening, without giving away any places: one artist taking every place, your whole Top 5 or Top 10, or more than half the chart; a brand-new Top 10, or none of last week's Top 10 still in it; or a big shake-up, when many songs leave at once and it's the most change in months, or ever. After your #1, the full story comes back with the songs and their places. Normal weeks stay as they were." },
   { d: '2026-12-04', t: 'feature', a: 'charts',
     title: "Your weekly and monthly charts play as a countdown",
     detail: "The Weekly and Monthly charts have a new gold Countdown button in the Songs header (also in ⋮ → Actions). It plays the chart you are looking at, past weeks and months too, from the last place up to #1, with each song playing while its screen is on. It opens with the period's plays, then who dropped off the chart and the Bubbling Under songs knocking on the door (weekly), and each place tells that song's chart run so far: where it came in, its best place, weeks at #1, plays up or down. After a drumroll comes your #1 and a wrap-up with the biggest climb, top new song, biggest fall and ones to watch. The settings button at the top picks how many places get their own screen (the rest of your chart size rolls by on one screen), Short, Normal or Long time on each place, and whether to show Off the Chart and Bubbling Under." },

@@ -8457,5 +8457,14 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     cd_mo_shake_since_month: "{{l}} músicas saíram da sua parada e {{i}} entraram, a maior mudança desde {{d}}.",
     cd_mo_shake_ever_week: "{{l}} músicas saíram da sua parada e {{i}} entraram, a maior mudança em uma semana de todos os tempos.",
     cd_mo_shake_ever_month: "{{l}} músicas saíram da sua parada e {{i}} entraram, a maior mudança em um mês de todos os tempos.",
+    cd_mo_reveal: "A grande notícia, revelada",
+    cd_cell_in: "entraram",
+    cd_mt_sweep: "Todas as músicas da sua parada são de {{a}}",
+    cd_mt_sweep_sub: "Qual será a nº 1? Vamos à contagem.",
+    cd_mt_artist_week: "Uma grande semana para {{a}}",
+    cd_mt_artist_month: "Um grande mês para {{a}}",
+    cd_mt_artist_sub: "{{n}} das {{size}} músicas da sua parada são de {{a}}. Onde será que vão ficar?",
+    cd_mt_newtop: "Vem aí um Top {{k}} todo novo",
+    cd_mt_turn: "Vem aí um Top {{k}} totalmente diferente",
 }, TRANSLATIONS['pt-BR']);
 DC_I18N_LOADED['pt-BR'] = true;
