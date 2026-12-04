@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Your weekly and monthly charts play as a countdown":
+    ["Tus rankings semanales y mensuales se reproducen como una cuenta atrás",
+     "Los rankings Semanal y Mensual tienen un nuevo botón dorado Cuenta atrás en la cabecera de Canciones (también en ⋮ → Acciones). Reproduce el ranking que estás viendo, también semanas y meses pasados, del último puesto al nº 1, con cada canción sonando mientras está en pantalla. Empieza con las reproducciones del periodo, luego las que salieron del ranking y los Aspirantes que llaman a la puerta (semanal), y cada puesto cuenta el recorrido de esa canción hasta ahora: dónde entró, su mejor puesto, semanas en el nº 1, reproducciones de más o de menos. Tras un redoble llega tu nº 1 y un resumen con la mayor subida, la mejor novedad, la mayor bajada y las canciones a seguir. El botón de ajustes de arriba elige cuántos puestos tienen pantalla propia (el resto de tu ranking pasa en una sola pantalla), tiempo Corto, Normal o Largo en cada puesto, y si mostrar Fuera del Ranking y Aspirantes."],
   "A single can count only its own song":
     ["Un sencillo puede contar solo su propia canción",
      "Nuevo interruptor en Ajustes → Lanzamientos → Conteo de álbumes: “Un sencillo cuenta solo su propia canción”. Como en Billboard, un sencillo cuenta entonces su canción principal y las versiones remix, acústicas, en vivo y aceleradas de esa canción. Las otras canciones que vienen en un sencillo, como un sencillo anterior, cuentan para su propio sencillo, o para el álbum o EP que las tiene. Viene encendido; puedes apagarlo ahí."],

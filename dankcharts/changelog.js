@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 559;
+const DC_CL_I18N_V = 560;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-04', t: 'feature', a: 'charts',
+    title: "Your weekly and monthly charts play as a countdown",
+    detail: "The Weekly and Monthly charts have a new gold Countdown button in the Songs header (also in ⋮ → Actions). It plays the chart you are looking at, past weeks and months too, from the last place up to #1, with each song playing while its screen is on. It opens with the period's plays, then who dropped off the chart and the Bubbling Under songs knocking on the door (weekly), and each place tells that song's chart run so far: where it came in, its best place, weeks at #1, plays up or down. After a drumroll comes your #1 and a wrap-up with the biggest climb, top new song, biggest fall and ones to watch. The settings button at the top picks how many places get their own screen (the rest of your chart size rolls by on one screen), Short, Normal or Long time on each place, and whether to show Off the Chart and Bubbling Under." },
   { d: '2026-12-04', t: 'feature', a: 'charts',
     title: "A single can count only its own song",
     detail: "New switch in Settings → Releases → Album Counting: “A single counts only its own song”. Like Billboard, a single then counts its title song and that song’s remixes, acoustic, live and sped-up versions. Other songs that come along on a single, like an earlier single, count for their own single instead, or for the album or EP that has them. It’s on from the start; you can turn it off there." },

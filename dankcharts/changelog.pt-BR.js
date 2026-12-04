@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Your weekly and monthly charts play as a countdown":
+    ["Suas paradas semanais e mensais tocam como uma contagem regressiva",
+     "As paradas Semanal e Mensal têm um novo botão dourado Contagem no cabeçalho de Músicas (também em ⋮ → Ações). Ele toca a parada que você está vendo, semanas e meses passados também, do último lugar até o nº 1, com cada música tocando enquanto sua tela aparece. Começa com os plays do período, depois quem saiu da parada e os Aspirantes batendo na porta (semanal), e cada lugar conta a trajetória daquela música até agora: onde estreou, seu melhor lugar, semanas no nº 1, plays a mais ou a menos. Depois de um rufar de tambores vem sua nº 1 e um resumo com a maior subida, a melhor estreia, a maior queda e as músicas para ficar de olho. O botão de ajustes no topo escolhe quantos lugares têm tela própria (o resto da sua parada passa numa tela só), tempo Curto, Normal ou Longo em cada lugar, e se mostra Fora da Parada e Aspirantes."],
   "A single can count only its own song":
     ["Um single pode contar só a própria música",
      "Novo botão em Configurações → Lançamentos → Contagem de álbuns: “Um single conta só a própria música”. Como na Billboard, o single passa a contar a música principal e as versões remix, acústicas, ao vivo e aceleradas dela. As outras músicas que vêm num single, como um single anterior, contam para o próprio single delas, ou para o álbum ou EP que as tem. Já vem ligado; você pode desligar ali."],
