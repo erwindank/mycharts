@@ -12569,6 +12569,16 @@ function buildRecords() {
     }
     return pk;
   }
+  /* Ties in every Records list go to whoever reached the figure first
+     (user's rule, 2026-11-10 for Appearances, every list since 2026-12-04).
+     Period keys ('2024-03-11', '2024-03', '2024') sort as strings in date
+     order, so this returns <0 when `a` came first. Missing keys go last. */
+  function recCmpKey(a, b) {
+    if (a === b) return 0;
+    if (a == null) return 1;
+    if (b == null) return -1;
+    return a < b ? -1 : 1;
+  }
   /* One end of a streak, written the way that dimension is counted. The
      streak dims are their own vocabulary ('days'/'weeks'/'months'/'years'),
      not the chart periods fmtPeriodKey() speaks, so this maps between them.
@@ -13708,7 +13718,12 @@ function buildRecords() {
     }
     h += '</div>';
     for (const cfg of typeConfig) {
-      const entries = Object.entries(ent.data[cfg.pt]).sort(function (a, b) { return b[1].count - a[1].count; });
+      /* Most #1s first. Equal tallies: whoever reached that tally first keeps
+         the higher place (2026-12-04 rule, same as the Appearances lists) —
+         the tally was reached on the last #1, so the earlier lastPeriod wins. */
+      const entries = Object.entries(ent.data[cfg.pt]).sort(function (a, b) {
+        return b[1].count - a[1].count || recCmpKey(a[1].lastPeriod, b[1].lastPeriod);
+      });
       /* data-rec-scope keeps each period's collapse state to itself, the same
          way the Milestones and New Charts panels do — see
          setupRecordSubsectionCollapse(), which grows the −/+ button on the
@@ -13795,16 +13810,18 @@ function buildRecords() {
          their longest unbroken run (bestPeriodStreak() reads the `periods`
          array the total above is built from) and re-sorted on it.
 
-         Ranking is streak first, then the total tally, then whoever set the
-         streak earliest — so a tie between two four-week reigns is broken by
-         the fuller career, and a tie in that by the older record. */
+         Ranking is streak first, then whoever reached that streak length
+         first — the streak's last period, when it hit that length. Until
+         2026-12-04 the total tally came second, so a later two-month reign
+         with more #1s overall jumped ahead of the first one to do it. The
+         total tally is only the last resort now. */
       const streakRows = entries
         .map(function (e) { return { e: e, streak: bestPeriodStreak(e[1].periods, cfg.pt) }; })
         .filter(function (s) { return s.streak; })
         .sort(function (a, b) {
-          if (b.streak.len !== a.streak.len) return b.streak.len - a.streak.len;
-          if (b.e[1].count !== a.e[1].count) return b.e[1].count - a.e[1].count;
-          return a.streak.start < b.streak.start ? -1 : a.streak.start > b.streak.start ? 1 : 0;
+          return b.streak.len - a.streak.len
+            || recCmpKey(a.streak.end, b.streak.end)
+            || b.e[1].count - a.e[1].count;
         });
       const cTableId = 'rec-1sc-tbl-' + ent.key + '-' + cfg.pt;
       const cRunBaseId = 'rec-1sc-run-' + ent.key + '-' + cfg.pt;
@@ -13929,7 +13946,10 @@ function buildRecords() {
       const pt = cfg.pt;
       const byArtist = {};
       for (const pw of list) { (byArtist[pw.artist] || (byArtist[pw.artist] = [])).push(pw); }
-      const sortedPAK = Object.entries(byArtist).sort(function (a, b) { return b[1].length - a[1].length; });
+      // Equal PAK counts: whoever reached that count first (earlier latest PAK).
+      const sortedPAK = Object.entries(byArtist).sort(function (a, b) {
+        return b[1].length - a[1].length || recCmpKey(a[1][a[1].length - 1].periodKey, b[1][b[1].length - 1].periodKey);
+      });
       /* The .rec-section-sub-wrapper is not decoration: recRowLabel() reads the
          chart name out of the .rec-section-sub inside it, taking the part before
          the dash as a row's qualifier. Without it, an artist holding PAKs on all
@@ -14276,11 +14296,12 @@ function buildRecords() {
         entries: crEntries.slice(streak.startIdx, streak.startIdx + streak.len)
       });
     }
-    // Streak first, then the fuller chart history, then whoever got there first.
+    // Streak first, then whoever reached that length first (the streak's end),
+    // then the fuller chart history as the last resort.
     rows.sort(function (a, b) {
-      if (b.streak.len !== a.streak.len) return b.streak.len - a.streak.len;
-      if (b.total !== a.total) return b.total - a.total;
-      return a.streak.start < b.streak.start ? -1 : a.streak.start > b.streak.start ? 1 : 0;
+      return b.streak.len - a.streak.len
+        || recCmpKey(a.streak.end, b.streak.end)
+        || b.total - a.total;
     });
     const tableId = 'app-c-tbl-' + ent.key + '-' + cfg.pt;
     const runBaseId = 'app-c-run-' + ent.key + '-' + cfg.pt;
@@ -14378,9 +14399,10 @@ function buildRecords() {
     { pt: 'month', nav: t('nav_monthly'), unitLabel: t('rec_th_month'), unitKey: 'months' },
     { pt: 'year',  nav: t('nav_yearly'),  unitLabel: t('rec_th_year'),  unitKey: 'years' },
   ];
-  // Biggest debut = most plays, then best chart position, then earliest period.
+  // Biggest debut = most plays, then the earliest period (first to do it),
+  // then the better chart position when both debuted the same period.
   const debSort = function (a, b) {
-    return b[1].plays - a[1].plays || a[1].rank - b[1].rank || a[1].period.localeCompare(b[1].period);
+    return b[1].plays - a[1].plays || recCmpKey(a[1].period, b[1].period) || a[1].rank - b[1].rank;
   };
   /* The period cell: a link that previews that week/month/year's chart. Ids
      carry the period so the three copies of a row can't collide. */
@@ -14569,7 +14591,8 @@ function buildRecords() {
                   single: e.single, album: e.album, gapDays });
     }
     // Longest wait first: the further apart, the better the story.
-    rows.sort(function (a, b) { return b.gapDays - a.gapDays; });
+    // Equal waits: the one whose album arrived first got there first.
+    rows.sort(function (a, b) { return b.gapDays - a.gapDays || a.album.ms - b.album.ms; });
     return rows;
   }
 
@@ -14666,7 +14689,7 @@ function buildRecords() {
      rather than one shared loop pretending three different shapes are one. */
   const ppBuild = {
     songs: function (cfg) {
-      const top = Object.entries(cfg.sPP).sort(function (a, b) { return b[1].count - a[1].count; });
+      const top = Object.entries(cfg.sPP).sort(function (a, b) { return b[1].count - a[1].count || recCmpKey(a[1].period, b[1].period); });
       return recTable(['#', t('rec_th_songs') + ' &middot; ' + t('rec_th_artist'), t('rec_th_plays'), cfg.unitLabel],
         top.map(function (e, i) { const d = e[1]; const n = songNames[e[0]] || {}; return '<td class="rec-rank">' + (i + 1) + '</td><td><div class="rec-name">' + esc(d.title || n.title || e[0].split('|||')[0]) + '</div><div class="rec-sub">' + esc(d.artist || n.artist || '') + '</div></td><td class="rec-count">' + d.count + '</td><td class="rec-meta">' + fmtPeriodKey(d.period, cfg.pt) + '</td>'; }),
         lim, null, null,
@@ -14675,7 +14698,7 @@ function buildRecords() {
       );
     },
     artists: function (cfg) {
-      const top = Object.entries(cfg.aPP).sort(function (a, b) { return b[1].count - a[1].count; });
+      const top = Object.entries(cfg.aPP).sort(function (a, b) { return b[1].count - a[1].count || recCmpKey(a[1].period, b[1].period); });
       return recTable(['#', t('rec_th_artist'), t('rec_th_plays'), cfg.unitLabel],
         top.map(function (e, i) { return '<td class="rec-rank">' + (i + 1) + '</td><td><div class="rec-name">' + esc(e[0]) + '</div></td><td class="rec-count">' + e[1].count + '</td><td class="rec-meta">' + fmtPeriodKey(e[1].period, cfg.pt) + '</td>'; }),
         lim, null, null,
@@ -14685,7 +14708,7 @@ function buildRecords() {
     albums: function (cfg, ent) {
       // cfg.lPP is the whole album tally for this period; ppByKey narrows it to
       // the entity's bucket, and is the untouched original when nothing is apart.
-      const top = Object.entries(ppByKey[ent.key][cfg.pt]).sort(function (a, b) { return b[1].count - a[1].count; });
+      const top = Object.entries(ppByKey[ent.key][cfg.pt]).sort(function (a, b) { return b[1].count - a[1].count || recCmpKey(a[1].period, b[1].period); });
       return recTable(['#', esc(ent.label) + ' &middot; ' + t('rec_th_artist'), t('rec_th_plays'), cfg.unitLabel],
         top.map(function (e, i) { const d = e[1]; const n = albumNames[e[0]] || {}; return '<td class="rec-rank">' + (i + 1) + '</td><td><div class="rec-name">' + esc(d.album || n.album || e[0].split('|||')[0]) + '</div><div class="rec-sub">' + esc(d.artist || n.artist || '') + '</div></td><td class="rec-count">' + d.count + '</td><td class="rec-meta">' + fmtPeriodKey(d.period, cfg.pt) + '</td>'; }),
         lim, null, null,
@@ -15023,7 +15046,8 @@ function buildRecords() {
        count and the sort had nothing left to compare. */
     const entries = Object.entries(cfg.ms)
       .filter(function (e) { return e[1][m]; })
-      .sort(function (a, b) { return a[1][m].elapsed - b[1][m].elapsed; });
+      // Same gap: whoever got there first (earlier date reached) ranks higher.
+      .sort(function (a, b) { return a[1][m].elapsed - b[1][m].elapsed || a[1][m].date - b[1][m].date; });
     if (!entries.length) return '';
     const plays = m.toLocaleString();
     const sub = entries.length === 1
@@ -15100,7 +15124,28 @@ function buildRecords() {
       score: c.sd * 4 + c.sp * 2 + c.sg + c.ad * 4 + c.ap * 2 + c.ag
         + c.nd * 4 + c.np * 2 + c.ng + c.ed * 4 + c.ep * 2 + c.eg
     };
-  }).filter(function (e) { return e.score > 0; }).sort(function (a, b) { return b.score - a.score; });
+  }).filter(function (e) { return e.score > 0; });
+  /* When each artist reached the score they have now: the latest of the
+     moments each counted record earned its current (highest) tier — the
+     score cannot have stood where it does before the last of those. Equal
+     scores go to whoever got there first (2026-12-04 Records tie rule).
+     Compilations are listed in the ledger but never counted, so skipped. */
+  const _certTierRank = { gold: 1, plat: 2, diamond: 3 };
+  const certTopTierAt = function (it) {
+    let best = 0, at = 0;
+    for (const ev of it.events) {
+      const r = _certTierRank[ev.tier] || 0;
+      if (r > best) { best = r; at = +ev.date; }
+    }
+    return at;
+  };
+  for (const w of certW) {
+    let at = 0;
+    for (const it of w.songs) at = Math.max(at, certTopTierAt(it));
+    for (const it of w.albums) if (!it.comp) at = Math.max(at, certTopTierAt(it));
+    w.reachedAt = at;
+  }
+  certW.sort(function (a, b) { return b.score - a.score || a.reachedAt - b.reachedAt; });
   /* Each row opens onto that artist's whole certification ledger. The rows are
      handed over as source items, not markup: a heavy catalogue holds well over
      a hundred certifications, and only the ledgers actually opened are ever
@@ -15263,7 +15308,7 @@ function buildRecords() {
   // podium (.nc-podium) was retired 2026-11-02 because it showed no covers
   // and did not match the new look.
   function ncRecSongDebut(pt) {
-    const sorted = Object.entries(ncSongDebuts[pt]).sort((a, b) => b[1].plays - a[1].plays || a[1].rank - b[1].rank || a[1].period.localeCompare(b[1].period));
+    const sorted = Object.entries(ncSongDebuts[pt]).sort((a, b) => b[1].plays - a[1].plays || recCmpKey(a[1].period, b[1].period) || a[1].rank - b[1].rank);
     const tableId = 'nc-sd-tbl-' + pt;
 
     // Artwork is queued, not fetched: loadImages() runs after this HTML is in
@@ -15314,7 +15359,7 @@ function buildRecords() {
 
   // ── 2. Biggest New Artist Debut ────────────────────────────────
   function ncRecArtistDebut(pt) {
-    const sorted = Object.entries(ncArtistDebuts[pt]).sort((a, b) => b[1].plays - a[1].plays || a[1].rank - b[1].rank || a[1].period.localeCompare(b[1].period));
+    const sorted = Object.entries(ncArtistDebuts[pt]).sort((a, b) => b[1].plays - a[1].plays || recCmpKey(a[1].period, b[1].period) || a[1].rank - b[1].rank);
     return ncSec(recEntIco('artists') + ' ' + t('rec_th_artists') + ' &mdash; ' + t('nc_t_biggest_debut'),
       recTable(['#', t('rec_th_artist'), t('rec_th_plays'), t('rec_th_debut_rank'), ncPeriodTh(pt)],
         sorted.map((e, i) => { const d = e[1]; return '<td class="rec-rank">' + (i + 1) + '</td><td><div class="rec-name">' + esc(e[0]) + '</div></td><td class="rec-count">' + (d.plays || 0) + '</td><td class="rec-count">#' + d.rank + '</td>' + ncPeriodTd(pt, d.period); }), lim, null, null,
@@ -15328,7 +15373,7 @@ function buildRecords() {
     entKey = entKey || 'albums';
     const ent = recAlbumEnts().find(ae => ae.key === entKey) || recAlbumEnts()[0];
     const src = recSplitFlat(ncAlbumDebuts[pt], ent.bucket);
-    const sorted = Object.entries(src).sort((a, b) => b[1].plays - a[1].plays || a[1].rank - b[1].rank || a[1].period.localeCompare(b[1].period));
+    const sorted = Object.entries(src).sort((a, b) => b[1].plays - a[1].plays || recCmpKey(a[1].period, b[1].period) || a[1].rank - b[1].rank);
     return ncSec(ent.icon + ' ' + esc(ent.label) + ' &mdash; ' + t('nc_t_biggest_debut'),
       recTable(['#', esc(ent.label), t('rec_th_artist'), t('rec_th_plays'), t('rec_th_debut_rank'), ncPeriodTh(pt)],
         sorted.map((e, i) => { const d = e[1]; return '<td class="rec-rank">' + (i + 1) + '</td><td><div class="rec-name">' + esc(d.album) + '</div></td><td><div class="rec-sub">' + esc(d.artist) + '</div></td><td class="rec-count">' + (d.plays || 0) + '</td><td class="rec-count">#' + d.rank + '</td>' + ncPeriodTd(pt, d.period); }), lim, null, null,
@@ -15368,7 +15413,9 @@ function buildRecords() {
 
   // ── 7. Most New Song Debuts All-Time by Artist ─────────────────
   function ncRecMostDebutsAllTime(pt) {
-    const sorted = Object.entries(ncNewSongDebutsByArtist[pt]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    // Equal totals: whoever reached that total first (earlier latest debut).
+    const lastDeb = a => { const l = ncArtistNewDebutPeriods[pt][a] || []; return l[l.length - 1]; };
+    const sorted = Object.entries(ncNewSongDebutsByArtist[pt]).sort((a, b) => b[1] - a[1] || recCmpKey(lastDeb(a[0]), lastDeb(b[0])) || a[0].localeCompare(b[0]));
     return ncSec('📈 ' + t('nc_t_most_debuts'),
       recTable(['#', t('rec_th_artist'), t('nc_th_total_debuts')],
         sorted.map((e, i) => '<td class="rec-rank">' + (i + 1) + '</td><td><div class="rec-name">' + esc(e[0]) + '</div></td><td class="rec-count">' + e[1] + '</td>'), lim, null, null,
@@ -15377,7 +15424,9 @@ function buildRecords() {
 
   // ── 8. Longest Consecutive Debut Streak by Artist ─────────────
   function ncRecDebutStreak(pt) {
-    const sorted = Object.entries(artistConsecNewDebuts[pt]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    // Equal streaks: whoever reached that length first (the run's last period).
+    const runEnd = a => { const r = artistConsecNewDebutRun[pt][a] || []; return r[r.length - 1]; };
+    const sorted = Object.entries(artistConsecNewDebuts[pt]).sort((a, b) => b[1] - a[1] || recCmpKey(runEnd(a[0]), runEnd(b[0])) || a[0].localeCompare(b[0]));
     const tableId = 'nc-ds-tbl-' + pt;
     const runBase = 'nc-ds-run-' + pt;
     /* The streak itself, one card per period: the date (opens that New Songs
@@ -15410,7 +15459,8 @@ function buildRecords() {
 
   // ── 9. New Song → #1 Fastest ──────────────────────────────────
   function ncRecNewTo1(pt) {
-    const sorted = Object.entries(songNewTo1[pt]).sort((a, b) => a[1].periods - b[1].periods || a[1].debutPeriod.localeCompare(b[1].debutPeriod) || b[1].debutPlays - a[1].debutPlays);
+    // Equal climbs: whoever hit #1 first ranks higher.
+    const sorted = Object.entries(songNewTo1[pt]).sort((a, b) => a[1].periods - b[1].periods || recCmpKey(a[1].no1Period, b[1].no1Period) || b[1].debutPlays - a[1].debutPlays);
     const colP = t(NC_TO1_TH[pt]);
     return ncSec('⚡ ' + t('nc_t_new_to_1'),
       recTable(['#', t('rec_th_songs'), t('rec_th_artist'), colP, t('nc_th_debut'), t('nc_th_1_achieved')],
@@ -15428,7 +15478,8 @@ function buildRecords() {
       const deb = debMap[ak] || {};
       return { ak, cnt, album: deb.album || ak.split('|||')[0], artist: deb.artist || '', plays: deb.plays || 0, period: deb.period || '', rank: deb.rank || 0 };
     });
-    combined.sort((a, b) => b.cnt - a.cnt || b.plays - a.plays || a.period.localeCompare(b.period));
+    // Equal track counts: whoever did it first, then the bigger debut.
+    combined.sort((a, b) => b.cnt - a.cnt || recCmpKey(a.period, b.period) || b.plays - a.plays);
     return ncSec(ent.icon + ' ' + t('nc_t_album_tracks'),
       combined.length
         ? recTable(['#', esc(ent.label), t('rec_th_artist'), t('nc_th_tracks_debuting'), t('rec_th_plays'), ncPeriodTh(pt)],
@@ -15538,9 +15589,9 @@ function buildRecords() {
       // bucket, and for anyone who has separated nothing.
       const src = recSplitFlat(isRuns ? bestRuns[ent.kind] : streaks[ent.kind][cfg.pd], ent.bucket);
       // Longest first, then each ladder's own tiebreak (STREAK_CMP); runs rank
-      // on their own figure entirely and break ties on the most recent.
+      // on their own figure and break ties on whoever got there first.
       const entries = Object.entries(src).sort(isRuns
-        ? function (a, b) { return b[1].count - a[1].count || b[1].date - a[1].date; }
+        ? function (a, b) { return b[1].count - a[1].count || a[1].date - b[1].date; }
         : streakCmp(cfg.pd));
       /* Double-scoped collapse key, the same way the Most Plays panels do it:
          these four titles repeat across all three entities, so the key has to
@@ -15859,14 +15910,14 @@ function buildRecords() {
       return best;
     };
     /* Back-to-back runs live in their own map and rank on a different figure,
-       so they get their own reader. Ties break toward the most recent run,
+       so they get their own reader. Ties go to whoever got there first,
        matching the section's own table. */
     const bestRun = function (kind) {
       const map = kind === 'album' ? ovAlb(bestRuns[kind]) : bestRuns[kind];
       let bk = null, bv = null;
       for (const k in map) {
         const v = map[k];
-        if (!bv || v.count > bv.count || (v.count === bv.count && v.date > bv.date)) { bk = k; bv = v; }
+        if (!bv || v.count > bv.count || (v.count === bv.count && v.date < bv.date)) { bk = k; bv = v; }
       }
       return bk === null ? null : [bk, bv];
     };
