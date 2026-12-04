@@ -2617,6 +2617,7 @@ function _soIndex(plays) {
   // Albums take before EPs, EPs before live / soundtrack releases
   const tier = ty => ty === 'ep' ? 1 : (ty === 'live' || ty === 'soundtrack') ? 2 : 0;
   const better = (cand, have) => !have || cand.tier < have.tier || (cand.tier === have.tier && cand.n > have.n);
+  const ownExact = new Map();    // credit + song id → { name, n, k } (singles named after it that have this exact song)
   const ownSingle = new Map();   // credit + base → { name, n } (singles named after the song)
   const exact = new Map();       // credit + song id → { name, tier, n } (albums / EPs)
   const byBase = new Map();      // credit + base → { name, tier, n } (albums / EPs, any version)
@@ -2629,6 +2630,11 @@ function _soIndex(plays) {
       for (const s of r.songs.values()) if (bases.has(s.base)) n += s.n;
       if (!n) continue;   // no song matches the name: leave this single alone
       titled.push([k, r, bases]);
+      for (const [id, s] of r.songs) {
+        if (!bases.has(s.base)) continue;
+        const key = r.credit + '\u0001' + id, have = ownExact.get(key);
+        if (!have || s.n > have.n) ownExact.set(key, { name: r.name, n: s.n, k });
+      }
       for (const b of bases) {
         const key = r.credit + '\u0001' + b, have = ownSingle.get(key);
         if (!have || n > have.n) ownSingle.set(key, { name: r.name, n, k });
@@ -2649,9 +2655,15 @@ function _soIndex(plays) {
     let moves = null;
     for (const [id, s] of r.songs) {
       if (bases.has(s.base)) continue;   // the title song or one of its versions: stays
+      /* The exact same song first (its own single, then an album / EP),
+         then the same song in another version (a single named after it,
+         then an album / EP) — so a remix never lands on the original's
+         single while the remix has a release of its own. */
+      const oe = ownExact.get(r.credit + '\u0001' + id);
       const own = s.base ? ownSingle.get(r.credit + '\u0001' + s.base) : null;
-      const home = (own && own.k !== k ? own : null)
+      const home = (oe && oe.k !== k ? oe : null)
         || exact.get(r.credit + '\u0001' + id)
+        || (own && own.k !== k ? own : null)
         || (s.base ? byBase.get(r.credit + '\u0001' + s.base) : null);
       if (!home || home.name === r.name) continue;   // no home: a true B-side stays
       if (!moves) moves = new Map();
@@ -3570,34 +3582,23 @@ function _ruBuild() {
 
   // Songs count for their single from any release (switch 12)
   if (lvAll !== 'off') {
-    /* With switch 14 on, a single takes only its title song and that song's
-       versions (remix, acoustic…) from other releases, wherever they are —
-       like Billboard. The other songs it carries were already moved off it
-       when the plays were stamped (_soIndex). A single whose name matches
-       none of its songs keeps the old way: every song on it. */
-    let baseIdx = null;   // base title → [ruSongKey]
-    if (ruCfg.singleOwn) {
-      baseIdx = new Map();
-      for (const sk of songAlbums.keys()) {
-        const b = soBaseTitle(sk.slice(0, sk.lastIndexOf('|||')));
-        if (!b) continue;
-        let l = baseIdx.get(b);
-        if (!l) baseIdx.set(b, l = []);
-        l.push(sk);
-      }
-    }
-    // Is the single's own credit among the song's credited artists?
-    const hasCredit = (sk, cr) => sk.slice(sk.lastIndexOf('|||') + 3).split(' & ').includes(cr);
+    /* With switch 14 on, a single takes from other releases only the songs
+       that were really played under the single itself AND are its title song
+       or a version of it. A version that is its own release ("World Away
+       (Ely Oaks Remix)" as a separate single) never feeds "World Away" or the
+       other way round — each keeps its own plays (user, 2026-12-04: three
+       World Away singles all showed the same 12 plays). The other songs a
+       single carries were already moved off it when the plays were stamped
+       (_soIndex). A single whose name matches none of its songs keeps the
+       old way: every song on it. */
     for (const [single, own] of relSongs) {
       if (kind(single) !== 'single') continue;
       const ss = start(single);
       let songs = own;
-      if (baseIdx) {
+      if (ruCfg.singleOwn) {
         const bases = soSingleBases(single.slice(0, single.lastIndexOf('|||')));
-        const cr = credit(single).toLowerCase().trim();
-        const title = new Set();
-        for (const b of bases) for (const sk of (baseIdx.get(b) || [])) if (hasCredit(sk, cr)) title.add(sk);
-        if ([...own].some(sk => title.has(sk))) songs = title;
+        const title = [...own].filter(sk => bases.has(soBaseTitle(sk.slice(0, sk.lastIndexOf('|||')))));
+        if (title.length) songs = title;
       }
       for (const sk of songs) {
         for (const ak of songAlbums.get(sk).keys()) {
