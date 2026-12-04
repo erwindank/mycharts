@@ -2567,7 +2567,9 @@
       cd: true, id: 'cd', per, key: cur, prevK, size, list, left, bu, climber, faller, topNew, longest, watch, pastNo1, moments,
       total, prevTotal, newCount: list.filter(x => x.mv === 'new').length, reCount: list.filter(x => x.mv === 're').length,
       // what the player reads: the music's fallback song and the covers to fetch
-      topSongs: list.map(x => [x.title, x.artist, x.plays, '']), allSongs: list.map(x => ({ title: x.title, artist: x.artist, album: '' })),
+      // last place first: the player's last-resort song and its preload
+      // (musicWant / loadStart read topSongs[0]) must never give #1 away
+      topSongs: list.slice().reverse().map(x => [x.title, x.artist, x.plays, '']), allSongs: list.map(x => ({ title: x.title, artist: x.artist, album: '' })),
       film: { title: '' }, label: '',
     };
     return cdWords(D);
@@ -2767,7 +2769,9 @@
     // Opening: the week in numbers
     const pct = D.prevTotal ? Math.round((D.total / D.prevTotal - 1) * 100) : null;
     const playsLine = pct == null ? w('cd_open_first') : pct > 0 ? w('cd_open_up', { n: fmt(pct) }) : pct < 0 ? w('cd_open_down', { n: fmt(-pct) }) : w('cd_open_same');
-    add('open', t('cd_n_open'), 7, songOf(D.topNew || list[1] || list[0]), (g, tt) => {
+    // no spoilers (user, 2026-12-04): the opening plays the last place, the
+    // first song the countdown reveals anyway
+    add('open', t('cd_n_open'), 7, songOf(list[list.length - 1]), (g, tt) => {
       bg(g, tt, PALS[0]);
       kick(g, t('cd_kicker_' + per, { n: fmt(list.length) }), ap(tt, 0.1));
       const y1 = T(g, D.film.title, 90, 480, { size: 120, w: 800, a: ap(tt, 0.2), maxW: 900 });
@@ -2786,7 +2790,7 @@
 
     // Big moments (cdMoments), told twice so nothing is spoiled (user,
     // 2026-12-04): a TEASER after the opening (no covers, no places, "?"
-    // tiles, and music from the lowest-placed song it's about), then the
+    // tiles, and the last place's song for music), then the
     // REVEAL after #1 with the songs as a grid of covers and their places.
     const moment = (m, mi, reveal) => {
       const N = list.length, when = k => { const d = cdDate(per, k); return per === 'week' ? dateYear(d) : cap(monthLong(d.getMonth())) + ' ' + d.getFullYear(); };
@@ -2804,8 +2808,9 @@
       const tHead = m.kind === 'sweep' ? t('cd_mt_sweep', { a: m.a }) : artistM ? w('cd_mt_artist', { a: m.a })
         : m.kind === 'newtop' ? t('cd_mt_newtop', { k: m.k }) : m.kind === 'turn' ? t('cd_mt_turn', { k: m.k }) : head;
       const tSub = m.kind === 'sweep' ? t('cd_mt_sweep_sub') : artistM ? t('cd_mt_artist_sub', { a: m.a, n: fmt(m.n), size: fmt(N) }) : sub;
-      const low = m.songs.slice().sort((a, b) => b.r - a.r)[0];
-      if (!reveal) return add('mt' + mi, t('cd_n_moment'), 7, songOf(low || list[list.length - 1]), (g, tt) => {
+      // the teaser plays the last place, like the opening: any song it's
+      // about could be high up and give a place away
+      if (!reveal) return add('mt' + mi, t('cd_n_moment'), 7, songOf(list[list.length - 1]), (g, tt) => {
         bg(g, tt, pal);
         kick(g, w('cd_mo_kicker'), ap(tt, 0.1));
         const y1 = T(g, tHead, 90, 420, { size: 104, w: 800, a: ap(tt, 0.2), maxW: 900, lh: 1.05, lines: 3 });
@@ -3023,14 +3028,22 @@
       }
     });
 
-    // backups for every screen's song (the same idea as the soundtrack's):
-    // the same artist's other songs on the chart, then the top 10
+    // backups for every screen's song, without spoilers (user, 2026-12-04):
+    // only places already revealed by that screen (or being revealed on it),
+    // then songs that left the chart. The same artist's songs come first,
+    // then the places nearest to it. Before the countdown starts only the
+    // last place counts as revealed; from #1 on, anything goes.
     const kk = s => (s[0] + '|' + s[1]).toLowerCase();
-    const top10 = list.slice(0, 10).map(songOf);
+    let floor = list.length;   // the highest place shown so far
     S.forEach(sl => {
+      const pm = /^p(\d+)$/.exec(sl.id);
+      if (pm) floor = Math.min(floor, +pm[1]);
+      else if (sl.id === 'rest') floor = Math.min(floor, top + 1);
+      else if (sl.id === 'no1') floor = 1;
       if (!sl.song) return;
+      const ok = list.filter(x => x.r >= floor).sort((a, b) => a.r - b.r);
       const wa = String(sl.song[1] || '').toLowerCase(), seen = new Set([kk(sl.song)]), out = [];
-      for (const s of [...list.filter(x => x.artist.toLowerCase() === wa).map(songOf), ...top10]) { const q = kk(s); if (!seen.has(q)) { seen.add(q); out.push(s); } }
+      for (const s of [...ok.filter(x => x.artist.toLowerCase() === wa), ...ok, ...D.left].map(songOf)) { const q = kk(s); if (!seen.has(q)) { seen.add(q); out.push(s); } }
       sl.alts = out.slice(0, 6);
     });
     return S;
