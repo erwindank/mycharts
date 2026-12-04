@@ -14399,10 +14399,12 @@ function buildRecords() {
     { pt: 'month', nav: t('nav_monthly'), unitLabel: t('rec_th_month'), unitKey: 'months' },
     { pt: 'year',  nav: t('nav_yearly'),  unitLabel: t('rec_th_year'),  unitKey: 'years' },
   ];
-  // Biggest debut = most plays, then the earliest period (first to do it),
-  // then the better chart position when both debuted the same period.
+  /* Biggest debut = most plays, then the better debut position, then the
+     earliest period. Rank comes before date on purpose: it is part of the
+     debut itself and never changes afterwards, so a #1 debut beats a #3 one
+     with the same plays. Everywhere else ties go to whoever got there first. */
   const debSort = function (a, b) {
-    return b[1].plays - a[1].plays || recCmpKey(a[1].period, b[1].period) || a[1].rank - b[1].rank;
+    return b[1].plays - a[1].plays || a[1].rank - b[1].rank || recCmpKey(a[1].period, b[1].period);
   };
   /* The period cell: a link that previews that week/month/year's chart. Ids
      carry the period so the three copies of a row can't collide. */
@@ -15308,7 +15310,7 @@ function buildRecords() {
   // podium (.nc-podium) was retired 2026-11-02 because it showed no covers
   // and did not match the new look.
   function ncRecSongDebut(pt) {
-    const sorted = Object.entries(ncSongDebuts[pt]).sort((a, b) => b[1].plays - a[1].plays || recCmpKey(a[1].period, b[1].period) || a[1].rank - b[1].rank);
+    const sorted = Object.entries(ncSongDebuts[pt]).sort((a, b) => b[1].plays - a[1].plays || a[1].rank - b[1].rank || recCmpKey(a[1].period, b[1].period));
     const tableId = 'nc-sd-tbl-' + pt;
 
     // Artwork is queued, not fetched: loadImages() runs after this HTML is in
@@ -15359,7 +15361,7 @@ function buildRecords() {
 
   // ── 2. Biggest New Artist Debut ────────────────────────────────
   function ncRecArtistDebut(pt) {
-    const sorted = Object.entries(ncArtistDebuts[pt]).sort((a, b) => b[1].plays - a[1].plays || recCmpKey(a[1].period, b[1].period) || a[1].rank - b[1].rank);
+    const sorted = Object.entries(ncArtistDebuts[pt]).sort((a, b) => b[1].plays - a[1].plays || a[1].rank - b[1].rank || recCmpKey(a[1].period, b[1].period));
     return ncSec(recEntIco('artists') + ' ' + t('rec_th_artists') + ' &mdash; ' + t('nc_t_biggest_debut'),
       recTable(['#', t('rec_th_artist'), t('rec_th_plays'), t('rec_th_debut_rank'), ncPeriodTh(pt)],
         sorted.map((e, i) => { const d = e[1]; return '<td class="rec-rank">' + (i + 1) + '</td><td><div class="rec-name">' + esc(e[0]) + '</div></td><td class="rec-count">' + (d.plays || 0) + '</td><td class="rec-count">#' + d.rank + '</td>' + ncPeriodTd(pt, d.period); }), lim, null, null,
@@ -15373,7 +15375,7 @@ function buildRecords() {
     entKey = entKey || 'albums';
     const ent = recAlbumEnts().find(ae => ae.key === entKey) || recAlbumEnts()[0];
     const src = recSplitFlat(ncAlbumDebuts[pt], ent.bucket);
-    const sorted = Object.entries(src).sort((a, b) => b[1].plays - a[1].plays || recCmpKey(a[1].period, b[1].period) || a[1].rank - b[1].rank);
+    const sorted = Object.entries(src).sort((a, b) => b[1].plays - a[1].plays || a[1].rank - b[1].rank || recCmpKey(a[1].period, b[1].period));
     return ncSec(ent.icon + ' ' + esc(ent.label) + ' &mdash; ' + t('nc_t_biggest_debut'),
       recTable(['#', esc(ent.label), t('rec_th_artist'), t('rec_th_plays'), t('rec_th_debut_rank'), ncPeriodTh(pt)],
         sorted.map((e, i) => { const d = e[1]; return '<td class="rec-rank">' + (i + 1) + '</td><td><div class="rec-name">' + esc(d.album) + '</div></td><td><div class="rec-sub">' + esc(d.artist) + '</div></td><td class="rec-count">' + (d.plays || 0) + '</td><td class="rec-count">#' + d.rank + '</td>' + ncPeriodTd(pt, d.period); }), lim, null, null,
