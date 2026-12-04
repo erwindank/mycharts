@@ -35564,6 +35564,10 @@ body.sf-open { overflow: hidden; }
   inset: 0 0 auto;
   z-index: 2;
   display: grid;
+  /* one column that can shrink below the title's width: without it a long
+     title line (the chart countdown's) made the bar wider than a phone and
+     pushed the whole frame sideways; the title now ends in "…" instead */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0;
   pointer-events: none;
