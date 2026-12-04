@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "A single can count only its own song":
+    ["Um single pode contar só a própria música",
+     "Novo botão em Configurações → Lançamentos → Contagem de álbuns: “Um single conta só a própria música”. Como na Billboard, o single passa a contar a música principal e as versões remix, acústicas, ao vivo e aceleradas dela. As outras músicas que vêm num single, como um single anterior, contam para o próprio single delas, ou para o álbum ou EP que as tem. Fica desligado até você ligar."],
   "The Charts Guide shows how the soundtrack slideshows work":
     ["O Guia de Charts mostra como funcionam as apresentações da sua trilha sonora",
      "A lição Sua Trilha Sonora do Guia de Charts agora mostra as apresentações passo a passo, com imagens novas: tocar a semana passada ou ontem (a semana toca como uma contagem regressiva até o seu #1), os botões de velocidade e som, escolher e ordenar seus slides em Compartilhar, dar um nome à sua trilha sonora, criar um vídeo e compartilhar, adicionar a música no Instagram, salvar cada slide como vídeo ou imagem e mandar um link para os amigos. Vêm com três desafios novos."],

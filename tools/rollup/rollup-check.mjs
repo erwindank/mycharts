@@ -103,6 +103,10 @@ const COMBOS = {
   'sw11-duets':        { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { shareAlbums: 'duets' } },
   'sw12-charts':       { roll: 'off',    sep: { single: 'apart', ep: 'with' }, cfg: { singleAll: 'charts' } },
   'sw12-page':         { roll: 'off',    sep: { single: 'with',  ep: 'with' }, cfg: { singleAll: 'modal' } },
+  // Switch 14: a single counts only its own song (Kai's "Wires" carries Riptide,
+  // which moves to the album Riptide; Nova's B-side Moonlight has no home and stays)
+  'sw14-own':          { roll: 'charts', sep: { single: 'apart', ep: 'with' }, cfg: { singleOwn: true } },
+  'sw14-own-sw12':     { roll: 'off',    sep: { single: 'apart', ep: 'with' }, cfg: { singleOwn: true, singleAll: 'charts' } },
   // The extremes: every switch on, with every type apart / every type with the albums
   'all-on-apart':      { roll: 'charts', sep: { single: 'apart', ep: 'apart', deluxe: 'apart' }, marks: { ...DELUXE, ...BESTOF },
                          cfg: { eps: 'charts', perSong: true, pick: 'first', early: 'from', deluxe: 'all', best: 'from', cert: 'always',

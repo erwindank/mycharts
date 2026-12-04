@@ -41,6 +41,7 @@ export const OWN_PLAYS = {
   'app.js:dxRenameSave': 'Fix the name: picks the plays carrying one raw album name to rename them, not a count',
   'app.js:dxFindCandidates': 'Find my deluxes: the same song test as deluxeSuggestMain for every release at once, from the songs each release really has',
   'app.js:_dxIndex': 'the deluxe move ("Only its new songs"): needs the real songs of the main album before anything is renamed',
+  'app.js:_soIndex': 'switch 14 "a single counts only its own song": decides where a single\'s other songs move from the songs each release really has, before keys are built',
   'app.js:stampPlays': 'files each play under its release (keys, compilations), counts nothing',
   'app.js:jointAlbumSuggestions': 'spots joint albums from who is credited, counts nothing per album',
   'app.js:setReleaseTypesBulk': 'saves release marks, counts nothing',

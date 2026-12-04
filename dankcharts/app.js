@@ -245,6 +245,19 @@ function stampPlays(plays) {
   const rsStarts = rsIdx.byParent.size ? _rsStartDays(plays, rsIdx) : null;
   // "Only its new songs" deluxe move (switch 6), after the split — see _dxApply
   const dxIdx = _dxIndex(plays);
+  /* "A single counts only its own song" (switch 14) moves plays last, and
+     its index has to see the releases as the split and deluxe moves leave
+     them — so with the switch on, those two run once up front (they give
+     the same result when run again in the loop below). See _soIndex. */
+  let soIdx = null;
+  if (typeof ruCfg !== 'undefined' && ruCfg.singleOwn) {
+    for (const p of plays) {
+      _soUndo(p);
+      if (rsStarts || p._rsTo !== undefined) _rsApply(p, rsIdx, rsStarts || new Map());
+      if (dxIdx || p._dxTo !== undefined) _dxApply(p, dxIdx);
+    }
+    soIdx = _soIndex(plays);
+  }
   /* Phone speed (2026-11-03): at 240k plays this loop was a 2.3s freeze on a
      phone, because it rebuilt the same strings and Dates for every play.
      - Song / album keys are pure functions of a few raw strings, so they are
@@ -258,8 +271,10 @@ function stampPlays(plays) {
   const tzSame = userTimezone === BROWSER_TZ;
   const slices = new Map();
   for (const p of plays) {
+    if (p._soTo !== undefined) _soUndo(p);   // comes off first (it sits on top)
     if (rsStarts || p._rsTo !== undefined) _rsApply(p, rsIdx, rsStarts || new Map());
     if (dxIdx || p._dxTo !== undefined) _dxApply(p, dxIdx);
+    if (soIdx) _soApply(p, soIdx);
     let byTitle = skBy.get(p.artist);
     if (byTitle === undefined) { byTitle = new Map(); skBy.set(p.artist, byTitle); }
     let sk = byTitle.get(p.title);
@@ -1360,12 +1375,14 @@ let _albumRdMap = null;   // parsed map, null = not read yet
 window.dcResetReleaseTypesCache = () => {
   const splitsBefore = _rsSig(_rtMap());
   const dxBefore = _dxSig(_rtMap());
+  const soBefore = _soSig(_rtMap());
   _releaseTypeMap = null;
   _releaseEpoch++; _dcCertTlReset();
   /* A "Single, then album" release set up on another device moves plays from
      one release to another, which only a re-stamp does (see _rsApply). Marks
      of any other kind keep the stamps as they are. */
-  if (_rsSig(_rtMap()) !== splitsBefore || (dxBefore !== _dxSig(_rtMap()) && typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'new')) _rsRestamp();
+  if (_rsSig(_rtMap()) !== splitsBefore || (dxBefore !== _dxSig(_rtMap()) && typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'new')
+      || soBefore !== _soSig(_rtMap())) _rsRestamp();   // switch 14: a type change can move plays
 };
 
 // The key an album entry is filed under. Artist is the album credit — what
@@ -1422,12 +1439,14 @@ function _saveReleaseTypes(map) {
   const json = JSON.stringify(map);
   const splitsBefore = _rsSig(_rtMap());
   const dxBefore = _dxSig(_rtMap());
+  const soBefore = _soSig(_rtMap());
   localStorage.setItem(RELEASE_TYPES_KEY, json);
   _releaseTypeMap = map;
   _releaseEpoch++; _dcCertTlReset();
   // Only a split moves plays between releases — see _rsApply() — and,
   // with "Only its new songs" on, a deluxe mark (_dxApply)
-  if (_rsSig(map) !== splitsBefore || (dxBefore !== _dxSig(map) && typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'new')) _rsRestamp();
+  if (_rsSig(map) !== splitsBefore || (dxBefore !== _dxSig(map) && typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'new')
+      || soBefore !== _soSig(map)) _rsRestamp();   // switch 14: a type change can move plays
   if (typeof dcInvalidateRecords === 'function') dcInvalidateRecords();
   if (typeof dcSaveReleaseTypesToFirestore === 'function') dcSaveReleaseTypesToFirestore(json);
 }
@@ -1612,9 +1631,13 @@ function _rsSig(map) {
    that changed p.album since leaves the rename stale, and then the new name
    is the real one. */
 function rawAlbumOf(p) {
+  let a = p.album;
+  // "A single counts only its own song" (switch 14) moves last, so it comes
+  // off first — _soApply
+  if (p._soTo !== undefined && a === p._soTo) a = p._soFrom;
   // The deluxe move (switch 6 "Only its new songs") renames too — _dxApply
-  if (p._dxTo !== undefined && p.album === p._dxTo) return p._dxFrom;
-  return (p._rsTo !== undefined && p.album === p._rsTo) ? p._rsFrom : p.album;
+  if (p._dxTo !== undefined && a === p._dxTo) return p._dxFrom;
+  return (p._rsTo !== undefined && a === p._rsTo) ? p._rsFrom : a;
 }
 
 // The album credit of a play under its raw name — what _albumArtistRaw() gives
@@ -1891,7 +1914,8 @@ function _dxSwapMarks(next) {
     _releaseEpoch++; _dcCertTlReset();
     _rollupCache = null;
     if (typeof dcInvalidateRecords === 'function') dcInvalidateRecords();
-    if (typeof ruCfg !== 'undefined' && ruCfg.deluxe === 'new' && allPlays.length) {
+    // Plays move with the marks under "Only its new songs" and switch 14
+    if (typeof ruCfg !== 'undefined' && (ruCfg.deluxe === 'new' || ruCfg.singleOwn) && allPlays.length) {
       dcInvalidatePlayStamps();
       firstSeenMaps = null;
       stampPlays(allPlays);
@@ -2294,6 +2318,7 @@ function dxRenameSave() {
     }
     p.album = newName;
     p._rsFrom = undefined; p._rsTo = undefined; p._dxFrom = undefined; p._dxTo = undefined;
+    p._soFrom = undefined; p._soTo = undefined;
   }
   if (toSheet) _enqueueSheetJob({ kind: 'rules' });
   else if (typeof syncRulesToSheet === 'function') syncRulesToSheet();
@@ -2519,6 +2544,141 @@ function _dxApply(p, idx) {
   const info = idx.get(releaseTypeKey(a, _rsArtistOf(p, a)));
   if (!info || !info.songs.has(rsSongKey(p.title))) return;
   p._dxFrom = a; p._dxTo = info.main; p.album = info.main;
+}
+
+/* ─── A SINGLE COUNTS ONLY ITS OWN SONG (switch 14, 2026-12-04) ───────────
+   Billboard counts songs, not single releases: a single's plays are its
+   title song's plays, remixes / acoustic / live / sped-up versions of that
+   song included. A single that also carries OTHER songs (Becky Hill's
+   "More! More! More!" holding an earlier single) must not count them. With
+   the switch on, those plays MOVE before keys are built, like the deluxe
+   move above:
+     1. to that song's OWN single (a single named after it), else
+     2. to an album or EP that has the exact song (albums first, then EPs,
+        then live / soundtrack; most plays wins), else
+     3. to an album or EP that has the song in another version.
+   Never to some other single that merely carries it too (user, 2026-12-04).
+   A song with no home anywhere (a true B-side) stays on the single, and a
+   single whose name matches none of its songs is left alone completely.
+   "Single, then album" halves are the user's own sorting and are skipped.
+   Renames in memory only — rawAlbumOf() gives the real name back. */
+
+// The song a title names, without its version tags or credits, letters and
+// digits only: "More! More! More! (Acoustic)", "More! More! More! - Sped Up"
+// and "More! More! More! [feat. X]" all give "moremoremore". Also works on a
+// single's name ("X - Single", "X (Single)" → "x").
+function soBaseTitle(title) {
+  let s = String(title || '').toLowerCase();
+  s = s.replace(/[(\[][^)\]]*[)\]]/g, ' ');            // every bracket part
+  s = s.replace(/\s+[-–—]\s+.*$/, '');                  // " - Remix", " - Single"
+  s = s.replace(/\s+(?:feat\.?|ft\.?|featuring)\s+.*$/, '');
+  return s.replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+// The title songs a single's name gives: two for a double A-side "A / B"
+function soSingleBases(name) {
+  const out = new Set();
+  for (const part of String(name || '').split('/')) { const b = soBaseTitle(part); if (b) out.add(b); }
+  return out;
+}
+
+// The exact song inside one credit (same title, same artist)
+function _soSongId(p) {
+  return String(p.title || '').toLowerCase().trim() + '|||' + String(p.artist || '').toLowerCase().trim();
+}
+
+/* Undoes an earlier move, so turning the switch off (or a changed mark)
+   puts plays back. Must run before the split / deluxe moves look at
+   p.album, because the move stacks on top of them. */
+function _soUndo(p) {
+  if (p._soTo === undefined) return;
+  if (p.album === p._soTo) p.album = p._soFrom;
+  p._soFrom = undefined; p._soTo = undefined;
+}
+
+/* Which plays move where: Map(single key → Map(credit + song id → album
+   name)). Built from the plays as the split and deluxe moves left them, so
+   it sees releases the way the charts do. null when there is nothing to do. */
+function _soIndex(plays) {
+  if (typeof ruCfg === 'undefined' || !ruCfg.singleOwn) return null;
+  const rsIdx = _rsIndex();
+  const rel = new Map();   // release key → { name, credit, type, songs: Map(id → {n, base}) }
+  for (const p of plays) {
+    const a = p.album;
+    if (!a || a === '—') continue;
+    const credit = _rsArtistOf(p, a);
+    const k = releaseTypeKey(a, credit);
+    let r = rel.get(k);
+    if (!r) rel.set(k, r = { name: a, credit: String(credit).toLowerCase().trim(), type: releaseTypeOf(a, credit), split: rsIdx.byChild.has(k) || rsIdx.byParent.has(k), songs: new Map() });
+    const id = _soSongId(p);
+    const s = r.songs.get(id);
+    if (s) s.n++; else r.songs.set(id, { n: 1, base: soBaseTitle(p.title) });
+  }
+  // Albums take before EPs, EPs before live / soundtrack releases
+  const tier = ty => ty === 'ep' ? 1 : (ty === 'live' || ty === 'soundtrack') ? 2 : 0;
+  const better = (cand, have) => !have || cand.tier < have.tier || (cand.tier === have.tier && cand.n > have.n);
+  const ownSingle = new Map();   // credit + base → { name, n } (singles named after the song)
+  const exact = new Map();       // credit + song id → { name, tier, n } (albums / EPs)
+  const byBase = new Map();      // credit + base → { name, tier, n } (albums / EPs, any version)
+  const titled = [];             // [key, release, bases] singles whose name matches a song on them
+  for (const [k, r] of rel) {
+    if (r.split) continue;   // the user's own "Single, then album" sorting
+    if (r.type === 'single') {
+      const bases = soSingleBases(r.name);
+      let n = 0;
+      for (const s of r.songs.values()) if (bases.has(s.base)) n += s.n;
+      if (!n) continue;   // no song matches the name: leave this single alone
+      titled.push([k, r, bases]);
+      for (const b of bases) {
+        const key = r.credit + '\u0001' + b, have = ownSingle.get(key);
+        if (!have || n > have.n) ownSingle.set(key, { name: r.name, n, k });
+      }
+      continue;
+    }
+    const tr = tier(r.type);
+    for (const [id, s] of r.songs) {
+      const c1 = { name: r.name, tier: tr, n: s.n }, k1 = r.credit + '\u0001' + id;
+      if (better(c1, exact.get(k1))) exact.set(k1, c1);
+      if (!s.base) continue;
+      const k2 = r.credit + '\u0001' + s.base;
+      if (better(c1, byBase.get(k2))) byBase.set(k2, c1);
+    }
+  }
+  const out = new Map();
+  for (const [k, r, bases] of titled) {
+    let moves = null;
+    for (const [id, s] of r.songs) {
+      if (bases.has(s.base)) continue;   // the title song or one of its versions: stays
+      const own = s.base ? ownSingle.get(r.credit + '\u0001' + s.base) : null;
+      const home = (own && own.k !== k ? own : null)
+        || exact.get(r.credit + '\u0001' + id)
+        || (s.base ? byBase.get(r.credit + '\u0001' + s.base) : null);
+      if (!home || home.name === r.name) continue;   // no home: a true B-side stays
+      if (!moves) moves = new Map();
+      moves.set(id, home.name);
+    }
+    if (moves) out.set(k, moves);
+  }
+  return out.size ? out : null;
+}
+
+function _soApply(p, idx) {
+  const a = p.album;
+  if (!a || a === '—') return;
+  const m = idx.get(releaseTypeKey(a, _rsArtistOf(p, a)));
+  if (!m) return;
+  const to = m.get(_soSongId(p));
+  if (!to) return;
+  p._soFrom = a; p._soTo = to; p.album = to;
+}
+
+// What the release marks say, as one string — with switch 14 on, any type
+// change can move plays (a new single, an album that becomes an EP…)
+function _soSig(map) {
+  if (typeof ruCfg === 'undefined' || !ruCfg.singleOwn) return '';
+  let out = '';
+  for (const k in map) if (map[k]) out += k + '\u0001' + map[k].t + '\u0002';
+  return out;
 }
 
 // What the deluxe marks say, as one string — a change means plays may move
@@ -2965,19 +3125,25 @@ function setSingleRollup(level) {
      shareAlbums 11  albums share with each other       off | duets | all
      singleAll   12  songs count for their single from  off | modal | charts
                      any release
+     singleOwn   14  a single counts only its own song   false | true
+                     (+ its versions); the other songs on
+                     it move to their own single / album /
+                     EP (_soIndex). Switch 13 = versions,
+                     still its own later project.
    ('modal' = "page only", the word the singles switch has always used.) */
 const RU_CFG_KEY = 'dc_rollup_cfg';
 const RU_CFG_DEFAULTS = Object.freeze({
   eps: 'off', perSong: false, pick: 'most', early: 'count', deluxe: 'own',
   best: 'on', cert: 'follow', shareSingles: false, shareEps: false,
-  shareAlbums: 'off', singleAll: 'off'
+  shareAlbums: 'off', singleAll: 'off', singleOwn: false
 });
 const RU_CFG_CHOICES = Object.freeze({
   eps: ['off', 'modal', 'charts'], perSong: [false, true], pick: ['most', 'first'],
   early: ['count', 'from'], deluxe: ['own', 'all', 'new', 'merge'],
   best: ['on', 'from', 'off'], cert: ['follow', 'always', 'never'],
   shareSingles: [false, true], shareEps: [false, true],
-  shareAlbums: ['off', 'duets', 'all'], singleAll: ['off', 'modal', 'charts']
+  shareAlbums: ['off', 'duets', 'all'], singleAll: ['off', 'modal', 'charts'],
+  singleOwn: [false, true]
 });
 
 // A saved object → a full, valid one (unknown or bad values → default)
@@ -3017,7 +3183,10 @@ function _ruCfgSwap(patch) {
 }
 
 function _ruCfgApply(patch, save) {
-  const restamp = 'deluxe' in patch && ((patch.deluxe === 'new') !== (ruCfg.deluxe === 'new'));
+  // Two switches move plays between releases, so the plays are stamped
+  // again: the deluxe's "Only its new songs" and switch 14
+  const restamp = ('deluxe' in patch && ((patch.deluxe === 'new') !== (ruCfg.deluxe === 'new')))
+    || ('singleOwn' in patch && !!patch.singleOwn !== !!ruCfg.singleOwn);
   for (const k in patch) if (RU_CFG_CHOICES[k] && RU_CFG_CHOICES[k].includes(patch[k])) ruCfg[k] = patch[k];
   _ruCfgGen++;
   _rollupCache = null;
@@ -3028,7 +3197,7 @@ function _ruCfgApply(patch, save) {
     // Plaques / #1s the switch creates are not news (ntRollupSwitched)
     if (typeof ntRollupSwitched === 'function') setTimeout(ntRollupSwitched, 0);
   }
-  // "Only its new songs" moves plays from the deluxe to its album: re-stamp
+  // "Only its new songs" / switch 14 move plays between releases: re-stamp
   if (restamp && typeof allPlays !== 'undefined' && allPlays.length) {
     dcInvalidatePlayStamps();
     firstSeenMaps = null;
@@ -3392,9 +3561,35 @@ function _ruBuild() {
 
   // Songs count for their single from any release (switch 12)
   if (lvAll !== 'off') {
-    for (const [single, songs] of relSongs) {
+    /* With switch 14 on, a single takes only its title song and that song's
+       versions (remix, acoustic…) from other releases, wherever they are —
+       like Billboard. The other songs it carries were already moved off it
+       when the plays were stamped (_soIndex). A single whose name matches
+       none of its songs keeps the old way: every song on it. */
+    let baseIdx = null;   // base title → [ruSongKey]
+    if (ruCfg.singleOwn) {
+      baseIdx = new Map();
+      for (const sk of songAlbums.keys()) {
+        const b = soBaseTitle(sk.slice(0, sk.lastIndexOf('|||')));
+        if (!b) continue;
+        let l = baseIdx.get(b);
+        if (!l) baseIdx.set(b, l = []);
+        l.push(sk);
+      }
+    }
+    // Is the single's own credit among the song's credited artists?
+    const hasCredit = (sk, cr) => sk.slice(sk.lastIndexOf('|||') + 3).split(' & ').includes(cr);
+    for (const [single, own] of relSongs) {
       if (kind(single) !== 'single') continue;
       const ss = start(single);
+      let songs = own;
+      if (baseIdx) {
+        const bases = soSingleBases(single.slice(0, single.lastIndexOf('|||')));
+        const cr = credit(single).toLowerCase().trim();
+        const title = new Set();
+        for (const b of bases) for (const sk of (baseIdx.get(b) || [])) if (hasCredit(sk, cr)) title.add(sk);
+        if ([...own].some(sk => title.has(sk))) songs = title;
+      }
       for (const sk of songs) {
         for (const ak of songAlbums.get(sk).keys()) {
           if (ak !== single) add(ak, sk, single, lvAll, ss, 0, Infinity, 'song');
@@ -10165,6 +10360,11 @@ const RU_ROWS = [
     cur: () => rollupSingleAllLevel(),
     off: v => (v === 'charts' && releaseSeparation.single === 'with') ? 'rollup_needs_apart' : null,
     warn: { modal: 'ru_warn_single_all_modal', charts: 'ru_warn_single_all' } },
+  /* Switch 14 (2026-12-04): a single counts only its title song and that
+     song's versions; the other songs on it go to their own single / album /
+     EP (_soIndex). Works on the single's own plays, so no Apart needed. */
+  { key: 'singleOwn', label: 'ru_row_single_own', note: 'ru_row_single_own_note',
+    opts: [[false, 'ru_opt_off'], [true, 'ru_opt_on']], warn: { true: 'ru_warn_single_own' } },
   // Step 5: best-ofs (marked by hand) and compilations (Various Artists)
   { key: 'best', label: 'ru_row_best', note: 'ru_row_best_note',
     opts: [['on', 'ru_opt_yes'], ['from', 'ru_opt_best_from'], ['off', 'ru_opt_no']],
@@ -10192,13 +10392,13 @@ const RU_SINGLES_ROW = {
    reading got shorter. The order inside a chapter keeps "Albums share with
    each other" right under "Which album gets the plays" (user, 2026-11-30). */
 const RU_CHAPTERS = [
-  { id: 'feed',     rows: ['singles', 'eps', 'singleAll'] },
+  { id: 'feed',     rows: ['singles', 'eps', 'singleAll', 'singleOwn'] },
   { id: 'editions', rows: ['deluxe', 'best'] },
   { id: 'shared',   rows: ['perSong', 'pick', 'shareAlbums', 'shareSingles', 'shareEps'] },
   { id: 'dates',    rows: ['early', 'cert'] }
 ];
 const RU_ROW_EMOJI = {
-  singles: '🎵', eps: '💿', singleAll: '🎯', deluxe: '💎', best: '📀',
+  singles: '🎵', eps: '💿', singleAll: '🎯', singleOwn: '🎤', deluxe: '💎', best: '📀',
   perSong: '🧭', pick: '🥇', shareAlbums: '🤝', shareSingles: '🔗', shareEps: '🔁',
   early: '⏳', cert: '🏆'
 };
@@ -10263,10 +10463,11 @@ const RU_SETUPS = {
   before:    { roll: 'off',    sep: { single: 'with',  ep: 'with', deluxe: 'with' },  cfg: {} },
   billboard: { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'with' },
                cfg: { eps: 'modal', perSong: true, pick: 'first', early: 'count', deluxe: 'merge', best: 'from',
-                      cert: 'always', shareSingles: false, shareEps: false, shareAlbums: 'duets', singleAll: 'charts' } },
+                      cert: 'always', shareSingles: false, shareEps: false, shareAlbums: 'duets', singleAll: 'charts',
+                      singleOwn: true } },
   deluxe:    { roll: 'charts', sep: { single: 'apart', ep: 'with', deluxe: 'apart' }, cfg: { deluxe: 'new', perSong: true } },
   everything:{ roll: 'charts', sep: { single: 'apart', ep: 'apart', deluxe: 'apart' },
-               cfg: { eps: 'charts', perSong: true, deluxe: 'all', shareSingles: true, shareEps: true, shareAlbums: 'all', singleAll: 'charts' } },
+               cfg: { eps: 'charts', perSong: true, deluxe: 'all', shareSingles: true, shareEps: true, shareAlbums: 'all', singleAll: 'charts', singleOwn: true } },
   pageonly:  { roll: 'modal',  sep: { single: 'with',  ep: 'with', deluxe: 'with' },  cfg: { eps: 'modal', deluxe: 'all', singleAll: 'modal' } }
 };
 
@@ -10767,7 +10968,9 @@ function _ruWizDraw() {
   } else if (S.id === 'extras') {
     const rows = [['shareSingles', 'ru_row_share_singles', [[false, 'ru_opt_off'], [true, 'ru_opt_on']], 'singles'],
       ['shareEps', 'ru_row_share_eps', [[false, 'ru_opt_off'], [true, 'ru_opt_on']], 'eps'],
-      ['singleAll', 'ru_row_single_all', [['off', 'rollup_off'], ['modal', 'ru_opt_single_page'], ['charts', 'ru_opt_single_charts']], null]];
+      ['singleAll', 'ru_row_single_all', [['off', 'rollup_off'], ['modal', 'ru_opt_single_page'], ['charts', 'ru_opt_single_charts']], null],
+      // switch 14: a single counts only its own song (2026-12-04)
+      ['singleOwn', 'ru_row_single_own', [[false, 'ru_opt_off'], [true, 'ru_opt_on']], null]];
     html += `<div class="ru-wiz-rows">${rows.map(([k, lk, opts, need]) => {
       const blocked = need && st[need] === 'off';
       return `<div class="ru-wiz-row${blocked ? ' is-off' : ''}"><span>${esc(t(lk))}${blocked ? `<small>${esc(t('ru_wiz_needs_' + need))}</small>` : ''}</span>${blocked ? '' : seg(k, opts, st[k], bb[k])}</div>`;
@@ -10854,6 +11057,7 @@ function _ruWizSumText(s) {
     if (st.shareSingles) on.push(t('ru_row_share_singles'));
     if (st.shareEps) on.push(t('ru_row_share_eps'));
     if (st.singleAll !== 'off') on.push(t('ru_row_single_all') + ' (' + t(st.singleAll === 'charts' ? 'ru_opt_single_charts' : 'ru_opt_single_page') + ')');
+    if (st.singleOwn) on.push(t('ru_row_single_own'));
     return on.length ? on.join(' · ') : t('ru_wiz_none');
   }
   const cur = s.get ? s.get(st) : st[s.id];

@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "A single can count only its own song":
+    ["Un sencillo puede contar solo su propia canción",
+     "Nuevo interruptor en Ajustes → Lanzamientos → Conteo de álbumes: “Un sencillo cuenta solo su propia canción”. Como en Billboard, un sencillo cuenta entonces su canción principal y las versiones remix, acústicas, en vivo y aceleradas de esa canción. Las otras canciones que vienen en un sencillo, como un sencillo anterior, cuentan para su propio sencillo, o para el álbum o EP que las tiene. Está apagado hasta que lo enciendas."],
   "The Charts Guide shows how the soundtrack slideshows work":
     ["La Guía de Charts muestra cómo funcionan las presentaciones de tu banda sonora",
      "La lección Tu Banda Sonora de la Guía de Charts ahora explica las presentaciones paso a paso, con imágenes nuevas: reproducir la semana pasada o ayer (la semana se reproduce como una cuenta atrás hasta tu #1), los botones de velocidad y sonido, elegir y ordenar tus diapositivas en Compartir, ponerle nombre a tu banda sonora, crear un vídeo y compartirlo, añadir la música en Instagram, guardar cada diapositiva como su propio vídeo o imagen y mandar un enlace a tus amigos. Vienen con tres retos nuevos."],
