@@ -2433,6 +2433,603 @@
     return S;
   }
 
+  /* ════════════════════════════════════════════════════════════════════
+     CHART COUNTDOWN (2026-12-04, the user's ask; approved prototype:
+     claude.ai/artifact/W3JmekVyfLFca1fEdzCMep, plan in COUNTDOWN-PLAN.md)
+     A weekly or monthly chart played as a countdown: last place → #1, each
+     place on its own screen with its song playing and its chart run told as
+     it stood that week / month. Its own show next to the week's soundtrack,
+     run by the same player (SFP.kind 'cd').
+     Every rank, move, run and Bubbling Under spot comes from the same
+     history the Weekly / Monthly charts rank from (_crFull, buFullRun in
+     app.js), so the show can never disagree with the chart. It follows the
+     user's own chart size; the options only say how many of those places get
+     a screen of their own (the rest roll by on one screen).
+     ════════════════════════════════════════════════════════════════════ */
+  const CD_OPTS_KEY = 'dc_cd_opts';
+  const CD_SPEEDS = [5, 8, 15];          // Short / Normal / Long: seconds on each place
+  const CD_TOPS = [5, 10, 20, 40];       // "places with their own screen" offered below the chart size
+  // the saved choices: places per period type (0 = the whole chart), speed, the two extra screens
+  function cdOpts() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(CD_OPTS_KEY) || '{}') || {}; } catch (e) { o = {}; }
+    return { top: o.top || {}, spd: CD_SPEEDS.includes(o.spd) ? o.spd : 8, off: o.off !== false, bu: o.bu !== false, seen: !!o.seen };
+  }
+  function cdSaveOpts(o) { try { localStorage.setItem(CD_OPTS_KEY, JSON.stringify(o)); } catch (e) {} }
+  // places with their own screen for this chart: the saved pick, never more
+  // than the chart has; nothing saved = the whole chart up to 20, else 20
+  function cdTopFor(o, per, size) {
+    const v = o.top[per];
+    const n = v == null ? (size <= 20 ? 0 : 20) : +v;
+    return n && n < size ? n : 0;
+  }
+  // a period key n periods back (weeks: YYYY-MM-DD of the first day; months: YYYY-MM)
+  function cdBack(per, k, n) {
+    if (per === 'week') return wkKeyBack(ymd(k), n);
+    const [y, m] = k.split('-').map(Number), d = new Date(y, m - 1 - n, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  // the date a period key starts on
+  const cdDate = (per, k) => per === 'week' ? ymd(k) : (() => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1); })();
+
+  // The facts of one chart. Words are made later (cdBuildSlides), so a
+  // language switch only redraws. null = no chart for that period.
+  function cdBuildData() {
+    if (typeof _crFull !== 'function' || !SFP) return null;
+    const per = SFP.per, cur = SFP.start;
+    const full = _crFull(per);
+    if (!full || !full.periodMap || !full.periodMap[cur]) return null;
+    const size = crSizeForType('songs', per);
+    const prevK = cdBack(per, cur, 1), src = full.result.songs || {};
+    const pmCur = full.periodMap[cur].songs || {}, pmPrev = (full.periodMap[prevK] || {}).songs || {};
+    const nameOf = (k, d) => ({ title: (d && d._title) || (pmCur[k] && pmCur[k]._title) || String(k).split('|||')[0], artist: (d && d._artist) || (pmCur[k] && pmCur[k]._artist) || '' });
+    // how many periods lie between two keys (a ≤ b), counted on the calendar
+    const steps = (a, b) => { let n = 0, k = b; while (k > a && n < 600) { k = cdBack(per, k, 1); n++; } return n; };
+    const no1At = new Map();   // period key → the song at #1 then (the drumroll's "before this week")
+
+    // one song's story up to `at` (cur for songs on the chart, prevK for the ones that left)
+    const fact = (k, E, i, on) => {
+      const d = src[k], e = E[i], p = i > 0 ? E[i - 1] : null, nm = nameOf(k, d);
+      let peak = Infinity, peakKey = null, at1 = 0, prevPeak = Infinity, worst = 0;
+      for (let j = 0; j <= i; j++) {
+        const r = E[j].rank;
+        if (r < peak) { peak = r; peakKey = E[j].periodKey; }
+        if (r === 1) at1++;
+        if (j < i) { if (r < prevPeak) prevPeak = r; if (r > worst) worst = r; }
+      }
+      // weeks / months in a row at #1, ending now (calendar-consecutive)
+      let at1Run = 0;
+      for (let j = i, want = e.periodKey; j >= 0 && E[j].periodKey === want && E[j].rank === 1; j--, want = cdBack(per, want, 1)) at1Run++;
+      const pr = on && p && p.periodKey === prevK ? p.rank : null;
+      const mv = !on ? null : !p ? 'new' : pr ? pr - e.rank : 're';
+      // the last 14 periods (its run line), a dash where it was off the chart
+      const byKey = new Map(); for (let j = Math.max(0, i - 14); j <= i; j++) byKey.set(E[j].periodKey, E[j].rank);
+      let run = []; for (let n = 13; n >= 0; n--) { const kk = cdBack(per, e.periodKey, n); run.push({ k: kk, r: byKey.get(kk) || null }); }
+      const firstOn = run.findIndex(x => x.r); run = run.slice(Math.max(0, firstOn - 1));
+      return {
+        k, title: nm.title, artist: nm.artist, album: '', r: e.rank, pr, mv, woc: i + 1,
+        debutKey: E[0].periodKey, debutRank: E[0].rank, peak, peakKey, prevPeak, at1, at1Run,
+        gap: mv === 're' ? steps(p.periodKey, cur) - 1 : 0,
+        newPeak: on && i > 0 && e.rank < prevPeak, lowest: on && i >= 2 && e.rank > worst,
+        plays: on ? e.plays : 0, lastPlays: pmPrev[k] ? pmPrev[k].count : 0, run,
+      };
+    };
+    const list = [], left = [];
+    for (const k in src) {
+      const E = src[k].entries;
+      for (const x of E) if (x.rank === 1) no1At.set(x.periodKey, k);
+      let i = E.length - 1; while (i >= 0 && E[i].periodKey > cur) i--;
+      if (i < 0) continue;
+      if (E[i].periodKey === cur) list.push(fact(k, E, i, true));
+      else if (E[i].periodKey === prevK) { const x = fact(k, E, i, false); x.lastRank = E[i].rank; left.push(x); }   // Off the Chart
+    }
+    if (!list.length) return null;
+    list.sort((a, b) => a.r - b.r); left.sort((a, b) => a.lastRank - b.lastRank);
+
+    // the week's honours (#1 is left out of the climb: its own screen tells that)
+    const climber = list.filter(x => typeof x.mv === 'number' && x.mv >= 2 && x.r > 1).sort((a, b) => b.mv - a.mv || a.r - b.r)[0] || null;
+    const faller = list.filter(x => typeof x.mv === 'number' && x.mv <= -2).sort((a, b) => a.mv - b.mv || a.r - b.r)[0] || null;
+    const topNew = list.filter(x => x.mv === 'new').sort((a, b) => a.r - b.r)[0] || null;
+    const longest = list.slice().sort((a, b) => b.woc - a.woc || a.r - b.r)[0];
+    // songs per artist on this chart ("one of 3 … songs"); "A & B" counts for both
+    const byArtist = new Map();
+    list.forEach(x => { x.credits = typeof splitArtists === 'function' ? splitArtists(x.artist) : [x.artist]; x.credits.forEach(a => byArtist.set(a, (byArtist.get(a) || 0) + 1)); });
+    list.forEach(x => { let best = null; x.credits.forEach(a => { const n = byArtist.get(a); if (n >= 2 && (!best || n > best[1])) best = [a, n]; }); x.sameArtist = best; });
+
+    // Bubbling Under: Weekly only, as on the site, read from the site's own
+    // Bubbling Under history (same zone, same sizes, same tie rules). The run
+    // is built for the chart on show, so it only counts when its size is this one.
+    let bu = null;
+    if (per === 'week' && typeof buFullRun === 'function' && typeof chartSizeSongs !== 'undefined' && chartSizeSongs === size) {
+      try { bu = cdBubbling(buFullRun(), src, cur, prevK, list, pmCur); } catch (e) { bu = null; }
+    }
+    // the ones that came up out of Bubbling Under ("where it was #24 last week")
+    if (bu && bu.prevRanks) list.forEach(x => { const r = bu.prevRanks.get(x.k); if (r) x.fromBu = r; });
+
+    // ones to watch: the strongest new songs below the top 3, then the Surging one
+    const surging = bu && bu.surging;
+    const watch = list.filter(x => x.mv === 'new' && x.r > 3).sort((a, b) => b.plays - a.plays || a.r - b.r).slice(0, surging ? 2 : 3);
+    if (surging) watch.push(surging);
+
+    // the last few #1s before this one (no repeats in a row)
+    const pastNo1 = [];
+    for (let n = 1; n <= 104 && pastNo1.length < 3; n++) {
+      const kk = cdBack(per, cur, n), s = no1At.get(kk);
+      if (!s || (pastNo1.length && pastNo1[pastNo1.length - 1].k === s)) continue;
+      const nm = nameOf(s, src[s]); pastNo1.push({ k: s, key: kk, title: nm.title, artist: nm.artist });
+    }
+    let total = 0, prevTotal = 0;
+    for (const k in pmCur) total += pmCur[k].count;
+    for (const k in pmPrev) prevTotal += pmPrev[k].count;
+
+    const D = {
+      cd: true, id: 'cd', per, key: cur, prevK, size, list, left, bu, climber, faller, topNew, longest, watch, pastNo1,
+      total, prevTotal, newCount: list.filter(x => x.mv === 'new').length, reCount: list.filter(x => x.mv === 're').length,
+      // what the player reads: the music's fallback song and the covers to fetch
+      topSongs: list.map(x => [x.title, x.artist, x.plays, '']), allSongs: list.map(x => ({ title: x.title, artist: x.artist, album: '' })),
+      film: { title: '' }, label: '',
+    };
+    return cdWords(D);
+  }
+  // the show's name and the period, in the language that is on
+  function cdWords(D) {
+    const d = cdDate(D.per, D.key);
+    D.label = D.per === 'week' ? t('sf_lbl_week', { d: dateYear(d) }) : cap(monthLong(d.getMonth())) + ' ' + d.getFullYear();
+    D.film.title = t('cd_title_' + D.per);
+    return D;
+  }
+  // Bubbling Under, the site's way (renderBubblingUnder in app.js): the zone
+  // under the chart, how many plays each song is from getting in, and the
+  // same story tags (Fresh, Trending, Persistent, Resurgence, Resurgent,
+  // Clinging, Fallen, Fading, Surging, Freefall, Revolving).
+  function cdBubbling(bf, src, cur, prevK, list, pmCur) {
+    const zone = (bf.buPeriodMap[cur] || {}).songs || [];
+    const prevZone = (bf.buPeriodMap[prevK] || {}).songs || [];
+    const prevRanks = new Map(prevZone.map(x => [x.key, x.buRank]));
+    const prevPlays = new Map(prevZone.map(x => [x.key, x.plays]));
+    const size = list.length, lowest = list[list.length - 1].plays;
+    const chartAt = (k, pk) => { const d = src[k]; return d ? d.entries.find(e => e.periodKey === pk) : null; };
+    const items = zone.map(z => {
+      const E = ((bf.result.songs || {})[z.key] || { entries: [] }).entries.filter(e => e.periodKey <= cur);
+      const has = new Set(E.map(e => e.periodKey));
+      const totalWeeks = E.length;
+      // the current stretch in Bubbling Under: where it started, and whether it came from the chart
+      let start = cur; while (has.has(cdBack('week', start, 1))) start = cdBack('week', start, 1);
+      const fromChart = !!chartAt(z.key, cdBack('week', start, 1));
+      let runs = 0; for (const e of E) if (!has.has(cdBack('week', e.periodKey, 1))) runs++;
+      const d = src[z.key], ever = !!(d && d.entries.some(e => e.periodKey < cur));
+      const onLast = chartAt(z.key, prevK), wasBu = prevRanks.has(z.key);
+      const pm = pmCur[z.key] || {};
+      return {
+        k: z.key, title: pm._title || z.displayName || String(z.key).split('|||')[0], artist: pm._artist || '', album: '',
+        buRank: size + z.buRank, plays: z.plays, away: Math.max(0, lowest - z.plays),
+        weeks: totalWeeks, ever, onLast: !!onLast, lastRank: onLast ? onLast.rank : null, wasBu, fromChart, runs,
+        delta: wasBu ? z.plays - prevPlays.get(z.key) : null,
+      };
+    });
+    // Surging / Freefall: the biggest gain / drop among songs that were down here last week too (more than 1 play)
+    let surging = null, freefall = null;
+    items.forEach(x => {
+      if (x.delta == null) return;
+      if (x.delta > 1 && (!surging || x.delta > surging.delta)) surging = x;
+      if (-x.delta > 1 && (!freefall || -x.delta > -freefall.delta)) freefall = x;
+    });
+    items.forEach(x => {
+      // the one tag shown, most telling first; same rules as the site's words
+      const persistent = !x.ever && x.weeks >= 5;
+      x.tag = x === surging ? ['surging', { n: x.delta }]
+        : x.onLast && x.lastRank <= 3 ? ['fallen', { n: x.lastRank }]
+        : x.onLast ? ['fading', {}]
+        : x.ever && x.wasBu && x.fromChart ? ['clinging', {}]
+        : x.ever && x.wasBu ? ['resurgent', {}]
+        : x.ever ? ['resurgence', {}]
+        : persistent ? ['persistent', { n: x.weeks }]
+        : x.weeks === 1 ? ['debut', {}]
+        : x.wasBu ? ['trending', {}]
+        : x === freefall ? ['freefall', { n: -x.delta }]
+        : x.runs >= 3 ? ['yoyo', { n: x.runs }] : null;
+    });
+    return { list: items, surging, prevRanks: new Map(prevZone.map(x => [x.key, size + x.buRank])), size: typeof buSizeOf === 'function' ? buSizeOf('songs') : items.length };
+  }
+  function cdWantPics(D) {
+    D.list.forEach(x => wantPic(picKey('s', x.title, x.artist)));
+    D.left.slice(0, 6).forEach(x => wantPic(picKey('s', x.title, x.artist)));
+    if (D.bu) D.bu.list.slice(0, 6).forEach(x => wantPic(picKey('s', x.title, x.artist)));
+    D.pastNo1.forEach(x => wantPic(picKey('s', x.title, x.artist)));
+  }
+
+  // A song's own screen: its cover, huge and blurred, behind everything. Made
+  // once per picture on a tiny canvas and stretched (that stretch is the blur,
+  // so it costs nothing per frame, phones included), then darkened toward the
+  // bottom so the words always read. Data / list screens keep the colour fades.
+  const _blur = new Map();   // pic key → { im, c }
+  function coverBg(g, key, t) {
+    const im = picOf(key);
+    let e = _blur.get(key);
+    if (!e || e.im !== im) {
+      const c = document.createElement('canvas'); c.width = 36; c.height = 64;
+      const b = c.getContext('2d'), iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, m = Math.min(iw, ih);
+      try { if ('filter' in b) b.filter = 'blur(2px) saturate(1.35)'; } catch (er) {}
+      b.drawImage(im, (iw - m) / 2, (ih - m) / 2, m, m, -14, 0, 64, 64);
+      e = { im, c }; _blur.set(key, e);
+    }
+    const z = RM ? 1.06 : 1.06 + 0.03 * Math.sin(t * 0.25);   // a very slow breathing zoom
+    g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.translate(W / 2, H / 2); g.scale(z, z); g.drawImage(e.c, -W / 2, -H / 2, W, H); g.restore();
+    const sh = g.createLinearGradient(0, 0, 0, H);
+    sh.addColorStop(0, 'rgba(0,0,0,.3)'); sh.addColorStop(0.45, 'rgba(0,0,0,.45)'); sh.addColorStop(1, 'rgba(0,0,0,.74)');
+    g.fillStyle = sh; g.fillRect(0, 0, W, H);
+  }
+  // a move as text for the honours ("▲ 5 to #14")
+  const cdMoveTxt = x => (x.mv > 0 ? '▲ ' : '▼ ') + Math.abs(x.mv) + ' · #' + x.r;
+  // a song's chart run as a line: place over time, #1 on top, gaps off the chart
+  function cdRunLine(g, x, tt, X, Y, Wd, Ht, D, a) {
+    const pts = x.run, n = pts.length, size = Math.max(2, D.size);
+    const sx = i => X + (n === 1 ? Wd / 2 : i * Wd / (n - 1)), sy = r => Y + (Math.min(r, size) - 1) / (size - 1) * Ht;
+    g.save(); g.globalAlpha *= a;
+    g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2;
+    [...new Set([1, Math.ceil(size / 2), size])].forEach(r => { g.beginPath(); g.moveTo(X, sy(r)); g.lineTo(X + Wd, sy(r)); g.stroke(); T(g, '#' + r, X - 16, sy(r) + 9, { size: 24, f: F.m, w: 600, align: 'right', c: 'rgba(255,255,255,.5)' }); });
+    const k = RM ? n : Math.min(n, 1 + (n - 1) * clamp((tt - 1.4) / 1.4));
+    g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); let pen = false;
+    for (let i = 0; i < Math.ceil(k); i++) { const r = pts[i].r; if (!r) { pen = false; continue; } pen ? g.lineTo(sx(i), sy(r)) : g.moveTo(sx(i), sy(r)); pen = true; }
+    g.stroke();
+    const firstPeak = pts.findIndex(p => p.r === x.peak);
+    for (let i = 0; i < Math.ceil(k); i++) {
+      const r = pts[i].r;
+      if (!r) { g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(sx(i) - 6, Y + Ht + 26, 12, 4); continue; }
+      const last = i === n - 1, pk = i === firstPeak && !last;
+      g.fillStyle = last ? '#ffbb33' : pk ? '#9be15d' : '#fff'; g.beginPath(); g.arc(sx(i), sy(r), last ? 16 : 9, 0, 7); g.fill();
+      if (last || pk) T(g, '#' + r, sx(i), sy(r) - 26, { size: 30, f: F.m, w: 800, align: 'center', c: last ? '#ffbb33' : '#9be15d' });
+    }
+    const lab = kk => D.per === 'week' ? dayMonth(ymd(kk)) : cap(monthShort(cdDate('month', kk).getMonth()));
+    T(g, lab(pts[0].k), X, Y + Ht + 70, { size: 26, f: F.m, w: 500, c: 'rgba(255,255,255,.6)' });
+    if (n > 1) T(g, lab(pts[n - 1].k), X + Wd, Y + Ht + 70, { size: 26, f: F.m, w: 500, align: 'right', c: 'rgba(255,255,255,.6)' });
+    g.restore();
+  }
+  // one of the four numbers under a song (plays, last week, best, weeks)
+  function cdChip(g, lab, val, x, y, w, a, gold) {
+    g.save(); g.globalAlpha *= a; g.fillStyle = 'rgba(0,0,0,.3)'; rr(g, x, y, w, 128, 22); g.fill(); g.restore();
+    T(g, val, x + 24, y + 66, { size: 46, w: 800, f: F.m, a, c: gold ? '#ffbb33' : '#fff', maxW: w - 30, lines: 1 });
+    T(g, lab, x + 24, y + 106, { size: 22, w: 600, f: F.s, a, c: 'rgba(255,255,255,.62)', maxW: w - 30, lines: 1 });
+  }
+  const cdPal = r => r === 1 ? PALS[3] : r <= 5 ? PALS[6] : r <= 10 ? PALS[4] : r <= 20 ? PALS[1] : PALS[0];
+
+  // The screens, last place to first. Options come from cdOpts (the ⚙ sheet).
+  function cdBuildSlides(D) {
+    const o = cdOpts(), per = D.per, list = D.list, S = [];
+    const top = cdTopFor(o, per, list.length) || list.length, secs = o.spd;
+    // a word for this period type: key_week / key_month
+    const w = (k, v) => t(k + '_' + per, v);
+    const add = (id, name, dur, song, draw, x = {}) => S.push({ id, name, dur, song: song || null, quiet: !!x.quiet,
+      draw: (g, tt) => { draw(g, tt); vignette(g); grain(g, tt); stamp(g); } });
+    const songOf = x => x ? [x.title, x.artist, x.album || ''] : null;
+    const kick = (g, s, a) => T(g, String(s).toUpperCase(), 90, 250, { size: 30, w: 600, f: F.m, c: 'rgba(255,255,255,.78)', a, ls: '5px', maxW: 900, lines: 1 });
+    const unitN = (n) => t(n === 1 ? 'cd_units_one_' + per : 'cd_units_' + per, { n: fmt(n) });
+
+    // Opening: the week in numbers
+    const pct = D.prevTotal ? Math.round((D.total / D.prevTotal - 1) * 100) : null;
+    const playsLine = pct == null ? w('cd_open_first') : pct > 0 ? w('cd_open_up', { n: fmt(pct) }) : pct < 0 ? w('cd_open_down', { n: fmt(-pct) }) : w('cd_open_same');
+    add('open', t('cd_n_open'), 7, songOf(D.topNew || list[1] || list[0]), (g, tt) => {
+      bg(g, tt, PALS[0]);
+      kick(g, t('cd_kicker_' + per, { n: fmt(list.length) }), ap(tt, 0.1));
+      const y1 = T(g, D.film.title, 90, 480, { size: 120, w: 800, a: ap(tt, 0.2), maxW: 900 });
+      T(g, D.label, 90, y1 + 70, { size: 54, w: 500, f: F.s, a: ap(tt, 0.5), c: '#c9b8ff', maxW: 900, lines: 1 });
+      T(g, fmt(D.total), 90, 1010, { size: fit(g, fmt(D.total), 190, 900, 800, F.m), w: 800, f: F.m, a: ap(tt, 0.8) });
+      T(g, playsLine, 90, 1090, { size: 40, w: 500, f: F.s, a: ap(tt, 1), c: 'rgba(255,255,255,.82)', maxW: 900 });
+      const cells = [[list.length, t('cd_cell_songs')], [D.newCount, t('cd_cell_new')], [D.reCount, t('cd_cell_re')], [D.left.length, t('cd_cell_off')]];
+      cells.forEach(([v, l], i) => {
+        const a = ap(tt, 1.3 + i * 0.15), x = 90 + (i % 2) * 460, y = 1220 + Math.floor(i / 2) * 200;
+        g.save(); g.globalAlpha *= a; g.fillStyle = 'rgba(255,255,255,.08)'; rr(g, x, y, 440, 170, 26); g.fill(); g.restore();
+        T(g, fmt(v), x + 34, y + 96, { size: 80, w: 800, f: F.m, a, c: i === 1 ? '#ffbb33' : '#fff' });
+        T(g, l, x + 34, y + 142, { size: 30, w: 500, f: F.s, a, c: 'rgba(255,255,255,.72)', maxW: 380, lines: 1 });
+      });
+      T(g, t('cd_counting', { n: list.length }), 90, 1700, { size: 44, w: 700, a: ap(tt, 2.2), c: '#ffbb33' });
+    });
+
+    // Off the Chart: last week's / month's chart songs that are gone now
+    if (o.off && D.left.length) add('off', t('sec_off_chart'), 7, songOf(D.left[0]), (g, tt) => {
+      bg(g, tt, PALS[2]);
+      kick(g, D.left.length === 1 ? t('cd_off_kicker_one') : t('cd_off_kicker', { n: fmt(D.left.length) }), ap(tt, 0.1));
+      T(g, t('sec_off_chart'), 90, 400, { size: 120, w: 800, a: ap(tt, 0.2), maxW: 900, lines: 1 });
+      D.left.slice(0, 6).forEach((x, i) => {
+        const a = ap(tt, 0.7 + i * 0.25), y = 520 + i * 190;
+        g.save(); g.translate((1 - a) * -80, 0);
+        cover(g, picKey('s', x.title, x.artist), 90, y, 140, { a });
+        T(g, x.title, 260, y + 56, { size: 44, w: 700, a, maxW: 520, lines: 1 });
+        T(g, x.artist, 260, y + 104, { size: 30, w: 400, f: F.s, a, c: 'rgba(255,255,255,.72)', maxW: 400, lines: 1 });
+        T(g, t('cd_was', { n: x.lastRank }), 990, y + 56, { size: 32, w: 700, f: F.m, a, align: 'right' });
+        T(g, t(x.woc === 1 ? 'cd_off_meta_one_' + per : 'cd_off_meta_' + per, { n: fmt(x.woc), p: x.peak }), 990, y + 102, { size: 24, w: 500, f: F.m, a, align: 'right', c: 'rgba(255,255,255,.62)', maxW: 320, lines: 1 });
+        g.restore();
+      });
+      if (D.left.length > 6) T(g, t('cd_more', { n: fmt(D.left.length - 6) }), 90, 1700, { size: 34, w: 500, f: F.s, a: ap(tt, 2.4), c: 'rgba(255,255,255,.72)' });
+    });
+
+    // Bubbling Under (Weekly only, as on the site), under its own name and tags
+    const B = D.bu;
+    if (o.bu && B && B.list.length) {
+      const hot = B.surging || B.list[0];
+      add('bu', t('cd_bu_title'), 9, songOf(hot), (g, tt) => {
+        bg(g, tt, PALS[5]);
+        kick(g, t('sec_bubbling_under', { n: list.length }), ap(tt, 0.1));
+        T(g, t('cd_bu_title'), 90, 400, { size: fit(g, t('cd_bu_title'), 120, 900), w: 800, a: ap(tt, 0.2) });
+        T(g, t('cd_bu_sub'), 90, 470, { size: 38, w: 400, f: F.s, a: ap(tt, 0.35), c: 'rgba(255,255,255,.82)', maxW: 900, lines: 1 });
+        B.list.slice(0, 6).forEach((x, i) => {
+          const a = ap(tt, 0.7 + i * 0.25), y = 560 + i * 190, on = x === B.surging;
+          if (on) { g.save(); g.globalAlpha *= a; g.fillStyle = 'rgba(155,225,93,.16)'; rr(g, 70, y - 18, 940, 176, 26); g.fill(); g.strokeStyle = '#9be15d'; g.lineWidth = 3; g.stroke(); g.restore(); }
+          T(g, '#' + x.buRank, 90, y + 84, { size: 42, w: 800, f: F.m, a, c: 'rgba(255,255,255,.78)' });
+          cover(g, picKey('s', x.title, x.artist), 230, y, 140, { a });
+          T(g, x.title, 395, y + 44, { size: 40, w: 700, a, maxW: 400, lines: 1 });
+          T(g, x.artist, 395, y + 88, { size: 28, w: 400, f: F.s, a, c: 'rgba(255,255,255,.72)', maxW: 400, lines: 1 });
+          if (x.tag) T(g, t('bu_badge_' + x.tag[0]) + '  ·  ' + t('bu_badge_' + x.tag[0] + '_title', x.tag[1]), 395, y + 126, { size: 22, w: 600, f: F.s, a, c: on ? '#9be15d' : '#ffd98a', maxW: 595, lh: 1.2, lines: 2 });
+          T(g, x.away ? t(x.away === 1 ? 'bu_away_short_one' : 'bu_away_short_other', { n: fmt(x.away) }) : t('bu_level_short', { n: list.length }), 990, y + 50, { size: 34, w: 800, f: F.m, a, align: 'right' });
+          if (x.away) T(g, t('cd_bu_from', { n: list.length }), 990, y + 86, { size: 22, w: 500, f: F.m, a, align: 'right', c: 'rgba(255,255,255,.58)' });
+        });
+        if (B.list.length > 6) T(g, t('cd_bu_more', { n: fmt(B.list.length - 6) }), 90, 1700, { size: 34, w: 500, f: F.s, a: ap(tt, 2.4), c: 'rgba(255,255,255,.72)' });
+      });
+    }
+
+    // The places below the pick, together on one rolling screen
+    if (top < list.length) {
+      const rest = list.slice(top).reverse(), d = Math.max(6, Math.min(16, rest.length * 0.35));
+      add('rest', t('cd_n_rest'), d, songOf(list[top]), (g, tt) => {
+        bg(g, tt, PALS[0]);
+        kick(g, t('cd_rest_kicker', { a: list.length, b: top + 1 }), ap(tt, 0.1));
+        T(g, t('cd_n_rest'), 90, 380, { size: fit(g, t('cd_n_rest'), 100, 900), w: 800, a: ap(tt, 0.2) });
+        const rowH = 118, top0 = 450, view = 1250, sc = Math.max(0, rest.length * rowH - view) * (RM ? 1 : clamp((tt - 1) / (d - 2)));
+        g.save(); g.beginPath(); g.rect(0, top0, W, view); g.clip();
+        rest.forEach((x, i) => {
+          const y = top0 + i * rowH - sc; if (y < top0 - rowH || y > top0 + view) return;
+          T(g, String(x.r), 170, y + 70, { size: 46, w: 800, f: F.m, align: 'right' });
+          moveBadge(g, x.mv, 195, y + 36, 40);
+          cover(g, picKey('s', x.title, x.artist), 350, y + 10, 96, { shadow: false });
+          T(g, x.title, 470, y + 52, { size: 36, w: 700, maxW: 520, lines: 1 });
+          T(g, x.artist, 470, y + 92, { size: 26, w: 400, f: F.s, c: 'rgba(255,255,255,.66)', maxW: 520, lines: 1 });
+        });
+        g.restore();
+      });
+    }
+
+    // One screen per place, last to first, with a short break before the top 10 and the top 5
+    const used = new Set();
+    const facts = [['cd_f_climb', D.climber], ['cd_f_new', D.topNew], ['cd_f_fall', D.faller], ['cd_f_long', D.longest]];
+    for (let i = top - 1; i >= 1; i--) {
+      const x = list[i];
+      if ((i === 9 && top > 12) || (i === 4 && top > 6)) {
+        const n = i + 1, f = facts.find(([l, y]) => y && y.r > n && !used.has(l)) || null;
+        if (f) used.add(f[0]);
+        add('brk' + n, t('cd_n_break', { n }), 4.5, null, (g, tt) => {
+          bg(g, tt, cdPal(n));
+          T(g, t('cd_into').toUpperCase(), 90, 700, { size: 46, w: 800, f: F.m, a: ap(tt, 0.1), c: 'rgba(255,255,255,.78)', ls: '4px' });
+          T(g, t('cd_top', { n }), 80, 960, { size: fit(g, t('cd_top', { n }), 300, 920), w: 800, a: ap(tt, 0.2) });
+          if (f) {
+            const a = ap(tt, 0.9), y = f[1];
+            T(g, t(f[0]), 90, 1180, { size: 36, w: 700, f: F.m, a, c: '#ffbb33', maxW: 900, lines: 1 });
+            cover(g, picKey('s', y.title, y.artist), 90, 1230, 180, { a });
+            T(g, y.title, 300, 1300, { size: 48, w: 700, a, maxW: 690, lines: 1 });
+            T(g, cdHead(y, per) + ' · ' + y.artist, 300, 1360, { size: 32, w: 400, f: F.s, a, c: 'rgba(255,255,255,.78)', maxW: 690, lines: 1 });
+          }
+        });
+      }
+      const k = picKey('s', x.title, x.artist), lines = cdLines(D, x), head = cdHead(x, per);
+      add('p' + x.r, '#' + x.r + ' · ' + x.title, secs, songOf(x), (g, tt) => {
+        coverBg(g, k, tt);
+        T(g, '#' + x.r, 70, 470, { size: x.r >= 100 ? 220 : 280, w: 800, a: ap(tt, 0, 0.4) });
+        moveBadge(g, x.mv, 640, 250, 64);
+        cover(g, k, 640 + (1 - ap(tt, 0.15, 0.6)) * 300, 340, 360, { a: ap(tt, 0.15, 0.6) });
+        const y1 = T(g, x.title, 90, 840, { size: fit(g, x.title, 92, 900), w: 800, a: ap(tt, 0.35), maxW: 900, lines: 2 });
+        const y2 = T(g, x.artist, 90, y1 + 30, { size: 44, w: 400, f: F.s, a: ap(tt, 0.45), c: 'rgba(255,255,255,.82)', maxW: 900, lines: 1 });
+        let y = T(g, head, 90, y2 + 70, { size: 56, w: 800, a: ap(tt, 0.6), c: x.mv === 'new' || x.newPeak ? '#ffbb33' : '#fff', maxW: 900, lines: 1 });
+        // the story lines: each starts a line's height under the last (T returns just under a line)
+        lines.forEach((l, j) => { y = T(g, l, 90, y + (j ? 38 : 58), { size: 36, w: 400, f: F.s, a: ap(tt, 0.8 + j * 0.25), c: 'rgba(255,255,255,.88)', maxW: 900, lh: 1.25, lines: 3 }); });
+        const cw = (900 - 3 * 16) / 4, cy = Math.max(y + 20, 1300);
+        [[t('cd_c_plays'), fmt(x.plays)], [w('cd_c_last'), x.pr ? '#' + x.pr : '–'], [t('cd_c_best'), '#' + x.peak], [w('cd_c_units'), fmt(x.woc)]]
+          .forEach(([l, v], j) => cdChip(g, l, v, 90 + j * (cw + 16), cy, cw, ap(tt, 1 + j * 0.1), j === 2 && x.newPeak));
+        if (x.woc > 1 && cy < 1500) cdRunLine(g, x, tt, 150, cy + 210, 830, Math.min(240, 1700 - cy - 290), D, ap(tt, 1.3));
+        else if (x.woc === 1) T(g, t('cd_run_starts'), 90, cy + 220, { size: 38, w: 700, a: ap(tt, 1.4), c: '#ffbb33', maxW: 900, lines: 1 });
+      });
+    }
+
+    // Drumroll, with the music turned down
+    add('drum', t('cd_n_drum'), 4.5, null, (g, tt) => {
+      bg(g, tt, PALS[3]);
+      T(g, w('cd_drum_1'), 90, 640, { size: 80, w: 700, a: ap(tt, 0.1), maxW: 900, lines: 1 });
+      T(g, t('cd_drum_2'), 90, 740, { size: 80, w: 700, a: ap(tt, 0.4), maxW: 900, lines: 1 });
+      if (D.pastNo1.length) T(g, w('cd_before').toUpperCase(), 90, 1000, { size: 28, w: 700, f: F.m, a: ap(tt, 0.9), c: 'rgba(255,255,255,.62)', ls: '4px' });
+      D.pastNo1.forEach((p, i) => {
+        const a = ap(tt, 1.1 + i * 0.25), y = 1060 + i * 150;
+        cover(g, picKey('s', p.title, p.artist), 90, y, 110, { a });
+        T(g, p.title, 230, y + 50, { size: 40, w: 700, a, maxW: 740, lines: 1 });
+        const when = per === 'week' ? dayMonth(ymd(p.key)) : cap(monthShort(cdDate('month', p.key).getMonth()));
+        T(g, when + ' · ' + p.artist, 230, y + 94, { size: 28, w: 400, f: F.s, a, c: 'rgba(255,255,255,.66)', maxW: 740, lines: 1 });
+      });
+    }, { quiet: true });
+
+    // Number one
+    const n1 = list[0], k1 = picKey('s', n1.title, n1.artist), n1Lines = cdNo1Lines(D, n1);
+    add('no1', t('cd_n_no1'), secs * 2 + 4, songOf(n1), (g, tt) => {
+      coverBg(g, k1, tt); rays(g, 540, 700, tt, '#ffbb33');
+      T(g, '#1', 540, 330, { size: 140, w: 800, align: 'center', a: ap(tt, 0), c: '#ffbb33' });
+      const s = 520 * (0.6 + 0.4 * ap(tt, 0.2, 0.9));
+      cover(g, k1, 540 - s / 2, 700 - s / 2, s, { a: ap(tt, 0.2, 0.6) });
+      const y1 = T(g, n1.title, 540, 1110, { size: fit(g, n1.title, 100, 900), w: 800, align: 'center', a: ap(tt, 0.9), maxW: 920, lines: 2 });
+      const y2 = T(g, n1.artist, 540, y1 + 30, { size: 46, w: 400, f: F.s, align: 'center', a: ap(tt, 1), c: 'rgba(255,255,255,.86)', maxW: 920, lines: 1 });
+      let y = y2 + 20;
+      n1Lines.forEach((l, j) => { y = T(g, l, 540, y + 40, { size: 38, w: j ? 400 : 700, f: j ? F.s : F.d, align: 'center', a: ap(tt, 1.3 + j * 0.3), c: j ? 'rgba(255,255,255,.86)' : '#ffbb33', maxW: 900, lh: 1.25, lines: 2 }); });
+      if (n1.woc > 1) cdRunLine(g, n1, tt - 1.2, 150, Math.max(y + 60, 1480), 830, 170, D, ap(tt, 2.2));
+    });
+
+    // Wrap-up: the top 5, the honours, the ones to watch
+    add('wrap', t('cd_n_wrap'), 11, songOf(n1), (g, tt) => {
+      bg(g, tt, PALS[4]);
+      kick(g, D.label, ap(tt, 0.1));
+      T(g, w('cd_wrap_title'), 90, 360, { size: fit(g, w('cd_wrap_title'), 88, 900), w: 800, a: ap(tt, 0.2) });
+      list.slice(0, 5).forEach((x, i) => {
+        const a = ap(tt, 0.5 + i * 0.12), y = 410 + i * 108;
+        T(g, String(x.r), 140, y + 64, { size: 46, w: 800, f: F.m, a, align: 'right', c: i ? '#fff' : '#ffbb33' });
+        cover(g, picKey('s', x.title, x.artist), 170, y + 8, 88, { a, shadow: false });
+        T(g, x.title, 282, y + 46, { size: 36, w: 700, a, maxW: 708, lines: 1 });
+        T(g, x.artist, 282, y + 84, { size: 26, w: 400, f: F.s, a, c: 'rgba(255,255,255,.66)', maxW: 708, lines: 1 });
+      });
+      const hon = [['cd_hon_climb', D.climber, x => cdMoveTxt(x)], ['cd_hon_new', D.topNew, x => t('cd_h_new', { r: x.r })],
+        ['cd_hon_fall', D.faller, x => cdMoveTxt(x)], ['cd_hon_long', D.longest, x => unitN(x.woc)]].filter(h => h[1]);
+      hon.forEach(([l, x, v], i) => {
+        const a = ap(tt, 1.4 + i * 0.15), cx = 90 + (i % 2) * 460, cy = 980 + Math.floor(i / 2) * 196;
+        g.save(); g.globalAlpha *= a; g.fillStyle = 'rgba(0,0,0,.26)'; rr(g, cx, cy, 440, 176, 24); g.fill(); g.restore();
+        T(g, t(l).toUpperCase(), cx + 28, cy + 46, { size: 22, w: 800, f: F.m, a, c: '#ffbb33', maxW: 390, lines: 1, ls: '2px' });
+        T(g, x.title, cx + 28, cy + 98, { size: 36, w: 700, a, maxW: 390, lines: 1 });
+        T(g, v(x), cx + 28, cy + 146, { size: 28, w: 500, f: F.m, a, c: 'rgba(255,255,255,.76)', maxW: 390, lines: 1 });
+      });
+      const watch = D.watch.filter(x => o.bu || !x.buRank).slice(0, 3);
+      if (watch.length) {
+        T(g, t('cd_watch').toUpperCase(), 90, 1430, { size: 26, w: 800, f: F.m, a: ap(tt, 2.2), c: '#9be15d', ls: '3px' });
+        watch.forEach((x, i) => {
+          const a = ap(tt, 2.4 + i * 0.15), y = 1460 + i * 104;
+          cover(g, picKey('s', x.title, x.artist), 90, y, 84, { a, shadow: false });
+          T(g, x.title, 200, y + 40, { size: 34, w: 700, a, maxW: 790, lines: 1 });
+          const where = x.buRank ? t('cd_watch_bu', { r: x.buRank }) + (x.tag ? ' · ' + t('bu_badge_' + x.tag[0]) : '') : t('cd_watch_new', { r: x.r });
+          T(g, where + ' · ' + x.artist, 200, y + 78, { size: 25, w: 400, f: F.s, a, c: 'rgba(255,255,255,.72)', maxW: 790, lines: 1 });
+        });
+      }
+    });
+
+    // backups for every screen's song (the same idea as the soundtrack's):
+    // the same artist's other songs on the chart, then the top 10
+    const kk = s => (s[0] + '|' + s[1]).toLowerCase();
+    const top10 = list.slice(0, 10).map(songOf);
+    S.forEach(sl => {
+      if (!sl.song) return;
+      const wa = String(sl.song[1] || '').toLowerCase(), seen = new Set([kk(sl.song)]), out = [];
+      for (const s of [...list.filter(x => x.artist.toLowerCase() === wa).map(songOf), ...top10]) { const q = kk(s); if (!seen.has(q)) { seen.add(q); out.push(s); } }
+      sl.alts = out.slice(0, 6);
+    });
+    return S;
+  }
+  // a song's headline: "Up 5 to #7", "New at #12", "Back at #15", "Holds at #4", "Down 3 to #9"
+  function cdHead(x, per) {
+    return x.mv === 'new' ? t('cd_h_new', { r: x.r }) : x.mv === 're' ? t('cd_h_re', { r: x.r })
+      : x.mv > 0 ? t('cd_h_up', { n: x.mv, r: x.r }) : x.mv < 0 ? t('cd_h_down', { n: -x.mv, r: x.r }) : t('cd_h_same', { r: x.r });
+  }
+  // up to three short lines about a song's run, the most telling first; only
+  // what was true up to this week / month
+  function cdLines(D, x) {
+    const per = D.per, w = (k, v) => t(k + '_' + per, v), L = [];
+    const when = k => per === 'week' ? dayMonth(ymd(k)) : cap(monthLong(cdDate('month', k).getMonth()));
+    if (x === D.topNew) L.push(w('cd_l_topnew'));
+    if (x === D.climber) L.push(w('cd_l_climber'));
+    if (x.fromBu) L.push(w('cd_l_from_bu', { n: x.fromBu }));
+    if (x.mv === 'new') L.push(w('cd_l_first', { n: fmt(x.plays) }));
+    else if (x.mv === 're') L.push(t(x.gap === 1 ? 'cd_l_back_one_' + per : 'cd_l_back_' + per, { g: fmt(x.gap), d: x.debutRank, m: when(x.debutKey), p: x.prevPeak }));
+    else {
+      if (x.newPeak) L.push(t('cd_l_newpeak', { p: x.prevPeak }));
+      const slipped = x.peakKey && x.peakKey < D.key && x.peak < x.r;
+      // came in at its best and slid from there: say so once, not "came in at #1… reached #1"
+      L.push(!slipped ? w('cd_l_run', { d: x.debutRank, date: when(x.debutKey) })
+        : x.peakKey === x.debutKey ? w('cd_l_run_slip', { d: x.debutRank, date: when(x.debutKey) })
+        : w('cd_l_run_peak', { d: x.debutRank, date: when(x.debutKey), p: x.peak, pdate: when(x.peakKey) }));
+      if (x.at1 && x.r > 1) L.push(t(x.at1 === 1 ? 'cd_l_former1_one_' + per : 'cd_l_former1_' + per, { n: fmt(x.at1) }));
+      if (x === D.longest && x.woc > 2) L.push(w('cd_l_longest', { n: fmt(x.woc) }));
+      else if (x.lowest) L.push(t('cd_l_lowest'));
+      if (x.mv === 0) L.push(w('cd_l_same', { n: fmt(x.woc) }));
+    }
+    if (x.sameArtist) L.push(t('cd_l_artist', { n: x.sameArtist[1], a: x.sameArtist[0] }));
+    if (x.mv !== 'new' && x.lastPlays) { const d = x.plays - x.lastPlays; if (Math.abs(d) >= 3) L.push(w(d > 0 ? 'cd_l_more' : 'cd_l_fewer', { n: fmt(x.plays), d: fmt(Math.abs(d)) })); }
+    return L.slice(0, 3);
+  }
+  // the #1's lines: how it got to the top, its weeks there, its plays
+  function cdNo1Lines(D, x) {
+    const per = D.per, w = (k, v) => t(k + '_' + per, v), L = [];
+    const prevNo1 = D.pastNo1[0] && D.pastNo1[0].key === D.prevK ? D.pastNo1[0] : null;
+    if (x.mv === 'new') L.push(w('cd_n1_debut'));
+    else if (x.at1Run > 1) L.push(w('cd_n1_run', { n: fmt(x.at1Run) }));
+    else if (prevNo1 && prevNo1.k !== x.k) L.push(t('cd_n1_takes', { s: prevNo1.title }));
+    else if (x.at1 > 1) L.push(t('cd_n1_back'));
+    if (x.at1 > x.at1Run) L.push(w('cd_n1_total', { n: fmt(x.at1) }));
+    else if (x.at1 === 1 && x.mv !== 'new') L.push(w('cd_n1_first', { n: fmt(x.woc) }));
+    L.push(x.lastPlays ? t(x.plays >= x.lastPlays ? 'cd_n1_plays_up' : 'cd_n1_plays_down', { n: fmt(x.plays), m: fmt(x.lastPlays) }) : t('cd_n1_plays', { n: fmt(x.plays) }));
+    return L;
+  }
+
+  /* ── The options sheet (⚙ in the player; opens by itself the first time) ── */
+  function cdOptOpen() {
+    const ov = document.getElementById('sfStory'); if (!ov || !P || !P.D.cd) return;
+    let sh = ov.querySelector('.sf-cdo');
+    if (!sh) {
+      sh = document.createElement('div');
+      sh.className = 'sf-cdo'; sh.hidden = true;
+      sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-labelledby', 'sfCdoTitle');
+      ov.appendChild(sh);
+      sh.addEventListener('click', cdOptClick);
+    }
+    P.cdWasPlaying = P.cdWasPlaying != null ? P.cdWasPlaying : P.playing;
+    P.playing = false; syncPaused();
+    cdOptPaint();
+    sh.hidden = false;
+    (sh.querySelector('.sf-chip.is-on') || sh.querySelector('[data-cdo="go"]')).focus();
+  }
+  function cdOptPaint() {
+    const sh = document.querySelector('#sfStory .sf-cdo'); if (!sh || !P) return;
+    const o = cdOpts(), D = P.D, size = D.list.length, top = cdTopFor(o, D.per, size);
+    const chip = (k, v, on, txt, dis) => `<button type="button" class="sf-chip${on ? ' is-on' : ''}" data-cdo="${k}" data-v="${v}" aria-pressed="${on}"${dis ? ' disabled' : ''}>${esc(txt)}</button>`;
+    const tot = P.slides.reduce((a, s) => a + dur(s), 0);
+    sh.innerHTML = `
+      <div class="sf-pl-card">
+        <div class="sf-sh-head">
+          <h2 class="sf-pl-title" id="sfCdoTitle">${esc(t('cd_opt_title'))}</h2>
+          <button type="button" class="sf-ib" data-cdo="close" aria-label="${esc(t('set_close'))}">${ICO.close}</button>
+        </div>
+        <p class="sf-pl-hint">${esc(t('cd_opt_size_' + D.per, { n: fmt(size) }))}</p>
+        <div class="sf-cdo-g"><h3>${esc(t('cd_opt_places'))}</h3><div class="sf-chips">
+          ${CD_TOPS.filter(n => n < size).map(n => chip('top', n, top === n, t('cd_top', { n }))).join('')}${chip('top', 0, !top, t('cd_opt_all', { n: fmt(size) }))}
+        </div></div>
+        <div class="sf-cdo-g"><h3>${esc(t('cd_opt_time'))}</h3><div class="sf-chips">
+          ${CD_SPEEDS.map((s, i) => chip('spd', s, o.spd === s, t(['cd_opt_short', 'cd_opt_normal', 'cd_opt_long'][i], { n: s }))).join('')}
+        </div></div>
+        <div class="sf-cdo-g"><h3>${esc(t('cd_opt_also'))}</h3><div class="sf-chips">
+          ${chip('off', 1, o.off, t('sec_off_chart'))}${chip('bu', 1, o.bu && D.per === 'week', t('cd_bu_title'), D.per !== 'week')}
+        </div>${D.per !== 'week' ? `<p class="sf-pl-hint">${esc(t('cd_opt_bu_week'))}</p>` : ''}</div>
+        <p class="sf-pl-hint sf-cdo-len">${esc(t('cd_opt_len', { n: fmt(P.slides.length), m: fmt(Math.max(1, Math.round(tot / 60))) }))}</p>
+        <button type="button" class="sf-act sf-pl-go" data-cdo="go">${esc(t('cd_opt_go'))}</button>
+      </div>`;
+  }
+  function cdOptClick(e) {
+    const sh = e.currentTarget, b = e.target.closest('[data-cdo]');
+    if (!b) { if (e.target === sh) cdOptClose(); return; }
+    const k = b.dataset.cdo, o = cdOpts();
+    if (k === 'close' || k === 'go') { cdOptClose(); return; }
+    if (b.disabled) return;
+    if (k === 'top') o.top[P.D.per] = +b.dataset.v;
+    else if (k === 'spd') o.spd = +b.dataset.v;
+    else if (k === 'off' || k === 'bu') o[k] = !o[k];
+    o.seen = true; cdSaveOpts(o);
+    // rebuild the screens; stay on the same one when it is still there
+    const id = P.slides[P.i] && P.slides[P.i].id;
+    P.slides = cdBuildSlides(P.D);
+    const j = P.slides.findIndex(s => s.id === id);
+    P.i = j >= 0 ? j : Math.min(P.i, P.slides.length - 1); P.t = 0;
+    sync(); cdOptPaint();
+    sh.querySelector(`[data-cdo="${k}"][data-v="${b.dataset.v}"]`)?.focus();
+  }
+  function cdOptClose() {
+    const sh = document.querySelector('#sfStory .sf-cdo');
+    if (!sh || sh.hidden) return;
+    sh.hidden = true;
+    const o = cdOpts(); if (!o.seen) { o.seen = true; cdSaveOpts(o); }
+    if (P) { P.playing = P.cdWasPlaying !== false; P.cdWasPlaying = null; syncPaused(); musicNudge(); }
+    document.querySelector('#sfStory [data-sf="cdopt"]')?.focus();
+  }
+
+  // Opens the countdown of a weekly (per 'week', key = YYYY-MM-DD) or monthly
+  // (per 'month', key = YYYY-MM) chart. Called from the chart's ▶ Countdown
+  // button and ⋮ → Actions (cdOpenFromChart in app.js).
+  function sfOpenCountdown(per, key) {
+    SFP = { kind: 'cd', per, start: key };
+    musicUnlock();
+    const D = cdBuildData();
+    if (!D) { if (typeof dcPlToast === 'function') dcPlToast(t('cd_empty')); SFP = null; return; }
+    sfStart(D, false);
+    if (!cdOpts().seen) cdOptOpen();   // the first time: the options first
+  }
+
   // The soundtrack album → a playlist: its tracklist, your top 12 songs
   function sfSaveAlbum(D) {
     const seen = new Set(), tracks = [];
@@ -2543,6 +3140,8 @@
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    // the chart countdown's options (three sliders)
+    opts: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
     share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 13v6.5h14V13"/></svg>',
     sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
     mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
@@ -2729,7 +3328,7 @@
   // every frame: pick the song, fade toward the level the player wants
   function musicTick(dt) {
     if (!P || !M.a) return;
-    const panel = document.querySelector('#sfStory .sf-share:not([hidden]), #sfStory .sf-pl:not([hidden])');
+    const panel = document.querySelector('#sfStory .sf-share:not([hidden]), #sfStory .sf-pl:not([hidden]), #sfStory .sf-cdo:not([hidden])');
     const audible = M.on && P.playing && !P.hold && !panel && !P.loading;   // silent on the loading screen
     const want = musicWant();
     if (want && want.k !== M.cur) {
@@ -2756,7 +3355,8 @@
     }
     const step = dt * MAX_VOL / FADE;
     if (M.cur) {
-      const goal = audible ? MAX_VOL : 0;
+      // a quiet screen (the countdown's drumroll) turns the song down, not off
+      const goal = audible ? (P.slides[P.i] && P.slides[P.i].quiet ? MAX_VOL * 0.3 : MAX_VOL) : 0;
       a.volume = clamp(a.volume + Math.sign(goal - a.volume) * Math.min(step, Math.abs(goal - a.volume)), 0, 1);
       if (audible && a.paused) tryPlay(a);
       if (!audible && a.volume === 0 && !a.paused) a.pause();
@@ -2855,7 +3455,8 @@
   function loadSkip() { if (P && P.loading) P.loading.skip = true; }
 
   let P = null;   // { D, slides, i, t, playing, hold, last, raf, lastFocus, loading }
-  const dur = s => s.id === 'intro' ? 3.2 : s.id === 'credits' ? 8 : s.long ? 6.5 : 5.2;
+  // s.dur: the chart countdown's screens carry their own time (Short / Normal / Long)
+  const dur = s => s.dur || (s.id === 'intro' ? 3.2 : s.id === 'credits' ? 8 : s.long ? 6.5 : 5.2);
   // player speed (2026-12-01): slower or faster slides inside the app, remembered
   // (dc_sf_rate). It runs the whole screen at that pace; the music is untouched.
   const RATES = [0.75, 1, 1.5];
@@ -2882,6 +3483,7 @@
           <div class="sf-bars" aria-hidden="true"></div>
           <div class="sf-meta">
             <span class="sf-meta-txt" aria-live="polite"></span>
+            <button type="button" class="sf-ib" data-sf="cdopt" hidden></button>
             <button type="button" class="sf-ib sf-ib-rate" data-sf="rate"></button>
             <button type="button" class="sf-ib" data-sf="sound"></button>
             <button type="button" class="sf-ib" data-sf="pause"></button>
@@ -2916,6 +3518,7 @@
     ov.querySelector('[data-sf="pause"]').addEventListener('click', togglePlay);
     ov.querySelector('[data-sf="sound"]').addEventListener('click', musicToggle);
     ov.querySelector('[data-sf="rate"]').addEventListener('click', rateToggle);
+    ov.querySelector('[data-sf="cdopt"]').addEventListener('click', () => cdOptOpen());
     ov.querySelector('[data-sf="close"]').addEventListener('click', sfClose);
     ov.querySelector('[data-sf="share"]').addEventListener('click', () => sfShareOpen());
     ov.querySelector('[data-sf="act"]').addEventListener('click', () => { const s = P && P.slides[P.i]; if (s && s.action) { P.playing = false; syncPaused(); s.action.run(); } });
@@ -2930,6 +3533,18 @@
     // through the slides also moved the charts and set off a guide challenge
     // (2026-12-02). Typing in the story's own boxes still reaches them.
     if (!(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) e.stopPropagation();
+    // the chart countdown's options sheet: Esc closes it, Tab stays inside
+    const cdo = document.querySelector('#sfStory .sf-cdo');
+    if (cdo && !cdo.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); cdOptClose(); }
+      else if (e.key === 'Tab') {
+        const f = [...cdo.querySelectorAll('button:not([disabled])')];
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+      return;
+    }
     // the top-songs playlist sheet: Esc closes it, Tab stays inside, typing is left alone
     const pl = document.querySelector('#sfStory .sf-pl');
     if (pl && !pl.hidden) {
@@ -3058,7 +3673,7 @@
       return;
     }
     const s = P.slides[P.i];
-    if (P.playing && !P.hold) { P.t += dt * RATE; if (P.t >= dur(s)) next(); }
+    if (P.playing && !P.hold) { P.t += dt * (P.D.cd ? 1 : RATE); if (P.t >= dur(s)) next(); }
     if (!P) return;
     musicTick(dt);
     const shp = document.querySelector('#sfStory .sf-share');
@@ -3099,12 +3714,17 @@
   // playlist buttons, "Tap to play" before it starts, an end screen after it
   function sfStart(D, viewer) {
     RM = reduced();
-    sfWantPics(D);
+    (D.cd ? cdWantPics : sfWantPics)(D);
     const ov = el();
     // lite / q / ms / n: the phone speed-ups (frameLoop, sizeCanvas)
-    P = { D, slides: sfBuildSlides(D), i: 0, t: 0, playing: true, hold: false, last: 0, raf: 0, lastFocus: document.activeElement,
+    P = { D, slides: (D.cd ? cdBuildSlides : sfBuildSlides)(D), i: 0, t: 0, playing: true, hold: false, last: 0, raf: 0, lastFocus: document.activeElement,
           lite: coarse(), q: 1, ms: 0, n: 0, viewer: !!viewer };
     ov.classList.toggle('sf-viewer', !!viewer);
+    // the chart countdown: its options button; no Share or speed button (CSS .sf-cd)
+    ov.classList.toggle('sf-cd', !!D.cd);
+    const cdb = ov.querySelector('[data-sf="cdopt"]');
+    cdb.hidden = !D.cd; cdb.innerHTML = ICO.opts; cdb.setAttribute('aria-label', t('cd_opt_title'));
+    const cdo = ov.querySelector('.sf-cdo'); if (cdo) cdo.hidden = true;
     ov.querySelector('.sf-end')?.remove();
     ov.querySelector('[data-sf="close"]').innerHTML = ICO.close;
     ov.querySelector('[data-sf="share"]').innerHTML = ICO.share + '<span>' + esc(t('sf_share')) + '</span>';
@@ -3129,6 +3749,7 @@
     sfTopPlClose();
     const ov = document.getElementById('sfStory');
     if (ov) ov.hidden = true;
+    const cdo = ov && ov.querySelector('.sf-cdo'); if (cdo) cdo.hidden = true;
     document.body.classList.remove('sf-open');
     window.removeEventListener('keydown', onKey, true);
     document.removeEventListener('visibilitychange', onVis);
@@ -3151,10 +3772,11 @@
       if (document.querySelector('#sfStory .sf-end')) sfViewerEnd();   // the end screen shows the name too
       return;
     }
-    const i = P.i, tt = P.t, D = sfBuildData();
+    const i = P.i, tt = P.t, D = P.D.cd ? cdBuildData() : sfBuildData();
     if (!D) { sfClose(); return; }
-    P.D = D; P.slides = sfBuildSlides(D); P.i = Math.min(i, P.slides.length - 1); P.t = tt;
+    P.D = D; P.slides = (D.cd ? cdBuildSlides : sfBuildSlides)(D); P.i = Math.min(i, P.slides.length - 1); P.t = tt;
     sync(); syncPaused();
+    if (D.cd && document.querySelector('#sfStory .sf-cdo:not([hidden])')) cdOptPaint();
   }
 
 
@@ -4093,6 +4715,7 @@
   window.sfOpenShared = sfOpenShared;   // app.js boot: ?soundtrack=<id>
   window.sfOpenWeek = sfOpenWeek;       // weekly chart: Play your week
   window.sfOpenDay = sfOpenDay;         // Daily tab Recap, Soundtrack page: Play your day
+  window.sfOpenCountdown = sfOpenCountdown;   // weekly / monthly chart: ▶ Countdown
   // The Soundtrack page's Share menu → "The slideshow": open the story with
   // its Share panel already up (video or the slides as pictures)
   window.sfOpenShare = function () { sfOpen(); if (P) { P.loading = null; document.getElementById('sfStory').classList.remove('sf-loading'); sfShareOpen(); } };   // straight to Share: no loading screen (the panel waits for the pictures itself)
@@ -4102,5 +4725,5 @@
   window.sfClose = sfClose;
   window.sfOnLanguageChange = sfOnLanguageChange;
   // for later steps (picker, video) and for tests
-  window._sf = { buildData: sfBuildData, buildSlides: sfBuildSlides, words: sfWords, drawSlide, wantPics: sfWantPics, W, H, state: () => P, share: S, openShare: sfShareOpen };
+  window._sf = { cdBuildData, cdBuildSlides, cdOpts, buildData: sfBuildData, buildSlides: sfBuildSlides, words: sfWords, drawSlide, wantPics: sfWantPics, W, H, state: () => P, share: S, openShare: sfShareOpen };
 })();

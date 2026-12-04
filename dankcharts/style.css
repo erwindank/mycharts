@@ -9762,6 +9762,9 @@
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
+    /* ▶ Countdown (chart countdown, 2026-12-04): gold, the show's own colour */
+    .section-replay-btn.cd-chart-btn { background: #ffbb33; border-color: #ffbb33; color: #1a1200; font-weight: 700; }
+    .section-replay-btn.cd-chart-btn:hover { background: #ffc95c; border-color: #ffc95c; color: #1a1200; }
 
     .section-sub {
       font-family: var(--font-sans);
@@ -35809,6 +35812,18 @@ body.sf-open { overflow: hidden; }
 .sf-pl-warn[hidden] { display: none; }
 .sf-pl-go { justify-self: stretch; padding: 12px 18px; font-size: 0.95rem; }
 .sf-pl-go:disabled { opacity: 0.5; cursor: default; }
+/* Chart countdown (story.js CHART COUNTDOWN, 2026-12-04): its options sheet
+   looks like the top-songs sheet above; the show has no Share panel or speed
+   button (its own Short / Normal / Long sets the pace) */
+.sf-story.sf-cd [data-sf="share"], .sf-story.sf-cd [data-sf="rate"] { display: none; }
+.sf-cdo { position: absolute; inset: 0; z-index: 6; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(3, 4, 8, 0.55); }
+.sf-cdo[hidden] { display: none; }
+.sf-cdo .sf-pl-card { max-height: calc(100% - 24px); overflow-y: auto; }
+.sf-cdo-g { display: grid; gap: 8px; }
+.sf-cdo-g h3 { margin: 0; font: 600 0.8rem var(--font-sans, sans-serif); color: rgba(232, 238, 247, 0.72); }
+.sf-cdo .sf-chip { min-height: 40px; }
+.sf-cdo .sf-chip:disabled { opacity: 0.4; cursor: default; }
+.sf-cdo-len { font-family: var(--font-mono, ui-monospace, monospace); }
 
 /* Soundtrack season (story.js sfSeasonRender): the banner on the chart
    tabs, the season tab in the top bar, the dot on More. */

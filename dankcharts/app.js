@@ -26160,12 +26160,20 @@ function buildBuChartRun() {
   const curKey = currentViewWeekKey();
   const sk = size + '|' + curKey;
   let run = _buSliceCache[sk];
-  if (!run) {
-    const full = _buFullCache[size] || (_buFullCache[size] = _buildBuChartRunFull());
-    run = _buSliceCache[sk] = _buSlice(full, curKey);
-  }
+  if (!run) run = _buSliceCache[sk] = _buSlice(buFullRun(), curKey);
   buChartRunData = run;
   return buChartRunData;
+}
+
+/* The whole weekly Bubbling Under history for the chart sizes on show
+   (cached). buildBuChartRun slices it to the viewed week; the chart
+   countdown (story.js cdBubbling) reads it whole, so its Bubbling Under
+   screen is the site's own, tags and all. */
+function buFullRun() {
+  const gen = _crGeneration();
+  if (gen !== _buCacheGen) { _buFullCache = {}; _buSliceCache = {}; _buCacheGen = gen; }
+  const size = chartSizeSongs + ',' + chartSizeArtists + ',' + chartSizeAlbums;
+  return _buFullCache[size] || (_buFullCache[size] = _buildBuChartRunFull());
 }
 
 // Renders the colored BU-rank boxes for an entry's BU chart run.
@@ -30346,6 +30354,20 @@ function updateShareBtns() {
   // Play your week: the weekly chart only (2026-12-02)
   const wsb = document.getElementById('weekStoryBtn');
   if (wsb) wsb.style.display = show && currentPeriod === 'week' && typeof sfOpenWeek === 'function' ? 'inline-flex' : 'none';
+  // Chart countdown (2026-12-04): the Weekly and Monthly charts — the gold
+  // ▶ Countdown in the Songs header and "Chart countdown" in ⋮ → Actions
+  const cdOn = show && (currentPeriod === 'week' || currentPeriod === 'month') && typeof sfOpenCountdown === 'function';
+  ['songsCountdownBtn', 'cdActionBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = cdOn ? 'inline-flex' : 'none'; });
+}
+
+// Plays the chart on show as a countdown (story.js sfOpenCountdown): the
+// viewed week (its first day) or month (YYYY-MM), past ones too
+function cdOpenFromChart() {
+  if (typeof sfOpenCountdown !== 'function') return;
+  // opened from ⋮ → Actions: the menu closes behind the show
+  document.querySelectorAll('.kebab-menu.open').forEach(m => { m.classList.remove('open'); m._launcherBtn?.classList.remove('open'); });
+  if (currentPeriod === 'week') sfOpenCountdown('week', currentViewWeekKey());
+  else if (currentPeriod === 'month') sfOpenCountdown('month', _crCurKey('month'));
 }
 
 // Collect current top N card data for a given type
