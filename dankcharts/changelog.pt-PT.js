@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Slideshows ask before closing":
+    ["As apresentações perguntam antes de fechar",
+     "Um clique ao lado de uma apresentação, Esc ou deslizar para baixo já não a fecham logo. Primeiro aparece uma pequena janela, com a apresentação em pausa atrás: Continuar a ver continua onde estava e Fechar fecha. O botão × continua a fechar de imediato."],
   "The countdown tells the big story of the week":
     ["A contagem conta a grande notícia da semana",
      "Quando acontece algo grande na tua tabela, a Contagem agora antecipa-o logo a seguir à abertura, sem revelar nenhum lugar: um artista a ficar com todos os lugares, com todo o teu Top 5 ou Top 10, ou com mais de metade da tabela; um Top 10 todo novo, ou sem nenhuma do Top 10 da semana passada; ou uma grande reviravolta, quando muitas músicas saem de uma vez e é a maior mudança em meses, ou de sempre. Depois da tua n.º 1, a história completa volta com as músicas e os seus lugares. As semanas normais ficam iguais."],

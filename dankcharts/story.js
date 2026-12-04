@@ -2769,9 +2769,11 @@
     // Opening: the week in numbers
     const pct = D.prevTotal ? Math.round((D.total / D.prevTotal - 1) * 100) : null;
     const playsLine = pct == null ? w('cd_open_first') : pct > 0 ? w('cd_open_up', { n: fmt(pct) }) : pct < 0 ? w('cd_open_down', { n: fmt(-pct) }) : w('cd_open_same');
-    // no spoilers (user, 2026-12-04): the opening plays the last place, the
-    // first song the countdown reveals anyway
-    add('open', t('cd_n_open'), 7, songOf(list[list.length - 1]), (g, tt) => {
+    // no spoilers (user, 2026-12-04): the opening plays the top Bubbling
+    // Under song (Weekly), or else the last place, the first song the
+    // countdown reveals anyway. The big story teasers play the same.
+    const introSong = songOf((D.bu && D.bu.list[0]) || list[list.length - 1]);
+    add('open', t('cd_n_open'), 7, introSong, (g, tt) => {
       bg(g, tt, PALS[0]);
       kick(g, t('cd_kicker_' + per, { n: fmt(list.length) }), ap(tt, 0.1));
       const y1 = T(g, D.film.title, 90, 480, { size: 120, w: 800, a: ap(tt, 0.2), maxW: 900 });
@@ -2790,7 +2792,7 @@
 
     // Big moments (cdMoments), told twice so nothing is spoiled (user,
     // 2026-12-04): a TEASER after the opening (no covers, no places, "?"
-    // tiles, and the last place's song for music), then the
+    // tiles, and the opening's song for music), then the
     // REVEAL after #1 with the songs as a grid of covers and their places.
     const moment = (m, mi, reveal) => {
       const N = list.length, when = k => { const d = cdDate(per, k); return per === 'week' ? dateYear(d) : cap(monthLong(d.getMonth())) + ' ' + d.getFullYear(); };
@@ -2808,9 +2810,9 @@
       const tHead = m.kind === 'sweep' ? t('cd_mt_sweep', { a: m.a }) : artistM ? w('cd_mt_artist', { a: m.a })
         : m.kind === 'newtop' ? t('cd_mt_newtop', { k: m.k }) : m.kind === 'turn' ? t('cd_mt_turn', { k: m.k }) : head;
       const tSub = m.kind === 'sweep' ? t('cd_mt_sweep_sub') : artistM ? t('cd_mt_artist_sub', { a: m.a, n: fmt(m.n), size: fmt(N) }) : sub;
-      // the teaser plays the last place, like the opening: any song it's
-      // about could be high up and give a place away
-      if (!reveal) return add('mt' + mi, t('cd_n_moment'), 7, songOf(list[list.length - 1]), (g, tt) => {
+      // the teaser plays the opening's song: any song it's about could be
+      // high up and give a place away
+      if (!reveal) return add('mt' + mi, t('cd_n_moment'), 7, introSong, (g, tt) => {
         bg(g, tt, pal);
         kick(g, w('cd_mo_kicker'), ap(tt, 0.1));
         const y1 = T(g, tHead, 90, 420, { size: 104, w: 800, a: ap(tt, 0.2), maxW: 900, lh: 1.05, lines: 3 });
@@ -3030,7 +3032,7 @@
 
     // backups for every screen's song, without spoilers (user, 2026-12-04):
     // only places already revealed by that screen (or being revealed on it),
-    // then songs that left the chart. The same artist's songs come first,
+    // then songs that left the chart and Bubbling Under ones. The same artist's songs come first,
     // then the places nearest to it. Before the countdown starts only the
     // last place counts as revealed; from #1 on, anything goes.
     const kk = s => (s[0] + '|' + s[1]).toLowerCase();
@@ -3043,7 +3045,7 @@
       if (!sl.song) return;
       const ok = list.filter(x => x.r >= floor).sort((a, b) => a.r - b.r);
       const wa = String(sl.song[1] || '').toLowerCase(), seen = new Set([kk(sl.song)]), out = [];
-      for (const s of [...ok.filter(x => x.artist.toLowerCase() === wa), ...ok, ...D.left].map(songOf)) { const q = kk(s); if (!seen.has(q)) { seen.add(q); out.push(s); } }
+      for (const s of [...ok.filter(x => x.artist.toLowerCase() === wa), ...ok, ...D.left, ...(D.bu ? D.bu.list : [])].map(songOf)) { const q = kk(s); if (!seen.has(q)) { seen.add(q); out.push(s); } }
       sl.alts = out.slice(0, 6);
     });
     return S;
@@ -3472,7 +3474,7 @@
   // every frame: pick the song, fade toward the level the player wants
   function musicTick(dt) {
     if (!P || !M.a) return;
-    const panel = document.querySelector('#sfStory .sf-share:not([hidden]), #sfStory .sf-pl:not([hidden]), #sfStory .sf-cdo:not([hidden])');
+    const panel = document.querySelector('#sfStory .sf-share:not([hidden]), #sfStory .sf-pl:not([hidden]), #sfStory .sf-cdo:not([hidden]), #sfStory .sf-cfm:not([hidden])');
     const audible = M.on && P.playing && !P.hold && !panel && !P.loading;   // silent on the loading screen
     const want = musicWant();
     if (want && want.k !== M.cur) {
@@ -3651,14 +3653,15 @@
       if (P.loading) { if (P.viewer) musicTapStart(); loadSkip(); musicNudge(); return; }   // a tap on the loading screen starts the story now (and its song, from this tap)
       musicNudge();   // any tap also starts a song the phone held back
       const wasHold = P.hold; P.hold = false; syncPaused();
-      if (e.clientY - downY > 90 && Math.abs(e.clientX - downX) < 80) { sfClose(); return; }   // swipe down
+      if (e.clientY - downY > 90 && Math.abs(e.clientX - downX) < 80) { sfAskClose(); return; }   // swipe down: asks first
       if (wasHold) return;
       const r = frame.getBoundingClientRect();
       if (e.clientX < r.left + r.width / 3) prev(); else next();
     });
     frame.addEventListener('pointercancel', () => { downOnFrame = false; clearTimeout(timer); if (P) { P.hold = false; syncPaused(); } });
-    // a click on the dark area around the frame (desktop) closes
-    ov.addEventListener('click', e => { if (e.target === ov) sfClose(); });
+    // a click on the dark area around the frame (desktop) asks first: it was
+    // too easy to hit by mistake (2026-12-04). Only the × closes straight away.
+    ov.addEventListener('click', e => { if (e.target === ov) sfAskClose(); });
     ov.querySelector('[data-sf="pause"]').addEventListener('click', togglePlay);
     ov.querySelector('[data-sf="sound"]').addEventListener('click', musicToggle);
     ov.querySelector('[data-sf="rate"]').addEventListener('click', rateToggle);
@@ -3677,6 +3680,18 @@
     // through the slides also moved the charts and set off a guide challenge
     // (2026-12-02). Typing in the story's own boxes still reaches them.
     if (!(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) e.stopPropagation();
+    // the "close the slideshow?" window: Esc = keep watching, Tab stays inside
+    const cfm = document.querySelector('#sfStory .sf-cfm');
+    if (cfm && !cfm.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); sfCfmKeep(); }
+      else if (e.key === 'Tab') {
+        const f = [...cfm.querySelectorAll('button')];
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+      return;
+    }
     // the chart countdown's options sheet: Esc closes it, Tab stays inside
     const cdo = document.querySelector('#sfStory .sf-cdo');
     if (cdo && !cdo.hidden) {
@@ -3724,7 +3739,7 @@
       }
       return;
     }
-    if (e.key === 'Escape') { e.preventDefault(); sfClose(); }
+    if (e.key === 'Escape') { e.preventDefault(); sfAskClose(); }   // asks first, like a click outside
     // loading screen: → or Space starts the story now instead of skipping a slide
     else if (P.loading && (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); if (P.viewer) musicTapStart(); loadSkip(); }
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
@@ -3886,7 +3901,51 @@
     ov.querySelector('[data-sf="close"]').focus();
     P.raf = requestAnimationFrame(frameLoop);
   }
+  /* ── "Close the slideshow?" (2026-12-04) ─────────────────────────────────
+     A click outside the frame, Esc or a swipe down no longer closes the
+     player on the spot: this window asks first, with the show paused behind
+     it. Keep watching (focused, also Esc or a click beside the box) carries
+     on where it was, playing again if it was playing; Close closes. The ×
+     button still closes straight away. */
+  function sfAskClose() {
+    const ov = document.getElementById('sfStory'); if (!ov || !P) return;
+    let c = ov.querySelector('.sf-cfm');
+    if (!c) {
+      c = document.createElement('div');
+      c.className = 'sf-cfm'; c.hidden = true;
+      c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-modal', 'true');
+      c.setAttribute('aria-labelledby', 'sfCfmTitle'); c.setAttribute('aria-describedby', 'sfCfmText');
+      ov.appendChild(c);
+      c.addEventListener('click', e => {
+        const b = e.target.closest('[data-cfm]');
+        if (b) { if (b.dataset.cfm === 'close') { c.hidden = true; sfClose(); } else sfCfmKeep(); }
+        else if (e.target === c) sfCfmKeep();   // the dim area around the box
+      });
+    }
+    if (!c.hidden) return;
+    c.innerHTML = `
+      <div class="sf-cfm-box">
+        <h2 class="sf-pl-title" id="sfCfmTitle">${esc(t('sf_cfm_title'))}</h2>
+        <p class="sf-pl-hint" id="sfCfmText">${esc(t('sf_cfm_text'))}</p>
+        <div class="sf-cfm-btns">
+          <button type="button" class="sf-chip" data-cfm="keep">${esc(t('sf_cfm_keep'))}</button>
+          <button type="button" class="sf-cfm-close" data-cfm="close">${esc(t('sf_cfm_close'))}</button>
+        </div>
+      </div>`;
+    // pause behind it; remember whether it was playing
+    P.cfmWas = P.playing; P.playing = false; P.hold = false; syncPaused();
+    c.hidden = false;
+    c.querySelector('[data-cfm="keep"]').focus();
+  }
+  function sfCfmKeep() {
+    const c = document.querySelector('#sfStory .sf-cfm'); if (!c || c.hidden) return;
+    c.hidden = true;
+    if (!P) return;
+    P.playing = !!P.cfmWas; P.cfmWas = null; syncPaused();
+    document.querySelector('#sfStory [data-sf="pause"]')?.focus();
+  }
   function sfClose() {
+    const cfm = document.querySelector('#sfStory .sf-cfm'); if (cfm) cfm.hidden = true;
     // a shared link has nothing behind the story: show the end screen instead
     if (P && P.viewer) { sfViewerEnd(); return; }
     if (document.querySelector('#sfStory .sf-share:not([hidden])')) sfShareClose();

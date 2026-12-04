@@ -8299,6 +8299,11 @@ TRANSLATIONS['pt-PT'] = Object.assign({
     sf_genre_more: 'com muito {{a}} e um pouco de {{b}}',
     sf_cr_days: 'Dias com música',
     // Chart countdown (story.js, 2026-12-04)
+    // "Close the slideshow?" (story.js sfAskClose)
+    sf_cfm_title: "Fechar a apresentação?",
+    sf_cfm_text: "Vai parar onde está agora. Só o × fecha sem perguntar.",
+    sf_cfm_keep: "Continuar a ver",
+    sf_cfm_close: "Fechar",
     cd_btn: "Contagem",
     cd_btn_title: "Toca esta tabela como uma contagem decrescente, do último lugar ao n.º 1",
     cd_action: "▶ CONTAGEM DECRESCENTE DA TABELA",

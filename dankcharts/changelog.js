@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 562;
+const DC_CL_I18N_V = 563;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-04', t: 'change', a: 'soundtrack',
+    title: "Slideshows ask before closing",
+    detail: "A click beside a slideshow, Esc or a swipe down no longer closes it straight away. A small window asks first, with the slideshow paused behind it: Keep watching carries on where it was, Close closes. The × button still closes it at once." },
   { d: '2026-12-04', t: 'feature', a: 'charts',
     title: "The countdown tells the big story of the week",
     detail: "When something big happens on your chart, the Countdown now teases it right after the opening, without giving away any places: one artist taking every place, your whole Top 5 or Top 10, or more than half the chart; a brand-new Top 10, or none of last week's Top 10 still in it; or a big shake-up, when many songs leave at once and it's the most change in months, or ever. After your #1, the full story comes back with the songs and their places. Normal weeks stay as they were." },

@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Slideshows ask before closing":
+    ["Las presentaciones preguntan antes de cerrarse",
+     "Un clic al lado de una presentación, Esc o deslizar hacia abajo ya no la cierran de golpe. Primero aparece una ventanita, con la presentación en pausa detrás: Seguir viendo continúa donde estaba y Cerrar la cierra. El botón × la sigue cerrando al instante."],
   "The countdown tells the big story of the week":
     ["La cuenta atrás cuenta la gran noticia de la semana",
      "Cuando pasa algo grande en tu ranking, la Cuenta atrás ahora lo adelanta justo después de la apertura, sin desvelar ningún puesto: un artista que se queda con todos los puestos, con todo tu Top 5 o Top 10, o con más de la mitad del ranking; un Top 10 totalmente nuevo, o sin ninguna del Top 10 de la semana pasada; o una gran sacudida, cuando salen muchas canciones a la vez y es el mayor cambio en meses, o de la historia. Después de tu nº 1 vuelve la historia completa, con las canciones y sus puestos. Las semanas normales siguen igual."],

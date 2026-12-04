@@ -8299,6 +8299,11 @@ TRANSLATIONS['es'] = Object.assign({
     sf_genre_more: 'con mucho {{a}} y algo de {{b}}',
     sf_cr_days: 'Días con música',
     // Chart countdown (story.js, 2026-12-04)
+    // "Close the slideshow?" (story.js sfAskClose)
+    sf_cfm_title: "¿Cerrar la presentación?",
+    sf_cfm_text: "Se detendrá donde está ahora. Solo la × la cierra sin preguntar.",
+    sf_cfm_keep: "Seguir viendo",
+    sf_cfm_close: "Cerrar",
     cd_btn: "Cuenta atrás",
     cd_btn_title: "Reproduce este ranking como una cuenta atrás, del último puesto al nº 1",
     cd_action: "▶ CUENTA ATRÁS DEL RANKING",

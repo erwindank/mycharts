@@ -6974,6 +6974,11 @@ const TRANSLATIONS = {
     // weekly + daily soundtracks (story.js SFP, 2026-12-02)
     sf_lbl_week: "Week of {{d}}",
     // Chart countdown (story.js CHART COUNTDOWN, 2026-12-04)
+    // "Close the slideshow?" (story.js sfAskClose)
+    sf_cfm_title: "Close the slideshow?",
+    sf_cfm_text: "It will stop where it is now. Only the × closes it without asking.",
+    sf_cfm_keep: "Keep watching",
+    sf_cfm_close: "Close",
     cd_btn: "Countdown",
     cd_btn_title: "Play this chart as a countdown, from the last place to #1",
     cd_action: "▶ CHART COUNTDOWN",

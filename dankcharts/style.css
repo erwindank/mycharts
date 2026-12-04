@@ -35829,6 +35829,17 @@ body.sf-open { overflow: hidden; }
 .sf-cdo .sf-chip:disabled { opacity: 0.4; cursor: default; }
 .sf-cdo-len { font-family: var(--font-mono, ui-monospace, monospace); }
 
+/* "Close the slideshow?" (story.js sfAskClose): a centred box over the
+   paused player; Keep watching is the safe default, Close is red */
+.sf-cfm { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; background: rgba(3, 4, 8, 0.6); }
+.sf-cfm[hidden] { display: none; }
+.sf-cfm-box { width: 100%; max-width: 360px; display: grid; gap: 12px; padding: 20px; border-radius: 18px; background: #0f1624; border: 1px solid #22324a; color: #e8eef7; font-family: var(--font-sans, system-ui, sans-serif); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55); }
+.sf-cfm-btns { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+.sf-cfm-btns .sf-chip { min-height: 42px; }
+.sf-cfm-close { min-height: 42px; padding: 0 18px; border-radius: 999px; border: 0; background: #e5484d; color: #fff; font: 700 0.9rem var(--font-sans, system-ui, sans-serif); cursor: pointer; }
+.sf-cfm-close:hover { background: #f05a5f; }
+.sf-cfm-close:focus-visible, .sf-cfm-btns .sf-chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
 /* Soundtrack season (story.js sfSeasonRender): the banner on the chart
    tabs, the season tab in the top bar, the dot on More. */
 body:not(:is([data-view="day"], [data-view="week"], [data-view="month"], [data-view="year"], [data-view="alltime"])) #sfSeason { display: none !important; }
