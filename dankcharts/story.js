@@ -2558,18 +2558,76 @@
       if (!s || (pastNo1.length && pastNo1[pastNo1.length - 1].k === s)) continue;
       const nm = nameOf(s, src[s]); pastNo1.push({ k: s, key: kk, title: nm.title, artist: nm.artist });
     }
+    const moments = cdMoments(per, cur, prevK, src, list, left, byArtist);
     let total = 0, prevTotal = 0;
     for (const k in pmCur) total += pmCur[k].count;
     for (const k in pmPrev) prevTotal += pmPrev[k].count;
 
     const D = {
-      cd: true, id: 'cd', per, key: cur, prevK, size, list, left, bu, climber, faller, topNew, longest, watch, pastNo1,
+      cd: true, id: 'cd', per, key: cur, prevK, size, list, left, bu, climber, faller, topNew, longest, watch, pastNo1, moments,
       total, prevTotal, newCount: list.filter(x => x.mv === 'new').length, reCount: list.filter(x => x.mv === 're').length,
       // what the player reads: the music's fallback song and the covers to fetch
       topSongs: list.map(x => [x.title, x.artist, x.plays, '']), allSongs: list.map(x => ({ title: x.title, artist: x.artist, album: '' })),
       film: { title: '' }, label: '',
     };
     return cdWords(D);
+  }
+  // Big moments (2026-12-04): the period's headline news, each on its own
+  // "big story" screen after the opening. At most one about an artist and one
+  // about how much the chart changed, the strongest of each:
+  //   artist — sweep: every song on the chart is theirs; block: they hold
+  //            #1 down to #k (k ≥ 3); most: more than half the chart is theirs
+  //   change — newtop: the whole Top 10 (or the whole chart, if smaller) is
+  //            new or back; turn: none of last period's Top 10 is still in
+  //            it; shake: at least 40% of last period's chart left (3+ songs)
+  //            AND it's the most change in 12+ weeks / 6+ months, or ever
+  //            (8+ periods to look back on) — a normal busy week says nothing
+  // Only charts up to this period count, like everything else in the show.
+  function cdMoments(per, cur, prevK, src, list, left, byArtist) {
+    const out = [], N = list.length;
+    const pow = { sweep: 3, block: 2, most: 1 };
+    let am = null;
+    for (const [a, n] of byArtist) {
+      if (n < 3) continue;
+      let k = 0; while (k < N && list[k].credits.includes(a)) k++;   // how far down from #1 it's all theirs
+      const m = n === N ? { kind: 'sweep', a, n } : k >= 3 ? { kind: 'block', a, n, k } : n * 2 > N ? { kind: 'most', a, n } : null;
+      if (m && (!am || pow[m.kind] > pow[am.kind] || (pow[m.kind] === pow[am.kind] && (m.k || m.n) > (am.k || am.n)))) am = m;
+    }
+    if (am) { am.songs = list.filter(x => x.credits.includes(am.a)); out.push(am); }
+
+    // every chart up to now (period → its songs), and last period's places
+    const sets = new Map(), prevRank = new Map();
+    for (const k in src) for (const e of src[k].entries) {
+      if (e.periodKey > cur) continue;
+      let st = sets.get(e.periodKey); if (!st) sets.set(e.periodKey, st = new Set()); st.add(k);
+      if (e.periodKey === prevK) prevRank.set(k, e.rank);
+    }
+    const prevSet = sets.get(prevK);
+    if (!prevSet || !prevSet.size) return out;   // nothing to compare with
+    const T = Math.min(10, N), topNow = list.slice(0, T);
+    let cm = null;
+    if (T >= 5 && topNow.every(x => x.mv === 'new' || x.mv === 're')) cm = { kind: 'newtop', k: T, songs: topNow };
+    else if (T >= 5 && [...prevRank.values()].filter(r => r <= T).length >= T && topNow.every(x => !(prevRank.get(x.k) <= T))) cm = { kind: 'turn', k: T, songs: topNow };
+    else {
+      const L = left.length, I = list.filter(x => x.mv === 'new' || x.mv === 're').length;
+      if (L >= 3 && L * 5 >= prevSet.size * 2) {
+        // the last period with at least as many exits; none (with 8+ to look back on) = the most ever
+        const keys = [...sets.keys()].filter(k => k < cur).sort();
+        let since = null, looked = 0;
+        for (let i = keys.length - 1; i >= 0 && !since; i--) {
+          const k = keys[i], pk = cdBack(per, k, 1), was = sets.get(pk);
+          if (!was) continue;
+          looked++;
+          const now = sets.get(k); let gone = 0; for (const x of was) if (!now.has(x)) gone++;
+          if (gone >= L) since = k;
+        }
+        const ever = !since && looked >= 8, far = since && looked >= (per === 'week' ? 12 : 6);
+        if (ever || far) cm = { kind: 'shake', l: L, i: I, since: far ? since : null, ever,
+          songs: list.filter(x => x.mv === 'new' || x.mv === 're').slice(0, 10) };
+      }
+    }
+    if (cm) out.push(cm);
+    return out;
   }
   // the show's name and the period, in the language that is on
   function cdWords(D) {
@@ -2724,6 +2782,43 @@
         T(g, l, x + 34, y + 142, { size: 30, w: 500, f: F.s, a, c: 'rgba(255,255,255,.72)', maxW: 380, lines: 1 });
       });
       T(g, t('cd_counting', { n: list.length }), 90, 1700, { size: 44, w: 700, a: ap(tt, 2.2), c: '#ffbb33' });
+    });
+
+    // Big moments (cdMoments): a headline, a line on why it matters and the
+    // songs it's about as a grid of covers with their places
+    (D.moments || []).forEach((m, mi) => {
+      const N = list.length, when = k => { const d = cdDate(per, k); return per === 'week' ? dateYear(d) : cap(monthLong(d.getMonth())) + ' ' + d.getFullYear(); };
+      const head = m.kind === 'sweep' ? t('cd_mo_sweep', { a: m.a }) : m.kind === 'block' ? t('cd_mo_block', { a: m.a, k: m.k })
+        : m.kind === 'most' ? t('cd_mo_most', { a: m.a }) : m.kind === 'newtop' ? t('cd_mo_newtop', { k: m.k })
+        : m.kind === 'turn' ? t('cd_mo_turn', { k: m.k }) : t('cd_mo_shake');
+      const sub = m.kind === 'sweep' ? t('cd_mo_sweep_sub', { a: m.a, n: fmt(m.n) })
+        : m.kind === 'block' ? t(m.n > m.k ? 'cd_mo_block_sub_more' : 'cd_mo_block_sub', { a: m.a, k: m.k, n: fmt(m.n) })
+        : m.kind === 'most' ? t('cd_mo_most_sub', { a: m.a, n: fmt(m.n), size: fmt(N) })
+        : m.kind === 'newtop' ? w('cd_mo_newtop_sub', { k: m.k }) : m.kind === 'turn' ? w('cd_mo_turn_sub', { k: m.k })
+        : m.since ? w('cd_mo_shake_since', { l: fmt(m.l), i: fmt(m.i), d: when(m.since) })
+        : w('cd_mo_shake_ever', { l: fmt(m.l), i: fmt(m.i) });
+      const songs = m.songs.slice(0, 10), pal = m.kind === 'sweep' || m.kind === 'block' || m.kind === 'most' ? PALS[3] : PALS[6];
+      add('mo' + mi, t('cd_n_moment'), 8, songOf(songs[0] || list[0]), (g, tt) => {
+        bg(g, tt, pal);
+        kick(g, w('cd_mo_kicker'), ap(tt, 0.1));
+        const y1 = T(g, head, 90, 420, { size: 104, w: 800, a: ap(tt, 0.2), maxW: 900, lh: 1.05, lines: 3 });
+        const y2 = T(g, sub, 90, y1 + 90, { size: 42, w: 500, f: F.s, a: ap(tt, 0.6), c: 'rgba(255,255,255,.86)', maxW: 900, lines: 3 });
+        // the songs: 5 a row, the place under each, NEW / RE on new and returning ones
+        const cw = 160, gap = 25, top = y2 + 110;
+        songs.forEach((x, i) => {
+          const a = ap(tt, 1.1 + i * 0.12), cx = 90 + (i % 5) * (cw + gap), cy = top + Math.floor(i / 5) * (cw + 110);
+          g.save(); g.translate(0, (1 - a) * 40);
+          cover(g, picKey('s', x.title, x.artist), cx, cy, cw, { a });
+          T(g, '#' + x.r, cx, cy + cw + 48, { size: 36, w: 800, f: F.m, a });
+          if (x.mv === 'new' || x.mv === 're') {
+            const tag = t(x.mv === 'new' ? 'badge_new' : 'badge_re');
+            g.save(); g.globalAlpha *= a; g.fillStyle = '#ffbb33'; g.font = `800 22px ${F.m}`;
+            const tw = g.measureText(tag).width + 20; rr(g, cx + cw - tw - 8, cy + 8, tw, 34, 10); g.fill(); g.restore();
+            T(g, tag, cx + cw - tw / 2 - 8, cy + 33, { size: 22, w: 800, f: F.m, a, align: 'center', c: '#1a1200' });
+          }
+          g.restore();
+        });
+      });
     });
 
     // Off the Chart: last week's / month's chart songs that are gone now
