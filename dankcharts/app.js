@@ -8085,6 +8085,7 @@ function applyImgChoice(o, url, source) {
   refreshImgInstances(o.prefkey);
   _awardsOnImgChoice(o.prefkey);
   _igOnImgChoice(o.prefkey);   // the share window's card and Pictures row
+  if (typeof sfOnImgChoice === 'function') sfOnImgChoice(o.prefkey);   // the slideshows (story.js)
 }
 
 // Header artwork for the song, artist and album profile modals. Drawn by the

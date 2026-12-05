@@ -850,10 +850,29 @@
   const _tiles = new Map();    // key → drawn placeholder canvas
   let _queue = [], _busy = 0;
   function picKey(type, a, b) { return type + '|' + a + (b != null ? '|' + b : ''); }
+  // A picture changed on the chart pages (✎ / press-and-hold, kept in
+  // imgChoicePrefs) must reach the slideshows too (2026-12-04: they kept the
+  // first picture of the visit). Each picture remembers the pick it was made
+  // from; when that pick changes it is fetched again. prefOf turns a picture
+  // key into the chart pages' key for the same song / album / artist.
+  function prefOf(key) {
+    const [type, a, b] = key.split('|'), l = x => String(x || '').toLowerCase();
+    return type === 's' ? 'song:' + l(b) + '|||' + l(a) : type === 'a' ? 'album:' + l(b) + '|||' + l(a) : 'artist:' + l(a);
+  }
+  function pickSig(key) {
+    try { const p = typeof imgChoicePrefs !== 'undefined' && imgChoicePrefs[prefOf(key)]; return p ? 'p:' + (p.url || '') : ''; } catch (e) { return ''; }
+  }
   function wantPic(key) {
-    if (_pics.has(key)) return;
-    _pics.set(key, { img: null, done: false });
+    const old = _pics.get(key), sig = pickSig(key);
+    if (old && old.sig === sig) return;
+    // a new pick: fetch again, keeping the old picture on screen until the new one is in
+    _pics.set(key, { img: old ? old.img : null, done: false, sig });
     _queue.push(key); pump();
+  }
+  // app.js applyImgChoice calls this the moment a picture is picked or put
+  // back to automatic, so an open slideshow swaps it straight away
+  function sfOnImgChoice(prefkey) {
+    for (const k of [..._pics.keys()]) if (prefOf(k) === prefkey) wantPic(k);   // the player draws every frame, so it shows as soon as it loads
   }
   function pump() {
     while (_busy < 4 && _queue.length) {
@@ -871,7 +890,7 @@
       if (url) {
         const du = url.startsWith('data:') ? url : await _igToDataUrl(url);
         if (du) await new Promise(res => { const im = new Image(); im.onload = () => { e.img = im; res(); }; im.onerror = res; im.src = du; });
-      }
+      } else e.img = null;   // picked "no picture": the lettered tile
     } catch (err) {}
     e.done = true;
   }
@@ -4918,7 +4937,8 @@
   window.sfOpenShared = sfOpenShared;   // app.js boot: ?soundtrack=<id>
   window.sfOpenWeek = sfOpenWeek;       // weekly chart: Play your week
   window.sfOpenDay = sfOpenDay;         // Daily tab Recap, Soundtrack page: Play your day
-  window.sfOpenCountdown = sfOpenCountdown;   // weekly / monthly chart: ▶ Countdown
+  window.sfOpenCountdown = sfOpenCountdown;
+  window.sfOnImgChoice = sfOnImgChoice;         // app.js applyImgChoice: a picture was changed   // weekly / monthly chart: ▶ Countdown
   // The Soundtrack page's Share menu → "The slideshow": open the story with
   // its Share panel already up (video or the slides as pictures)
   window.sfOpenShare = function () { sfOpen(); if (P) { P.loading = null; document.getElementById('sfStory').classList.remove('sf-loading'); sfShareOpen(); } };   // straight to Share: no loading screen (the panel waits for the pictures itself)

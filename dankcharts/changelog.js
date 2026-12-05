@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 563;
+const DC_CL_I18N_V = 564;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-04', t: 'fix', a: 'soundtrack',
+    title: "Slideshows show the pictures you picked",
+    detail: "When you change a song, album or artist picture, the slideshows (your soundtrack, Play your year, Play your week and the chart countdown) now use the new one, even one that is already open. Before, they kept the first picture they had loaded until you reloaded the page." },
   { d: '2026-12-04', t: 'change', a: 'soundtrack',
     title: "Slideshows ask before closing",
     detail: "A click beside a slideshow, Esc or a swipe down no longer closes it straight away. A small window asks first, with the slideshow paused behind it: Keep watching carries on where it was, Close closes. The × button still closes it at once." },

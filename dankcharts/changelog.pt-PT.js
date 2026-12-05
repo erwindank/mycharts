@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Slideshows show the pictures you picked":
+    ["As apresentações mostram as imagens que escolheste",
+     "Quando mudas a imagem de uma música, um álbum ou um artista, as apresentações (a tua banda sonora, Toca o teu ano, Toca a tua semana e a contagem da tabela) agora usam a nova, mesmo que já estejam abertas. Antes ficavam com a primeira imagem que tinham carregado até recarregares a página."],
   "Slideshows ask before closing":
     ["As apresentações perguntam antes de fechar",
      "Um clique ao lado de uma apresentação, Esc ou deslizar para baixo já não a fecham logo. Primeiro aparece uma pequena janela, com a apresentação em pausa atrás: Continuar a ver continua onde estava e Fechar fecha. O botão × continua a fechar de imediato."],
