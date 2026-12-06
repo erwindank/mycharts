@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Every tab in artist and album windows is easy to reach":
+    ["Todos os separadores das janelas de artista e álbum ficam ao alcance",
+     "No computador, os últimos separadores da janela de um artista, álbum ou música já não ficam escondidos sob os botões de voltar e fechar. A roda do rato agora desloca os separadores para o lado, e um leve esbatido na margem mostra quando há mais separadores."],
   "Slideshows show the pictures you picked":
     ["As apresentações mostram as imagens que escolheste",
      "Quando mudas a imagem de uma música, um álbum ou um artista, as apresentações (em Sua Trilha Sonora, a banda sonora da semana e a Contagem) agora usam a nova, mesmo que já estejam abertas. Antes ficavam com a primeira imagem que tinham carregado até recarregares a página."],

@@ -370,8 +370,40 @@
     bar.innerHTML = tabs.map(function (tab) {
       return '<button type="button" role="tab" class="dp-tab" data-tab="' + tab + '" id="dpTab-' + kind + '-' + tab + '" aria-selected="false" tabindex="-1">' + esc(tt('dp_tab_' + tab)) + '</button>';
     }).join('') + '<span class="dp-tab-ink" aria-hidden="true"></span>';
+    // Soft fades at either end show there are more tabs to scroll to; they
+    // are zero-width sticky spans so the tabs and the underline don't move.
+    bar.insertAdjacentHTML('afterbegin', '<span class="dp-tabs-fade dp-tabs-fade-l" aria-hidden="true"></span>');
+    bar.insertAdjacentHTML('beforeend', '<span class="dp-tabs-fade dp-tabs-fade-r" aria-hidden="true"></span>');
     bar.hidden = tabs.length < 2;
+    wireTabScroll(bar);
     showTab(kind, o, want, true);
+    tabFades(bar);
+  }
+
+  // Turns the end fades on or off by how far the tab row is scrolled.
+  function tabFades(bar) {
+    var max = bar.scrollWidth - bar.clientWidth;
+    bar.classList.toggle('dp-more-l', max > 2 && bar.scrollLeft > 2);
+    bar.classList.toggle('dp-more-r', max > 2 && bar.scrollLeft < max - 2);
+  }
+
+  // Once per tab row: a mouse wheel scrolls it sideways (the scrollbar is
+  // hidden, so without this a desktop mouse could not reach the last tabs),
+  // and the fades follow scrolling and window resizes.
+  function wireTabScroll(bar) {
+    if (bar._dpWired) return;
+    bar._dpWired = true;
+    bar.addEventListener('wheel', function (e) {
+      if (bar.scrollWidth <= bar.clientWidth) return;
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; // trackpad sideways swipe already works
+      var max = bar.scrollWidth - bar.clientWidth;
+      // at an end, let the wheel scroll the window as normal
+      if ((e.deltaY < 0 && bar.scrollLeft <= 0) || (e.deltaY > 0 && bar.scrollLeft >= max)) return;
+      e.preventDefault();
+      bar.scrollLeft += e.deltaY;
+    }, { passive: false });
+    bar.addEventListener('scroll', function () { tabFades(bar); }, { passive: true });
+    window.addEventListener('resize', function () { tabFades(bar); });
   }
 
   function refreshTabs(kind, o) {
@@ -407,7 +439,14 @@
         ink.style.transform = 'translateX(' + active.offsetLeft + 'px)';
         ink.classList.toggle('no-anim', !!instant);
       });
-      if (!instant && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // keep the chosen tab in view, clear of the end fades (scrolls the tab
+      // row only, never the window)
+      var tb = active.parentNode;
+      if (tb && !instant) {
+        var pad = 36, l = active.offsetLeft, r = l + active.offsetWidth;
+        if (l - pad < tb.scrollLeft) tb.scrollTo({ left: Math.max(0, l - pad), behavior: 'smooth' });
+        else if (r + pad > tb.scrollLeft + tb.clientWidth) tb.scrollTo({ left: r + pad - tb.clientWidth, behavior: 'smooth' });
+      }
     }
     // Back to the top of the parts when the tab changes (but not under the header)
     var sc = o.querySelector('.dp-scroll'), bar = o.querySelector('.dp-tabs');

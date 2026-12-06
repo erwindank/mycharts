@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Every tab in artist and album windows is easy to reach":
+    ["Todas as abas das janelas de artista e álbum ficam ao alcance",
+     "No computador, as últimas abas da janela de um artista, álbum ou música não ficam mais escondidas sob os botões de voltar e fechar. A roda do mouse agora rola as abas para o lado, e um leve esmaecido na borda mostra quando há mais abas."],
   "Slideshows show the pictures you picked":
     ["As apresentações mostram as imagens que você escolheu",
      "Quando você muda a imagem de uma música, um álbum ou um artista, as apresentações (em Sua Trilha Sonora, a trilha sonora da semana e a Contagem) agora usam a nova, mesmo se já estiverem abertas. Antes elas ficavam com a primeira imagem que tinham carregado até você recarregar a página."],

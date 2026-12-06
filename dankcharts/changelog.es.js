@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Every tab in artist and album windows is easy to reach":
+    ["Todas las pestañas de las ventanas de artista y álbum están a mano",
+     "En el ordenador, las últimas pestañas de la ventana de un artista, álbum o canción ya no quedan tapadas por los botones de volver y cerrar. La rueda del ratón ahora mueve las pestañas de lado, y un suave degradado en el borde avisa cuando hay más pestañas."],
   "Slideshows show the pictures you picked":
     ["Las presentaciones muestran las imágenes que elegiste",
      "Cuando cambias la imagen de una canción, un álbum o un artista, las presentaciones (en Tu Banda Sonora, la banda sonora de la semana y la Cuenta atrás) ahora usan la nueva, incluso si ya están abiertas. Antes se quedaban con la primera imagen que habían cargado hasta que recargabas la página."],
