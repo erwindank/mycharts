@@ -21469,6 +21469,10 @@ function _colwDragStart(e, type, set, th) {
 _colwDesktop.addEventListener('change', () => ['songs', 'artists', 'albums'].forEach(_colwApply));
 
 function renderAll() {
+  // Background build of the whole chart history for the details panels: starts
+  // (or carries on) 5 s after the last render, so it never competes with the
+  // page while someone is clicking around (_crWarmStep)
+  _crWarmSchedule();
   if (currentPeriod === 'rawdata') { applyRawFilters({ keepPage: true }); return; }
   // Wake the backend early — user is browsing and may want to play a track soon
   _ytPrewarmBackend();
@@ -23903,11 +23907,28 @@ function _crBucketAlbums(albums) {
   return order.map(b => byBucket[b]).filter(g => g.length);
 }
 
+/* Builds one period type's whole chart history. Written as a generator
+   (2026-12-07) so the same code can run two ways with identical results:
+   _buildChartRunFull() runs it straight through, and the background warm-up
+   (_crWarmStep) runs it a few milliseconds at a time after the page settles,
+   so the first details panel no longer freezes the page for seconds on a big
+   library. The `yield`s are only pause points; they never change the result. */
 function _buildChartRunFull(period) {
+  return _crDrain(_buildChartRunFullSteps(period));
+}
+// Runs a step generator to the end and returns what it returned
+function _crDrain(it) {
+  let r;
+  do { r = it.next(); } while (!r.done);
+  return r.value;
+}
+function* _buildChartRunFullSteps(period) {
   const periodMap = {};
   const _isYear = period === 'year';
   const _crRoll = rollupOn(RU_PERIOD);
+  let _step = 0;   // plays since the last pause point
   for (const p of allPlays) {
+    if (++_step >= 1024) { _step = 0; yield; }
     let key;
     if (period === 'week') key = playWeekKeyOf(p);
     else if (period === 'month') key = monthKeyOf(p);
@@ -23995,6 +24016,8 @@ function _buildChartRunFull(period) {
       const src = type === 'albumsMixed' ? 'albums' : type;   // the tally it ranks
       // Assign chartStatus to each item for this period
       for (const [k, data] of Object.entries(pm[src])) {
+        // a pause point inside a big period too (a year can hold 20k+ songs)
+        if (++_step >= 4096) { _step = 0; yield; }
         const prevRk = prevChartKeys[type].get(k);
         data.chartStatus = prevRk !== undefined ? 0 : everChartedKeys[type].has(k) ? 1 : 2;
         data.prevRank = prevRk !== undefined ? prevRk : Infinity;
@@ -24015,7 +24038,9 @@ function _buildChartRunFull(period) {
       // would wipe the first one's prev-rank map.
       const newPrevKeys = new Map();
       for (const groupEntries of groups) {
-        const ranked = groupEntries.sort(([, a], [, b]) => rankSortWithStatus(a, b)).slice(0, sizeForPeriod);
+        // Only the chart's own Top N needs ordering (_crTopSorted skips sorting
+        // the long tail that can't reach it — same ranks as a full sort)
+        const ranked = _crTopSorted(groupEntries, sizeForPeriod, _crEntryCmp, _crEntryCount).slice(0, sizeForPeriod);
         ranked.forEach(([k], i) => { newPrevKeys.set(k, i + 1); everChartedKeys[type].add(k); });
         ranked.forEach(([k, data], i) => {
           const rank = i + 1;
@@ -24041,9 +24066,33 @@ function _buildChartRunFull(period) {
         });
       }
       prevChartKeys[type] = newPrevKeys;
+      yield;   // a pause point after each chart of each period
     }
   }
   return { period, curKey: null, periodMap, result };
+}
+
+const _crEntryCmp = ([, a], [, b]) => rankSortWithStatus(a, b);
+const _crEntryCount = ([, d]) => d.count;
+/* Returns `arr` (or the part of it that matters) sorted by `cmp`, where the
+   first n items are exactly the first n a full sort would give. Every
+   chart's sort puts the play count first, so nothing with fewer plays than
+   the n-th biggest count can make the top n: those are dropped before
+   sorting. Ties on that count are all kept, and Array.sort is stable, so
+   the order matches a full sort item for item. Big lists (a year's songs:
+   thousands of items for a Top 100) get much cheaper; short ones are just
+   sorted. `n` can include zones after the chart (Bubbling Under). */
+function _crTopSorted(arr, n, cmp, countOf) {
+  const m = arr.length;
+  // (a size that isn't a plain positive number — Infinity, unset — gets the full sort)
+  if (!(n > 0) || !Number.isFinite(n) || m <= n * 2 + 16) return arr.sort(cmp);
+  const counts = new Float64Array(m);
+  for (let i = 0; i < m; i++) counts[i] = countOf(arr[i]);
+  counts.sort();                     // numbers, ascending
+  const floor = counts[m - n];       // the n-th biggest count
+  const keep = [];
+  for (let i = 0; i < m; i++) if (countOf(arr[i]) >= floor) keep.push(arr[i]);
+  return keep.sort(cmp);
 }
 
 /* Narrows a full-history run to everything up to and including curKey.
@@ -24104,9 +24153,70 @@ let _crCacheGen = null;   // generation the two caches above were built under
    read .periodMap from here rather than regrouping the library themselves.
    Callers must treat it as read-only; it is shared. */
 function _crFull(period) {
+  const gen = _crCacheCheck();
+  if (_crFullCache[period]) return _crFullCache[period];
+  // The background warm-up is part-way through this one: finish it here
+  // instead of starting over, so its work so far isn't wasted.
+  if (_crWarm && _crWarm.gen === gen && _crWarm.period === period) {
+    const it = _crWarm.it; _crWarm = null;
+    return (_crFullCache[period] = _crDrain(it));
+  }
+  return (_crFullCache[period] = _buildChartRunFull(period));
+}
+// Empties the run caches when the generation moved; returns the generation
+function _crCacheCheck() {
   const gen = _crGeneration();
-  if (gen !== _crCacheGen) { _crFullCache = {}; _crSliceCache = {}; _crCacheGen = gen; }
-  return _crFullCache[period] || (_crFullCache[period] = _buildChartRunFull(period));
+  if (gen !== _crCacheGen) { _crFullCache = {}; _crSliceCache = {}; _crCacheGen = gen; _crWarm = null; }
+  return gen;
+}
+
+/* ── Background warm-up (2026-12-07) ─────────────────────────────────────
+   The details panels (and Records, share pictures…) need the whole chart
+   history of every chart: weekly, monthly, yearly (_crFull) and daily
+   (daily.js dyWarmSteps). Built in one go on the first click that was ~17 s
+   of frozen page on a phone at 240k plays. So a few seconds after the charts
+   load, they are built here in slices of ~12 ms with gaps in between, which
+   keeps scrolling and taps smooth. Anything that needs a run before the
+   warm-up reaches it just builds it as before (finishing a half-done one).
+   Each run is cached until the data or a setting changes (_crGeneration);
+   after a change the warm-up starts again on the next load/poll/render. */
+let _crWarm = null;      // { gen, period, it } — the build in progress
+let _crWarmTimer = 0;
+const CR_WARM_SLICE_MS = 12;   // work per slice
+const CR_WARM_GAP_MS = 25;     // free time for the page between slices
+function _crWarmSchedule(delay) {
+  clearTimeout(_crWarmTimer);
+  _crWarmTimer = setTimeout(_crWarmStep, delay == null ? 5000 : delay);
+}
+function _crWarmStep() {
+  _crWarmTimer = 0;
+  if (typeof allPlays === 'undefined' || !allPlays || !allPlays.length) return;
+  // A tab in the background gets no slices; try again when it's looked at
+  if (document.hidden) { _crWarmSchedule(3000); return; }
+  const gen = _crCacheCheck();
+  if (!_crWarm) {
+    const next = ['week', 'month', 'year'].find(p => !_crFullCache[p]);
+    if (next) _crWarm = { gen, period: next, it: _buildChartRunFullSteps(next) };
+    // then the daily chart's history (daily.js), which checks its own cache
+    else if (typeof dyWarmSteps === 'function' && dyWarmNeeded()) _crWarm = { gen, period: 'day', it: dyWarmSteps() };
+    else return;   // everything is built
+  }
+  const job = _crWarm, end = performance.now() + CR_WARM_SLICE_MS;
+  let r;
+  try {
+    do { r = job.it.next(); } while (!r.done && performance.now() < end && _crWarm === job);
+  } catch (e) {
+    // Never let the warm-up break the page: drop it, and the run gets built
+    // the normal way when something needs it
+    console.warn('chart warm-up stopped:', e);
+    _crWarm = null;
+    return;
+  }
+  if (r.done && _crWarm === job) {
+    _crWarm = null;
+    if (job.period !== 'day' && job.gen === _crCacheGen) _crFullCache[job.period] = r.value;
+  }
+  _crWarmSchedule(CR_WARM_GAP_MS);
 }
 
 function buildChartRun(period) {

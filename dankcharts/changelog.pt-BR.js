@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Song details open right away, even with a huge history":
+    ["Os detalhes de uma música abrem na hora, mesmo com um histórico enorme",
+     "Na primeira vez que você abria os detalhes de uma música, álbum ou artista, a página podia travar por vários segundos numa biblioteca grande enquanto calculava todas as paradas da sua história. Agora esse trabalho acontece em segundo plano alguns segundos depois de carregar, em pedacinhos para tudo continuar fluido, e os detalhes já estão prontos quando você toca. As paradas também são calculadas mais rápido."],
   "No more short freezes when new Last.fm plays come in":
     ["Chega de pequenas travadas quando chegam reproduções novas do Last.fm",
      "Com um histórico grande no Last.fm, a página parava por um instante sempre que abria e sempre que chegava um scrobble novo, porque salvava o seu histórico inteiro de novo. Agora ela só salva o que é novo, então tudo fica fluido."],

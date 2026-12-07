@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 568;
+const DC_CL_I18N_V = 569;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-07', t: 'perf', a: 'charts',
+    title: "Song details open right away, even with a huge history",
+    detail: "The first time you opened the details under a song, album or artist, the page could freeze for many seconds on a big library while it worked out every chart you ever had. Now that work happens quietly in the background a few seconds after the charts load, in small pieces so scrolling stays smooth, and the details are ready when you tap. Charts also get worked out faster." },
   { d: '2026-12-07', t: 'perf', a: 'data',
     title: "No more short freezes when new Last.fm plays come in",
     detail: "With a big Last.fm history, the page used to stop for a moment every time it opened and every time a new scrobble came in, because it saved your whole history again. Now it only saves what is new, so everything stays smooth." },

@@ -91,15 +91,28 @@ function dyDateRange() {
    change. Ties end on the first play met in allPlays (newest first), the
    same "firstAchieved" the weekly sort (rankSortWithStatus) uses, so a
    day's ranks here and on screen agree. */
+function _dyHistGen() {
+  return [_stampEpoch, _playsVersion, _releaseEpoch, dySizeOf('songs'), dySizeOf('artists'), dySizeOf('albums'), albumsFilterBucket() || '', singleRollupLevel(), _aroundSizesSig()].join('|');
+}
 function dyHistory() {
-  const gen = [_stampEpoch, _playsVersion, _releaseEpoch, dySizeOf('songs'), dySizeOf('artists'), dySizeOf('albums'), albumsFilterBucket() || '', singleRollupLevel(), _aroundSizesSig()].join('|');
+  const gen = _dyHistGen();
   if (_dyHist && _dyHist.gen === gen) return _dyHist;
-
-  const byDay = {};   // ds → { plays, songs: {k: e}, artists: {k: e}, albums: {k: e}, list: [plays] }
+  // The background warm-up (dyWarmSteps) is part-way through this same
+  // history: finish it instead of starting over
+  if (_dyHistWarm && _dyHistWarm.gen === gen) { const it = _dyHistWarm.it; _dyHistWarm = null; return _crDrain(it); }
+  return _crDrain(_dyHistorySteps(gen));
+}
+/* The build itself, as a generator (2026-12-07): dyHistory() runs it straight
+   through, the warm-up in app.js (_crWarmStep) a few ms at a time. The
+   `yield`s are only pause points and never change the result. */
+function* _dyHistorySteps(gen) {
+  const byDay = {};
+  let step = 0;   // plays since the last pause point   // ds → { plays, songs: {k: e}, artists: {k: e}, albums: {k: e}, list: [plays] }
   let timedN = 0;
   // Daily charts are period charts (app.js rollupTargets, RU_PERIOD)
   const roll = rollupOn(RU_PERIOD);
   for (const p of allPlays) {
+    if (++step >= 1024) { step = 0; yield; }
     const ds = dayStrOf(p);
     const ms = msOf(p);
     const d = byDay[ds] || (byDay[ds] = { plays: 0, songs: {}, artists: {}, albums: {}, firstP: p, firstMs: ms, lastP: p, lastMs: ms, list: [] });
@@ -124,6 +137,7 @@ function dyHistory() {
     tallyAlbumPlay(d.albums, p, roll, () => ({ count: 0, first: ms }));
   }
 
+  step = 0;   // the ranking stage counts days, not plays
   const days = Object.keys(byDay).sort();
   const charts = { songs: {}, artists: {}, albums: {} };   // type → ds → [{ k, rank, count }]
   // Each day's Bubbling Under zone: the entries just below the chart (the BU
@@ -142,14 +156,17 @@ function dyHistory() {
         const pr = prevRank[k];
         return { k, count: e.count, first: e.first, status: pr ? 0 : ever[type].has(k) ? 1 : 2, prevRank: pr || Infinity };
       });
-      rows.sort((a, b) => b.count - a.count || a.status - b.status || a.prevRank - b.prevRank || a.first - b.first);
       const size = dySizeOf(type);
-      const top = rows.slice(0, size).map((r, i) => ({ k: r.k, rank: i + 1, count: r.count }));
-      charts[type][ds] = top;
       const buN = buSizeOf(type);   // the BU size from ⋮ → Size, same as the weekly chart's
-      const buRows = rows.slice(size, size + buN);
+      // Only the chart + Bubbling Under part needs ordering (app.js _crTopSorted:
+      // same order as a full sort for those, the rest isn't sorted)
+      const sorted = _crTopSorted(rows, size + buN, _dyRowCmp, _dyRowCount);
+      const top = sorted.slice(0, size).map((r, i) => ({ k: r.k, rank: i + 1, count: r.count }));
+      charts[type][ds] = top;
+      const buRows = sorted.slice(size, size + buN);
       if (buRows.length) bu[type][ds] = buRows.map((r, i) => ({ k: r.k, buRank: i + 1, count: r.count }));
       for (const r of top) ever[type].add(r.k);
+      if (++step >= 8) { step = 0; yield; }   // a pause point every few days
     }
   }
 
@@ -430,12 +447,56 @@ function dyChartRun(h, ds) {
    combined chart under 'albumsMixed'. Ties break as on the daily chart.
    Cached until the plays or the chart settings change. */
 let _dyFull = null;
+// Background builds part-way through: { gen, it } (see dyWarmSteps)
+let _dyHistWarm = null, _dyFullWarm = null;
+// The daily charts' tie order, shared by dyHistory and dyFullRun
+const _dyRowCmp = (a, b) => b.count - a.count || a.status - b.status || a.prevRank - b.prevRank || a.first - b.first;
+const _dyRowCount = r => r.count;
+
+/* For app.js's background warm-up (_crWarmStep): is the daily history or its
+   full chart run still unbuilt for the current data and settings? */
+function dyWarmNeeded() {
+  if (!allPlays || !allPlays.length) return false;
+  if (!(_dyHist && _dyHist.gen === _dyHistGen())) return true;
+  return !(_dyFull && _dyFull.gen === _dyFullGen(_dyHist));
+}
+/* Builds both, a slice at a time. Each half is kept in _dyHistWarm /
+   _dyFullWarm while in progress, so dyHistory()/dyFullRun() called in the
+   middle (the Daily tab, a details panel) finish it rather than start over —
+   after which this simply stops. */
+function* dyWarmSteps() {
+  const hg = _dyHistGen();
+  if (!(_dyHist && _dyHist.gen === hg)) {
+    const w = _dyHistWarm && _dyHistWarm.gen === hg ? _dyHistWarm : (_dyHistWarm = { gen: hg, it: _dyHistorySteps(hg) });
+    while (_dyHistWarm === w) {
+      if (w.it.next().done) { if (_dyHistWarm === w) _dyHistWarm = null; break; }
+      yield;
+    }
+  }
+  if (!(_dyHist && _dyHist.gen === hg)) return;   // settings moved meanwhile: the next warm-up handles it
+  const fg = _dyFullGen(_dyHist);
+  if (_dyFull && _dyFull.gen === fg) return;
+  const w = _dyFullWarm && _dyFullWarm.gen === fg ? _dyFullWarm : (_dyFullWarm = { gen: fg, it: _dyFullRunSteps(_dyHist, fg) });
+  while (_dyFullWarm === w) {
+    if (w.it.next().done) { if (_dyFullWarm === w) _dyFullWarm = null; break; }
+    yield;
+  }
+}
+function _dyFullGen(h) {
+  return h.gen + '|' + separatedTypes().join(',') + '|' + hiddenTypes().join(',');
+}
 function dyFullRun() {
   const h = dyHistory();
+  const gen = _dyFullGen(h);
+  if (_dyFull && _dyFull.gen === gen) return _dyFull.run;
+  if (_dyFullWarm && _dyFullWarm.gen === gen) { const it = _dyFullWarm.it; _dyFullWarm = null; return _crDrain(it); }
+  return _crDrain(_dyFullRunSteps(h, gen));
+}
+// The build itself, as a generator — see _dyHistorySteps
+function* _dyFullRunSteps(h, gen) {
   const sep = separatedTypes().length > 0;   // builds the combined 'albumsMixed'
   const split = albumBucketsOn();            // ranks per bucket, drops left-out types
-  const gen = h.gen + '|' + separatedTypes().join(',') + '|' + hiddenTypes().join(',');
-  if (_dyFull && _dyFull.gen === gen) return _dyFull.run;
+  let step = 0;
 
   const types = sep ? ['songs', 'artists', 'albumsMixed', 'albums'] : ['songs', 'artists', 'albums'];
   const result = {}, prev = {}, ever = {};
@@ -457,8 +518,8 @@ function dyFullRun() {
           const pr = joined ? prev[type].get(k) : undefined;
           return { k, count: e.count, first: e.first, status: pr ? 0 : ever[type].has(k) ? 1 : 2, prevRank: pr || Infinity };
         });
-        rows.sort((a, b) => b.count - a.count || a.status - b.status || a.prevRank - b.prevRank || a.first - b.first);
-        rows.slice(0, dySizeOf(src)).forEach((r, i) => {
+        // Only the Top N needs ordering (app.js _crTopSorted)
+        _crTopSorted(rows, dySizeOf(src), _dyRowCmp, _dyRowCount).slice(0, dySizeOf(src)).forEach((r, i) => {
           const rank = i + 1;
           ranks.set(r.k, rank);
           ever[type].add(r.k);
@@ -476,6 +537,7 @@ function dyFullRun() {
       prev[type] = ranks;
     }
     lastDs = ds;
+    if (++step >= 8) { step = 0; yield; }   // a pause point every few days
   }
   const run = { period: 'day', curKey: lastDs, periodMap, result };
   _dyFull = { gen, run };
