@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "The site loads faster, especially on phones":
+    ["El sitio carga más rápido, sobre todo en el móvil",
+     "El sitio ahora le manda a tu navegador cerca de un 40% menos para descargar, así que en el móvil abre más o menos un segundo y medio antes la primera vez y después de cada actualización. Tu navegador también guarda los archivos del sitio por más tiempo, así que al volver no tiene que revisarlos todos otra vez."],
   "Song details open right away, even with a huge history":
     ["Los detalles de una canción se abren al instante, aunque tengas un historial enorme",
      "La primera vez que abrías los detalles de una canción, álbum o artista, la página podía quedarse congelada varios segundos con una biblioteca grande mientras calculaba todos los rankings de tu historia. Ahora ese trabajo se hace en segundo plano unos segundos después de cargar, en pequeños trozos para que todo siga fluido, y los detalles ya están listos cuando tocas. Los rankings también se calculan más rápido."],

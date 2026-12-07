@@ -12,3 +12,7 @@ backend/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# dankcharts build step (dankcharts/build.mjs)
+dankcharts/node_modules/
+dankcharts/dist/

@@ -1,0 +1,11 @@
+{
+  "name": "dankcharts-site",
+  "private": true,
+  "description": "Build step for dankcharts.fm. Cloudflare Pages runs `npm run build`, which copies the site into dist/ and shrinks the JS/CSS there. The files in this folder keep all their comments.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

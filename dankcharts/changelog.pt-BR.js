@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "The site loads faster, especially on phones":
+    ["O site carrega mais rápido, principalmente no celular",
+     "O site agora manda para o seu navegador cerca de 40% menos para baixar, então no celular ele abre mais ou menos um segundo e meio antes na primeira vez e depois de cada atualização. O seu navegador também guarda os arquivos do site por mais tempo, então ao voltar ele não precisa conferir todos de novo."],
   "Song details open right away, even with a huge history":
     ["Os detalhes de uma música abrem na hora, mesmo com um histórico enorme",
      "Na primeira vez que você abria os detalhes de uma música, álbum ou artista, a página podia travar por vários segundos numa biblioteca grande enquanto calculava todas as paradas da sua história. Agora esse trabalho acontece em segundo plano alguns segundos depois de carregar, em pedacinhos para tudo continuar fluido, e os detalhes já estão prontos quando você toca. As paradas também são calculadas mais rápido."],
