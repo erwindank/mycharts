@@ -48670,10 +48670,21 @@ function openStreakModal(opts) {
   }
 
   // Hall of Fame: the top 5 records for each type (artists, albums, songs).
-  function hofTop(type) {
+  // When singles and/or EPs are set Apart (Settings → Charts), they get their own
+  // top 5 (2026-12-06, user asked) and leave the Albums list, the same way they
+  // have their own chart. `bucket` is the albumBucketOf() bucket to keep; rows stay
+  // type 'album' so covers, the ⋮ menu and the "running again" check work unchanged.
+  // "Leave out" types are NOT dropped here: streaks deliberately ignore that switch.
+  const hofSep = typeof separatedTypes === 'function' ? separatedTypes() : [];
+  function hofTop(type, bucket) {
     const best = type === 'song' ? songBest : type === 'artist' ? artBest : albBest;
     const days = type === 'song' ? songDays : type === 'artist' ? artistDays : albumDays;
-    return Object.keys(best).filter(k => best[k] >= 2)
+    const inBucket = k => {
+      if (type !== 'album' || !hofSep.length) return true;
+      const b = albumBucketOfKey(k);
+      return bucket ? b === bucket : !hofSep.includes(b); // albums list: everything not Apart
+    };
+    return Object.keys(best).filter(k => best[k] >= 2 && inBucket(k))
       .sort((x, y) => best[y] - best[x] || x.localeCompare(y)).slice(0, 5)
       .map(k => {
         const r = longestStreakRange(days[k]);
@@ -48683,6 +48694,8 @@ function openStreakModal(opts) {
       });
   }
   const hallOfFame = { artist: hofTop('artist'), album: hofTop('album'), song: hofTop('song') };
+  // Extra groups for separated types, keyed by type id ('single', 'ep'), in Settings order.
+  const hofSepGroups = hofSep.map(tp => ({ tp, list: hofTop('album', tp) })).filter(g => g.list.length);
   // Graveyard: record streaks of 7+ days for things not on a streak right now.
   const graveyardAll = mergeSingles(fameCandidates.filter(it => !liveLen.has(it.type + '|' + it.key)));
 
@@ -49493,11 +49506,14 @@ function openStreakModal(opts) {
       `<span class="streak-days sk-row-len" data-len="${it.len}">0d</span>${_eaMoreBtn()}</div></div>`;
   }
   function hofSection() {
-    const groups = ['artist', 'album', 'song'].filter(tp => hallOfFame[tp].length);
+    // Order: Artists, Albums, then Singles / EPs (when Apart), then Songs.
+    const groups = ['artist', 'album'].filter(tp => hallOfFame[tp].length).map(tp => ({ label: t('sk_fire_' + tp), list: hallOfFame[tp] }))
+      .concat(hofSepGroups.map(g => ({ label: t('rtype_' + g.tp + '_plural'), list: g.list })))
+      .concat(hallOfFame.song.length ? [{ label: t('sk_fire_song'), list: hallOfFame.song }] : []);
     if (!groups.length) return '';
     const collapsed = localStorage.getItem('skc-fame') === '1';
-    const inner = groups.map(tp =>
-      `<div class="sk-hof-group"><div class="sk-hof-h">${esc(t('sk_fire_' + tp))}</div>${hallOfFame[tp].map(hofRowHtml).join('')}</div>`).join('');
+    const inner = groups.map(g =>
+      `<div class="sk-hof-group"><div class="sk-hof-h">${esc(g.label)}</div>${g.list.map(hofRowHtml).join('')}</div>`).join('');
     return `<div class="streak-section streak-section--fame${collapsed ? ' streak-section--collapsed' : ''}" data-skid="fame">` +
       `<div class="streak-section-title" onclick="_streakToggleSection(this.closest('.streak-section'))"><span class="sk-chev">${collapsed ? '▶' : '▼'}</span> 🏅 ${esc(t('sk_hof_title'))}</div>` +
       `<div class="sk-sec-body${collapsed ? ' sk-sec-hidden' : ''}"><div class="sk-hof-groups">${inner}</div></div></div>`;
@@ -49935,7 +49951,7 @@ function openStreakModal(opts) {
   if (flameEl) flameEl.dataset.tier = liveAll.length ? _skTier(liveAll[0].len).key : 'spark';
 
   // Everything the share image needs (built later by skOpenCard).
-  const everBest = ['artist', 'album', 'song'].map(tp => hallOfFame[tp][0]).filter(Boolean).sort((x, y) => y.len - x.len)[0] || null;
+  const everBest = ['artist', 'album', 'song'].map(tp => hallOfFame[tp][0]).concat(hofSepGroups.map(g => g.list[0])).filter(Boolean).sort((x, y) => y.len - x.len)[0] || null;
   window._skShareCtx = {
     dateLabel: new Date(todayStr + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
     alive: aliveTotal, kept: totalActive, risk: atRisk.length,
