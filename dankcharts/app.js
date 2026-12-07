@@ -18510,6 +18510,8 @@ document.getElementById('periodNav').addEventListener('click', e => {
     document.getElementById('playlistsView').style.display = 'none';
     document.getElementById('chartsguideView').style.display = 'none';
     document.getElementById('rawDataView').style.display = 'block';
+    // Match case never stays on: coming back to Raw Data starts with it off
+    document.getElementById('rawFilterCase').checked = false;
     applyRawFilters();
     updateScrobbleBtn();
     return;
@@ -19101,17 +19103,27 @@ function rawFmtDate(d) {
   return `${td.getDate()} ${monthName} ${td.getFullYear()} ${hours}:${mins}`;
 }
 
+// Match case (2026-12-07): with cs on, the text must match capitals too.
+// Off, both sides are lowercased like before. Used by the Raw Data page and
+// by the Raw data tab in song / album / artist windows.
+function rawTextHas(text, query, cs) {
+  return cs ? String(text).includes(query) : String(text).toLowerCase().includes(query);
+}
+
 function applyRawFilters({ keepPage = false } = {}) {
-  const fSong = document.getElementById('rawFilterSong').value.trim().toLowerCase();
-  const fArtist = document.getElementById('rawFilterArtist').value.trim().toLowerCase();
-  const fAlbum = document.getElementById('rawFilterAlbum').value.trim().toLowerCase();
+  // Match case is a one-search switch: never saved anywhere
+  const cs = document.getElementById('rawFilterCase').checked;
+  const norm = v => cs ? v.trim() : v.trim().toLowerCase();
+  const fSong = norm(document.getElementById('rawFilterSong').value);
+  const fArtist = norm(document.getElementById('rawFilterArtist').value);
+  const fAlbum = norm(document.getElementById('rawFilterAlbum').value);
   const fCorrected = document.getElementById('rawFilterCorrected').checked;
   const dupes = rawDupesOn() ? rawDupeSet() : null;
 
   rawFiltered = allPlays.filter(p => {
-    if (fSong && !p.title.toLowerCase().includes(fSong)) return false;
-    if (fArtist && !p.artist.toLowerCase().includes(fArtist)) return false;
-    if (fAlbum && !p.album.toLowerCase().includes(fAlbum)) return false;
+    if (fSong && !rawTextHas(p.title, fSong, cs)) return false;
+    if (fArtist && !rawTextHas(p.artist, fArtist, cs)) return false;
+    if (fAlbum && !rawTextHas(p.album, fAlbum, cs)) return false;
     // day strings (YYYY-MM-DD) compare in date order
     if (rawDateFrom || rawDateTo) {
       const ds = dayStrOf(p);
@@ -19365,9 +19377,11 @@ document.getElementById('rawClearBtn').addEventListener('click', () => {
   rawDateRender();
   document.getElementById('rawFilterCorrected').checked = false;
   document.getElementById('rawFilterDupes').checked = false;
+  document.getElementById('rawFilterCase').checked = false;   // Match case off again
   applyRawFilters();
 });
 
+document.getElementById('rawFilterCase').addEventListener('change', () => applyRawFilters());
 document.getElementById('rawFilterCorrected').addEventListener('change', applyRawFilters);
 document.getElementById('rawFilterDupes').addEventListener('change', applyRawFilters);
 
@@ -23657,6 +23671,11 @@ function buildItemRawDataHTML(type, key) {
   return `<div id="${cid}" class="cr-rawdata-wrap" data-sort="date" data-dir="desc">
     <div class="cr-rawdata-controls">
       <input class="cr-rawdata-search" type="text" placeholder="${esc(t('raw_item_search'))}" aria-label="${esc(t('raw_item_search'))}" oninput="rawDataFilter('${cid}')">
+      <!-- Match case: off each time the window opens, never saved -->
+      <label class="raw-corrected-toggle" title="${esc(t('raw_match_case_tip'))}">
+        <input type="checkbox" class="cr-rawdata-case" autocomplete="off" onchange="rawDataFilter('${cid}')">
+        <span>${esc(t('raw_match_case'))}</span>
+      </label>
       <span class="cr-rawdata-count" id="${cid}-count">${_rawDataCount(itemPlays.length, itemPlays.length, false)}</span>
     </div>
     <div class="cr-rawdata-scroll">
@@ -23681,11 +23700,15 @@ function _rawDataCount(shown, total, filtered) {
     : t(total === 1 ? 'raw_total_one' : 'raw_total', { n: total.toLocaleString() });
 }
 
-function _rawDataRows(plays, sort, dir, query) {
-  let list = query ? plays.filter(p => {
-    const q = query.toLowerCase();
-    return p.title.toLowerCase().includes(q) || p.artist.toLowerCase().includes(q) || p.album.toLowerCase().includes(q);
-  }) : plays;
+// The plays the window's search box lets through; cs = Match case ticked
+function _rawDataMatch(plays, query, cs) {
+  if (!query) return plays;
+  const q = cs ? query : query.toLowerCase();
+  return plays.filter(p => rawTextHas(p.title, q, cs) || rawTextHas(p.artist, q, cs) || rawTextHas(p.album, q, cs));
+}
+
+function _rawDataRows(plays, sort, dir, query, cs = false) {
+  let list = _rawDataMatch(plays, query, cs);
   list = [...list].sort((a, b) => {
     let cmp = 0;
     if (sort === 'date') cmp = a.date - b.date;
@@ -23725,10 +23748,9 @@ function _rawDataRender(cid, sort, dir, query) {
   const countEl = document.getElementById(cid + '-count');
   if (!wrap || !tbody) return;
   const plays = _rawDataPlaysCache.get(cid) || [];
-  tbody.innerHTML = _rawDataRows(plays, sort, dir, query);
-  const visibleCount = query
-    ? plays.filter(p => { const q = query.toLowerCase(); return p.title.toLowerCase().includes(q) || p.artist.toLowerCase().includes(q) || p.album.toLowerCase().includes(q); }).length
-    : plays.length;
+  const cs = !!wrap.querySelector('.cr-rawdata-case')?.checked;   // Match case
+  tbody.innerHTML = _rawDataRows(plays, sort, dir, query, cs);
+  const visibleCount = _rawDataMatch(plays, query, cs).length;
   if (countEl) countEl.textContent = _rawDataCount(visibleCount, plays.length, !!query);
   wrap.querySelectorAll('thead th[data-col]').forEach(th => {
     const active = th.dataset.col === sort;

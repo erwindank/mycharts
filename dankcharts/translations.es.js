@@ -4009,6 +4009,8 @@ TRANSLATIONS['es'] = Object.assign({
     raw_clear: '✕ Limpiar',
     raw_corrected_only: 'Solo corregidos',
     raw_corrected_tip: 'Muestra solo las reproducciones que tus reglas de autocorrección han cambiado',
+    raw_match_case: 'Mayúsculas exactas',
+    raw_match_case_tip: 'Márcalo para distinguir mayúsculas en esta búsqueda ("LOVE" encuentra "LOVE", no "Love"). Se desactiva solo.',
     raw_th_num: '#',
     raw_th_date_time: 'Fecha y Hora',
     raw_th_song_title: 'Título de Canción',

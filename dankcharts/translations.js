@@ -4065,6 +4065,9 @@ const TRANSLATIONS = {
     raw_clear: '✕ Clear',
     raw_corrected_only: 'Corrected only',
     raw_corrected_tip: 'Show only plays your auto-correct rules have changed',
+    // Match case (2026-12-07): off by default, never saved
+    raw_match_case: 'Match case',
+    raw_match_case_tip: 'Tick to tell capitals apart for this search ("LOVE" finds "LOVE", not "Love"). It turns off again by itself.',
     raw_th_num: '#',
     raw_th_date_time: 'Date & Time',
     raw_th_song_title: 'Song Title',
