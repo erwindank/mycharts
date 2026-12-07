@@ -8422,6 +8422,74 @@ async function deleteFromIDB(key) {
   } catch (e) { /* ignore */ }
 }
 
+// ── Last.fm cache: the big copy + a small "top-up" copy (2026-12-07) ──
+// The big copy (IDB_LASTFM_KEY) holds the whole history. Writing it makes the
+// browser copy every row on the main thread first, which froze the page for
+// ~0.5 s at 240k plays on a phone — and it happened on every page load (even
+// when Last.fm had nothing new, just to update the time) and again for every
+// new scrobble the poll picked up while music was playing.
+// Now those small, frequent writes go to IDB_LASTFM_ADD_KEY instead:
+//   { data: rows newer than the big copy, newest first, ts: last sync time }
+// _lfmLoadCache() hands readers the two merged, so they see exactly what the
+// single copy used to hold. _lfmSaveFull() replaces the big copy and clears
+// the top-up in ONE transaction, so a row can never be counted twice. Once
+// the top-up passes LFM_ADD_MAX rows, the next sync folds it into the big copy.
+const IDB_LASTFM_ADD_KEY = 'lastfm_add';
+const LFM_ADD_MAX = 5000;
+async function _lfmLoadCache() {
+  const [main, add] = await Promise.all([loadFromIDB(IDB_LASTFM_KEY), loadFromIDB(IDB_LASTFM_ADD_KEY)]);
+  // A top-up with no big copy under it (storage was cleared halfway) is ignored
+  if (!main || !Array.isArray(main.data)) return main;
+  main._addLen = 0;   // how many rows came from the top-up (for the fold check)
+  if (add) {
+    if (Array.isArray(add.data) && add.data.length) { main.data = add.data.concat(main.data); main._addLen = add.data.length; }
+    if (add.ts > (main.ts || 0)) main.ts = add.ts;
+  }
+  return main;
+}
+// Replaces the big copy and empties the top-up, together
+async function _lfmSaveFull(value) {
+  try {
+    const db = await openIDB();
+    return new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const st = tx.objectStore(IDB_STORE);
+      st.put(value, IDB_LASTFM_KEY);
+      st.delete(IDB_LASTFM_ADD_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = e => { console.warn('IDB save failed for ' + IDB_LASTFM_KEY + ':', e.target.error && e.target.error.name); resolve(false); };
+      tx.onabort = e => { console.warn('IDB save aborted for ' + IDB_LASTFM_KEY + ':', tx.error && tx.error.name); resolve(false); };
+    });
+  } catch (e) { console.warn('IDB unavailable:', e); return false; }
+}
+// Puts new rows (newest first) on top of the top-up, and/or records the sync
+// time. Read and write happen in one transaction, so a poll and a sync that
+// land together can't drop each other's rows.
+async function _lfmAddRows(rows, ts) {
+  try {
+    const db = await openIDB();
+    return new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const st = tx.objectStore(IDB_STORE);
+      const req = st.get(IDB_LASTFM_ADD_KEY);
+      req.onsuccess = () => {
+        const add = req.result || { data: [] };
+        if (!Array.isArray(add.data)) add.data = [];
+        if (rows && rows.length) add.data = rows.concat(add.data);
+        if (ts) add.ts = ts;
+        st.put(add, IDB_LASTFM_ADD_KEY);
+      };
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    });
+  } catch (e) { return false; }
+}
+function _lfmCacheDelete() {
+  deleteFromIDB(IDB_LASTFM_KEY);
+  deleteFromIDB(IDB_LASTFM_ADD_KEY);
+}
+
 // Remembers the last rendered play count (digits only) so the odometer
 // knows which direction/distance to roll when the count changes.
 let _prevSyncCountDigits = null;
@@ -8850,7 +8918,8 @@ async function syncFromLastFm() {
 
   // Serve from IndexedDB cache first (survives page refresh) — stale-while-revalidate:
   // render whatever we have immediately, and only hit the network in the background.
-  const cached = await loadFromIDB(IDB_LASTFM_KEY);
+  // The big copy and the small top-up, merged (_lfmLoadCache)
+  const cached = await _lfmLoadCache();
   // Older history from a file (older-history.js) is read before the first
   // paint, so the cached charts already include the days it fills
   if (typeof dcLoadOlderHistory === 'function') await dcLoadOlderHistory();
@@ -8978,7 +9047,7 @@ async function syncFromLastFm() {
     // When resuming, the cached rows are the newer half of the same history — they stay in
     // front and are already newest-first, so the join needs no re-sort.
     const data = resumeUts > 0 ? [...cached.data, ...kept] : kept;
-    await saveToIDB(IDB_LASTFM_KEY, { data, ts: Date.now(), complete: false, resumeUts: oldest });
+    await _lfmSaveFull({ data, ts: Date.now(), complete: false, resumeUts: oldest });
   };
   const maybeCheckpoint = (contig) => {
     if (checkpointing || contig - lastCheckpointPage < LASTFM_CHECKPOINT_PAGES) return;
@@ -9100,8 +9169,10 @@ async function syncFromLastFm() {
   if (incremental && compact.length === 0) {
     // No new scrobbles — the cached charts on screen are already correct; just freshen
     // the cache timestamp so the 7-day full-resync clock keeps counting from now.
+    // Only the small top-up record is written: re-saving the whole history just to
+    // change the time froze the page for ~0.5 s on big libraries (_lfmAddRows).
     lastSyncTime = new Date();
-    await saveToIDB(IDB_LASTFM_KEY, { data: cached.data, ts: lastSyncTime.getTime(), complete: cached.complete });
+    await _lfmAddRows(null, lastSyncTime.getTime());
     setSyncStatus(t('sync_ok', { time: lastSyncTime.toLocaleTimeString(), n: allPlays.length.toLocaleString() }), 'ok');
     btn.disabled = false;
     clearTimeout(syncTimer);
@@ -9141,7 +9212,14 @@ async function syncFromLastFm() {
   // `complete` tells the next sync whether it may go incremental — see cacheUsable above.
   // A run that lost pages saves no resumeUts on purpose: a hole is not a prefix, so the
   // next sync has to re-download in full to heal it rather than resume past the gap.
-  const saved = await saveToIDB(IDB_LASTFM_KEY, { data: compact, ts: Date.now(), complete: missingPages === 0, resumeUts: 0 });
+  // A quick top-up with a few new scrobbles goes into the small top-up record
+  // (_lfmAddRows) instead of re-writing the whole history. Everything else —
+  // full downloads, resumes, lost pages (which must record complete: false), or a
+  // top-up grown past LFM_ADD_MAX — writes the big copy and empties the top-up.
+  const newRows = incremental ? compact.length - cached.data.length : 0;
+  const saved = (incremental && missingPages === 0 && (cached._addLen || 0) + newRows <= LFM_ADD_MAX)
+    ? await _lfmAddRows(compact.slice(0, newRows), Date.now())
+    : await _lfmSaveFull({ data: compact, ts: Date.now(), complete: missingPages === 0, resumeUts: 0 });
   lastSyncTime = new Date();
 
   if (missingPages > 0) {
@@ -9323,14 +9401,12 @@ async function pollLastFm() {
           return { title: tr.name || '', artist: ar, artists: splitArtists(ar), album: tr.album?.['#text'] || '—', date: new Date(parseInt(tr.date.uts) * 1000) };
         }));
         allPlays = [...newPlays, ...allPlays];
-        // Update IDB cache data while preserving the original ts so the 6-hour full sync still fires on schedule
-        const cached = await loadFromIDB(IDB_LASTFM_KEY);
-        if (cached) {
-          const newCompact = newTracks.map(tr => [tr.name || '', tr.artist?.['#text'] || '', tr.album?.['#text'] || '', parseInt(tr.date.uts)]);
-          // Spread `cached` so flags like `complete` survive a poll top-up — dropping
-          // it would silently re-bless an incomplete history as complete.
-          await saveToIDB(IDB_LASTFM_KEY, { ...cached, data: [...newCompact, ...cached.data], ts: cached.ts });
-        }
+        // Update the IDB cache while preserving the original ts so the full sync still fires on schedule.
+        // The new rows go on the small top-up record (_lfmAddRows): loading and re-writing the
+        // whole history for a single new scrobble froze the page about once a song on big
+        // libraries. The big copy keeps its flags (`complete`, `resumeUts`) untouched.
+        const newCompact = newTracks.map(tr => [tr.name || '', tr.artist?.['#text'] || '', tr.album?.['#text'] || '', parseInt(tr.date.uts)]);
+        await _lfmAddRows(newCompact);
         lastSyncTime = new Date();
         setSyncStatus(t('sync_ok', { time: lastSyncTime.toLocaleTimeString(), n: allPlays.length.toLocaleString() }), 'ok');
         refreshAfterPoll();
@@ -11213,7 +11289,7 @@ function saveSourceConfig() {
   const src = document.getElementById('srcRadioSheets').checked ? 'sheets' : (isFile ? 'file' : 'lastfm');
   localStorage.setItem('dc_source', src);
   if (src === 'file') {
-    deleteFromIDB(IDB_LASTFM_KEY);
+    _lfmCacheDelete();
     deleteFromIDB(IDB_SHEETS_KEY);
     localStorage.removeItem('dc_sync_ts');
     localStorage.removeItem('dc_lastfm_ts');
@@ -11243,7 +11319,7 @@ function saveSourceConfig() {
     if (writeUrl) localStorage.setItem('dc_sheet_write_url', writeUrl);
     else localStorage.removeItem('dc_sheet_write_url');
     updateScrobbleBtn();
-    deleteFromIDB(IDB_LASTFM_KEY);
+    _lfmCacheDelete();
     localStorage.removeItem('dc_lastfm_ts'); // clean up old key
   } else {
     localStorage.setItem('dc_lastfm_user', document.getElementById('srcLastfmUser').value.trim());

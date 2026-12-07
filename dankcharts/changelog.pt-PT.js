@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "No more short freezes when new Last.fm plays come in":
+    ["Acabaram as pequenas pausas quando chegam reproduções novas do Last.fm",
+     "Com um histórico grande no Last.fm, a página parava um instante sempre que abria e sempre que chegava um scrobble novo, porque voltava a guardar o teu histórico todo. Agora só guarda o que é novo, por isso tudo corre sem pausas."],
   "You can always tell which day you are looking at in Raw Data":
     ["Sabe sempre que dia está a ver nos Dados brutos",
      "O título do dia agora fica no topo enquanto percorre as reproduções desse dia, e a barra de páginas mostra que datas a página abrange (por exemplo 6 dez 2026 – 1 dez 2026), por isso ao mudar de página sabe sempre onde está."],

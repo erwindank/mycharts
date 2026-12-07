@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 567;
+const DC_CL_I18N_V = 568;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-07', t: 'perf', a: 'data',
+    title: "No more short freezes when new Last.fm plays come in",
+    detail: "With a big Last.fm history, the page used to stop for a moment every time it opened and every time a new scrobble came in, because it saved your whole history again. Now it only saves what is new, so everything stays smooth." },
   { d: '2026-12-07', t: 'fix', a: 'rawdata',
     title: "You can always tell which day you are looking at in Raw Data",
     detail: "The day heading now stays at the top of the list while you scroll through that day's plays, and the page bar shows which dates the page covers (for example 6 Dec 2026 – 1 Dec 2026), so paging through your plays always tells you where you are." },
