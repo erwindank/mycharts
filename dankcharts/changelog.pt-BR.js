@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "You can always tell which day you are looking at in Raw Data":
+    ["Você sempre sabe qual dia está vendo nos Dados brutos",
+     "O título do dia agora fica no topo enquanto você rola as reproduções daquele dia, e a barra de páginas mostra quais datas a página cobre (por exemplo 6 dez 2026 – 1 dez 2026), então ao passar as páginas você sempre sabe onde está."],
   "Every tab in artist and album windows is easy to reach":
     ["Todas as abas das janelas de artista e álbum ficam ao alcance",
      "No computador, as últimas abas da janela de um artista, álbum ou música não ficam mais escondidas sob os botões de voltar e fechar. A roda do mouse agora rola as abas para o lado, e um leve esmaecido na borda mostra quando há mais abas."],

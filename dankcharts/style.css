@@ -16882,6 +16882,23 @@
       padding-top: var(--sp-2);
     }
 
+    /* The day heading stays pinned under the header row while its plays
+       scroll by, so you always see which day you are in. The next day's
+       heading pushes it away. --raw-head-h is the header row's height
+       (app.js). */
+    #rawBody tr.raw-day > td {
+      position: sticky;
+      top: calc(var(--topbar-offset) + var(--raw-head-h, 0px));
+      z-index: 1;
+      background: var(--bg);
+    }
+
+    @media (min-width: 641px) {
+      #rawBody tr.raw-day > td {
+        top: calc(var(--topbar-offset) + var(--raw-filters-h, 0px) + var(--raw-head-h, 0px));
+      }
+    }
+
     .raw-day-name {
       color: var(--text);
       font-size: var(--fs-sm);
@@ -17205,6 +17222,14 @@
       color: var(--text2);
     }
 
+    /* The days the page covers, next to the page box */
+    .raw-pager-span {
+      color: var(--text);
+      font-weight: 600;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
     .raw-page-input {
       width: 4.5em;
       height: 28px;
@@ -17240,6 +17265,18 @@
 
       .raw-pager-word {
         display: none;
+      }
+
+      /* the page's days get their own line under the arrows */
+      .raw-pager-nav {
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .raw-pager-span {
+        order: 1;
+        flex-basis: 100%;
+        text-align: center;
       }
     }
 

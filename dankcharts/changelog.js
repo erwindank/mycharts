@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 566;
+const DC_CL_I18N_V = 567;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-07', t: 'fix', a: 'rawdata',
+    title: "You can always tell which day you are looking at in Raw Data",
+    detail: "The day heading now stays at the top of the list while you scroll through that day's plays, and the page bar shows which dates the page covers (for example 6 Dec 2026 – 1 Dec 2026), so paging through your plays always tells you where you are." },
   { d: '2026-12-06', t: 'fix', a: 'ui',
     title: "Every tab in artist and album windows is easy to reach",
     detail: "On a computer, the last tabs of an artist, album or song window no longer hide under the back and close buttons. The mouse wheel now scrolls the tabs sideways, and a soft fade at the edge shows when there are more tabs to see." },

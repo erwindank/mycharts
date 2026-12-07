@@ -19724,6 +19724,11 @@ new ResizeObserver(() => {
   const bar = document.querySelector('#rawDataView .raw-filters');
   document.getElementById('rawDataView').style.setProperty('--raw-filters-h', bar.getBoundingClientRect().height + 'px');
 }).observe(document.querySelector('#rawDataView .raw-filters'));
+// The day headings stick just under the header row, so keep its height too
+new ResizeObserver(() => {
+  const head = document.querySelector('table.raw-table thead');
+  document.getElementById('rawDataView').style.setProperty('--raw-head-h', head.getBoundingClientRect().height + 'px');
+}).observe(document.querySelector('table.raw-table thead'));
 
 // Page bar: ‹ › and first / last, a page box to jump to, and (top bar
 // only) Rows per page. Both bars are redrawn on every page change.
@@ -19735,6 +19740,7 @@ function rawPagerHTML(totalPages, withSize) {
       ${btn(0, 'dc-btn-icon', esc(t('raw_page_first')), '«', first)}
       ${btn(rawPage - 1, 'raw-pager-step', esc(t('raw_page_prev')), `‹<span class="raw-pager-word">${t('raw_page_prev')}</span>`, first)}
       <label class="raw-pager-pos">${t('raw_page_word')} <input type="number" class="raw-page-input" min="1" max="${totalPages}" value="${rawPage + 1}" aria-label="${esc(t('raw_page_word'))}"> ${t('raw_page_of', { total: totalPages.toLocaleString() })}</label>
+      ${rawPageSpanHTML()}
       ${btn(rawPage + 1, 'raw-pager-step', esc(t('raw_page_next')), `<span class="raw-pager-word">${t('raw_page_next')}</span>›`, last)}
       ${btn(totalPages - 1, 'dc-btn-icon', esc(t('raw_page_last')), '»', last)}
     </div>` : '';
@@ -19742,6 +19748,20 @@ function rawPagerHTML(totalPages, withSize) {
       <div class="dc-seg" role="group" aria-label="${esc(t('raw_rows_per_page'))}">${RAW_PAGE_SIZES.map(n =>
         `<button data-raw-size="${n}" aria-pressed="${n === rawPageSize}">${n}</button>`).join('')}</div></div>` : '';
   return nav + size;
+}
+
+// Which days this page covers ("4 Dec 2026 – 28 Nov 2026"), shown in the
+// page bar so paging through the plays always says where in time you are.
+// Written in the list's own order: newest first when sorted newest first.
+function rawPageSpanHTML() {
+  const slice = rawFiltered.slice(rawPage * rawPageSize, (rawPage + 1) * rawPageSize);
+  if (!slice.length) return '';
+  let lo = slice[0], hi = slice[0];
+  for (const p of slice) { if (p.date < lo.date) lo = p; if (p.date > hi.date) hi = p; }
+  const fmt = p => tzDate(p.date).toLocaleDateString(_lsLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const a = fmt(lo), b = fmt(hi);
+  const [first, last] = rawSortCol === 'date' && rawSortDir === -1 ? [b, a] : [a, b];
+  return `<span class="raw-pager-span">${esc(a === b ? a : first + ' – ' + last)}</span>`;
 }
 
 function rawGoToPage(page, fromBottom) {
