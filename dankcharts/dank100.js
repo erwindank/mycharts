@@ -53,7 +53,7 @@
   // 2 = Billboard album rules (2026-12-07): singles out (their songs count
   // for their album), deluxes as the main album. upgradeAlbums() re-sends
   // older entries' albums once.
-  var ENTRY_VERSION = 2;
+  var ENTRY_VERSION = 3;   // 3 = the 2026-12-08 cases (from-album singles, editions by name)
   // Longest title/name stored per row, so one odd tag can't bloat the doc.
   var MAX_TEXT = 200;
 
@@ -177,7 +177,64 @@
     var m = /^(.*?\S)\s*[-\u2013\u2014:(\[]?\s*\bdeluxe\b/i.exec(String(album || ''));
     return m ? m[1].replace(/[\s\-–—:(\[]+$/, '') : '';
   }
-  function billboardAlbumName(album, artist) {
+  /* More Billboard cases the user named (2026-12-08), kept in step with
+     functions/dank100 (fromAlbumTitle, editionOf):
+       - "Last Thing You Need (from GTAVI: The Album)", "… [From GTAVI:
+         Original Score]": a single from an album, counted for that album
+         (any artist credit) if the library has it, else not at all;
+       - an album whose name starts with the full name of another album by
+         the same artist is an edition of it ("The Life of a Showgirl: The
+         Encore", "THE TORTURED POETS DEPARTMENT: THE ANTHOLOGY", "brat and
+         it's completely different but also still brat", "It's Not That Deep
+         (Unless You Want It To Be)"), unless the rest says it is a record of
+         its own (Taylor's Version, live, remix, acoustic…). */
+  function fromAlbumTitle(t) {
+    var m = /[(\[]\s*from\s+(?:the\s+)?["\u201c']?(.+?)["\u201d']?\s*[)\]]\s*$/i.exec(String(t || ''));
+    return m ? m[1].trim() : '';
+  }
+  var OWN_RECORD_RE = /\b(?:taylor\s*s\s+version|live|remix(?:es|ed)?|acoustic|instrumentals?|soundtrack|score|demos?|sped\s+up|slowed|karaoke|a\s+cappella|commentary|single|ep|covers?|orchestral|reimagined|unplugged)\b/i;
+  var SINGLE_TAG_RE = /(?:[-\u2013\u2014]\s*single(?:\s+version)?|[(\[]\s*single\s*[)\]])\s*$/i;
+  // The library's albums by title: per artist key [{ tk, album }], and by
+  // title key { album, aa, first } (the most played), built once per state
+  function bbLib(st) {
+    if (st.lib) return st.lib;
+    var aaFn = typeof albumArtist === 'function' ? albumArtist
+      : function (p) { return (p.artists && p.artists[0]) || p.artist; };
+    var msFn = typeof msOf === 'function' ? msOf : function (p) { return +p.date; };
+    var byArtist = {}, byTitle = {}, seen = {};
+    var plays = st.plays || [];
+    for (var i = 0; i < plays.length; i++) {
+      var p = plays[i];
+      var a = (typeof rawAlbumOf === 'function') ? rawAlbumOf(p) : p.album;
+      if (!a || a === '—' || SINGLE_TAG_RE.test(a) || fromAlbumTitle(a)) continue;
+      var aa = aaFn(p), tk = titleKey(a), ak = baseKey(aa), key = tk + '|' + ak;
+      var ms = msFn(p);
+      var x = seen[key];
+      if (!x) {
+        x = seen[key] = { album: a, aa: aa, n: 0, first: Infinity };
+        (byArtist[ak] || (byArtist[ak] = [])).push({ tk: tk, album: a });
+      }
+      x.n++;
+      if (ms < x.first) x.first = ms;
+      if (!byTitle[tk] || byTitle[tk].n < x.n) byTitle[tk] = x;
+    }
+    st.lib = { byArtist: byArtist, byTitle: byTitle };
+    return st.lib;
+  }
+  // The album this one is an edition of, by name, or ''
+  function editionName(st, album, artist) {
+    var tk = titleKey(album), list = bbLib(st).byArtist[baseKey(artist)] || [], best = null;
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i];
+      if (x.tk.length < 3 || (best && x.tk.length <= best.tk.length) || tk.indexOf(x.tk + ' ') !== 0) continue;
+      if (OWN_RECORD_RE.test(tk.slice(x.tk.length + 1))) continue;
+      best = x;
+    }
+    return best ? best.album : '';
+  }
+
+  function billboardAlbumName(album, artist, st) {
+    if (fromAlbumTitle(album)) return '';   // a single from an album: see buildEntry
     if (typeof ratingReleaseKind === 'function') {
       if (ratingReleaseKind(album + '|||' + artist).kind === 'single') return '';
     }
@@ -188,6 +245,10 @@
         (typeof deluxeBaseTitle === 'function' ? deluxeBaseTitle(album) : '') ||
         deluxeLead(album);
       if (main) return main;
+    }
+    if (st) {
+      var ed = editionName(st, album, artist);
+      if (ed) return ed;
     }
     return album;
   }
@@ -211,7 +272,7 @@
     var epoch = typeof _releaseEpoch !== 'undefined' ? _releaseEpoch : 0;
     var key = plays.length + '|' + (plays[0] && +plays[0].date) + '|' + epoch;
     if (_bb.key !== key || _bb.plays !== plays || Date.now() - _bb.at > 5 * 60000) {
-      _bb = { key: key, plays: plays, at: Date.now(), memo: {}, homes: null };
+      _bb = { key: key, plays: plays, at: Date.now(), memo: {}, homes: null, lib: null };
     }
     return _bb;
   }
@@ -219,7 +280,7 @@
   function bbName(st, album, aa) {
     var mk = album + '\u0000' + aa;
     var v = st.memo[mk];
-    if (v === undefined) v = st.memo[mk] = billboardAlbumName(album, aa);
+    if (v === undefined) v = st.memo[mk] = billboardAlbumName(album, aa, st);
     return v;
   }
   function singleHomes(st, plays, msFn, aaFn) {
@@ -312,6 +373,12 @@
           homes = homes || singleHomes(st, plays, msFn, aaFn);
           var h = homes[sk];
           if (h && ms >= h.since) tally(albums, albumMatchKey(h.album, h.aa), h.album, h.aa, ms);
+          else if (!h) {
+            // "Song (from GTAVI: The Album)": the album it names, once it is out
+            var fromName = fromAlbumTitle(realAlbum);
+            var fa = fromName ? bbLib(st).byTitle[titleKey(fromName)] : null;
+            if (fa && ms >= fa.first) tally(albums, albumMatchKey(fa.album, fa.aa), fa.album, fa.aa, ms);
+          }
         }
       }
     }
@@ -2076,7 +2143,7 @@
      Songs and artists are left as they were sent. Runs from autoSend(). */
   var UPGRADE_CLOSES = Date.UTC(2027, 1, 1);   // 1 Feb 2027, kept in step with firestore.rules
   var RULES_DAY = Date.UTC(2026, 11, 8, 12);    // the day every chart was recounted (functions RULES_AT)
-  function upgradeKey(uid) { return 'dc_d100_rules2_' + uid; }
+  function upgradeKey(uid) { return 'dc_d100_rules3_' + uid; }
 
   // Tells every signed-in user once (any device: `once`) that Dank 100 Albums
   // now counts the Billboard way and the past weeks were recounted. Posted as

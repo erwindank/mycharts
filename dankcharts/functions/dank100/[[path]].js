@@ -73,7 +73,7 @@ const historyOpen = now => +now < HISTORY_CLOSES;
 // until UPGRADE_CLOSES members' pages re-send their old album lists
 // (dank100.js upgradeAlbums), so recounts may be asked for again until then.
 // Kept in step with dank100.js UPGRADE_CLOSES and firestore.rules.
-const RULES_AT = '2026-12-08T05:50:00.000Z';
+const RULES_AT = '2026-12-08T06:13:00.000Z';
 const UPGRADE_CLOSES = Date.UTC(2027, 1, 1);   // 1 Feb 2027
 const recountOpen = now => historyOpen(now) || +now < UPGRADE_CLOSES;
 
@@ -312,7 +312,7 @@ export function deluxeMainTitle(title) {
   if (!t0) return '';
   // A re-recording is its own album, not an edition of one
   if (/taylor'?s\s+version/i.test(t0) && !DELUXE_TITLE_RE.test(t0)) return '';
-  if (!DELUXE_TITLE_RE.test(t0) && !DELUXE_FENCED_RE.test(t0)) return '';
+  if (!DELUXE_TITLE_RE.test(t0) && !DELUXE_FENCED_RE.test(t0) && !/[-–—:]\s*(?:the\s+)?anthology\s*$/i.test(t0)) return '';
   let t = t0;
   t = t.replace(/\s*[([\[][^)\]]*\b(?:deluxe|expanded|edition|anniversary|anthology|special|complete|extended|platinum|bonus|reloaded|repackage)\b[^)\]]*[)\]]\s*$/i, '');
   t = t.replace(/\s*(?:[-–—:])\s*(?:the\s+)?[^-–—:]*\b(?:deluxe|edition|anthology|expanded|anniversary|reloaded)\b[^-–—:]*$/i, '');
@@ -342,22 +342,119 @@ function titleKey(s) {
   return baseKey(t) || baseKey(s);
 }
 
+// "Song (from GTAVI: The Album)": a single taken from an album → that album's
+// title, or '' when the name doesn't say so
+export function fromAlbumTitle(t) {
+  const m = /[([]\s*from\s+(?:the\s+)?["“']?(.+?)["”']?\s*[)\]]\s*$/i.exec(String(t || ''));
+  return m ? m[1].trim() : '';
+}
+
+// Editions with names no rule knows ("The Life of a Showgirl: The Encore",
+// "THE TORTURED POETS DEPARTMENT: THE ANTHOLOGY", "brat and it's completely
+// different but also still brat"): a name that starts with the full name of
+// another album by the same artist counts as that album (user, 2026-12-08).
+// Versions that are records of their own stay apart (OWN_RECORD_RE on the
+// words after the shared name), and the shared name must be 3+ characters.
+const OWN_RECORD_RE = /\b(?:taylor\s*s\s+version|live|remix(?:es|ed)?|acoustic|instrumentals?|soundtrack|score|demos?|sped\s+up|slowed|karaoke|a\s+cappella|commentary|single|ep|covers?|orchestral|reimagined|unplugged)\b/i;
+// The album key this one is an edition of, or '' (longest shared name wins)
+export function editionOf(k, ctx) {
+  const bar = k.lastIndexOf('|');
+  if (bar <= 0 || !ctx || !ctx.byArtist) return '';
+  const tk = k.slice(0, bar), list = ctx.byArtist.get(k.slice(bar + 1)) || [];
+  let best = '';
+  for (const x of list) {
+    if (x.length < 3 || x.length <= best.length || !tk.startsWith(x + ' ')) continue;
+    if (OWN_RECORD_RE.test(tk.slice(x.length + 1))) continue;
+    best = x;
+  }
+  return best ? best + k.slice(bar) : '';
+}
+
+/* What the whole week (and the chart history) knows about albums, so one
+   entry's row can be matched to an album someone else's entry has:
+     keys     every album key, after the title rules
+     byTitle  title key → { k, t, a } (the most-played album with that title,
+              any artist), for "(from …)" singles
+     byArtist artist key → its album title keys (editionOf)
+     info     album key → { k, t, a } with the title most entries used
+     types    release types Deezer gave for album keys ('s' single, 'e' EP,
+              'a' album, 'c' compilation, '?' not found), dank100Meta/types
+     homes    single key → [{ k: title key, t }] albums that have its song */
+export function albumContext(entries, historyKeys, types) {
+  const keys = new Set(historyKeys || []);
+  const titles = new Map(), titleOf = new Map();
+  for (const e of entries || []) {
+    for (const r of (Array.isArray(e.albums) ? e.albums : []).slice(0, MAX_ROWS)) {
+      if (!r || typeof r.k !== 'string' || isSingleTitle(r.t) || fromAlbumTitle(r.t)) continue;
+      const main = deluxeMainTitle(r.t);
+      const bar = r.k.lastIndexOf('|');
+      const k = main && bar > 0 ? titleKey(main) + r.k.slice(bar) : r.k;
+      const t = main || r.t;
+      keys.add(k);
+      if (!titleOf.has(k)) titleOf.set(k, { k, t, a: r.a });
+      const tk = titleKey(t);
+      const n = Math.floor(Number(r.n) || 0);
+      const cur = titles.get(tk);
+      if (!cur) titles.set(tk, { k, t, a: r.a, n });
+      else if (cur.k === k) cur.n += n;
+      else if (n > cur.n) titles.set(tk, { k, t, a: r.a, n });
+    }
+  }
+  // Title keys per artist key, and each key's title, for editionOf / homes
+  const byArtist = new Map(), info = new Map();
+  for (const k of keys) {
+    const bar = k.lastIndexOf('|');
+    if (bar <= 0) continue;
+    const ak = k.slice(bar + 1);
+    if (!byArtist.has(ak)) byArtist.set(ak, []);
+    byArtist.get(ak).push(k.slice(0, bar));
+  }
+  for (const [k, x] of titleOf) info.set(k, x);
+  const tp = types || {};
+  return { keys, byTitle: titles, byArtist, info, types: tp.m || {}, homes: tp.h || {} };
+}
+
 // One entry's album list with the rules above applied: single rows dropped,
 // deluxe rows renamed to their main album and added onto it (plays summed),
 // so the person's list is then ranked as usual by scoreList.
-export function billboardAlbums(rows) {
+//   ctx (albumContext) adds: Deezer singles dropped, "(from X)" singles
+//   counted for album X, and "X: The Encore"-style editions counted as X
+//   when X by the same artist is there too.
+export function billboardAlbums(rows, ctx) {
   if (!Array.isArray(rows)) return [];
   const out = [], byKey = new Map();
   for (const r of rows.slice(0, MAX_ROWS)) {
     if (!r || typeof r.k !== 'string') continue;
     if (isSingleTitle(r.t)) continue;
-    let row = r;
-    const main = deluxeMainTitle(r.t);
     const bar = r.k.lastIndexOf('|');
-    if (main && bar > 0) row = { k: titleKey(main) + r.k.slice(bar), t: main, a: r.a, n: r.n };
+    let row = r;
+    const from = fromAlbumTitle(r.t);
+    if (from) {
+      // A single from an album: counts for that album if anyone has it,
+      // whoever it is credited to; else, like any single, not at all
+      const home = ctx && ctx.byTitle.get(titleKey(from));
+      if (!home) continue;
+      row = { k: home.k, t: home.t, a: home.a, n: r.n };
+    } else {
+      const main = deluxeMainTitle(r.t);
+      if (main && bar > 0) row = { k: titleKey(main) + r.k.slice(bar), t: main, a: r.a, n: r.n };
+      else if (ctx) {
+        const mk = editionOf(r.k, ctx);
+        if (mk) row = { k: mk, t: (ctx.info.get(mk) || {}).t || r.t, a: r.a, n: r.n };
+      }
+      // Deezer says it's a single: its plays count for the album that has
+      // its song, if that album is there (released and played); else none
+      if (ctx && ctx.types[row.k] === 's') {
+        const art = row.k.slice(row.k.lastIndexOf('|'));
+        const home = (ctx.homes[row.k] || []).map(h => ({ k: h.k + art, t: h.t }))
+          .map(h => ({ k: editionOf(h.k, ctx) || h.k, t: h.t }))
+          .find(h => ctx.keys.has(h.k) && ctx.types[h.k] !== 's');
+        if (!home) continue;
+        row = { k: home.k, t: (ctx.info.get(home.k) || {}).t || home.t, a: r.a, n: r.n };
+      }
+    }
     const have = byKey.get(row.k);
     if (have) { have.n = (Math.floor(Number(have.n) || 0)) + (Math.floor(Number(row.n) || 0)); continue; }
-    // The main album's own spelling wins over a renamed deluxe row
     const copy = { k: row.k, t: row.t, a: row.a, n: row.n };
     byKey.set(copy.k, copy);
     out.push(copy);
@@ -365,13 +462,14 @@ export function billboardAlbums(rows) {
   return out;
 }
 
-// All entries → the three ranked charts (no history yet).
-export function tally(entries) {
+// All entries → the three ranked charts (no history yet). ctx: albumContext.
+export function tally(entries, ctx) {
   const out = {};
+  ctx = ctx || albumContext(entries);
   for (const type of TYPES) {
     const m = new Map();
     for (const e of entries) {
-      const list = type === 'albums' ? billboardAlbums(e[type]) : e[type];
+      const list = type === 'albums' ? billboardAlbums(e[type], ctx) : e[type];
       for (const r of scoreList(list)) {
         let x = m.get(r.k);
         if (!x) m.set(r.k, x = { k: r.k, pts: 0, l: 0, pl: 0, spell: new Map() });
@@ -393,6 +491,102 @@ export function tally(entries) {
     });
   }
   return out;
+}
+
+// ── Release types from Deezer (2026-12-08) ──────────────────────────────────
+// A single's name often doesn't say it's a single ("Housewife"), and only the
+// sender's own page knows their release marks. So the function asks Deezer
+// what each charting album is and keeps the answers in dank100Meta/types:
+//   { m: { albumKey: 's' | 'e' | 'a' | 'c' | '?' },
+//     h: { singleKey: [{ k: title key, t: title } of albums with its song] },
+//     single: true when a new
+//     single was found and the charts still have to be recounted }
+// A few are looked up per chart request (TYPE_BATCH, Cloudflare caps the calls
+// one request may make); once none are left and a single turned up, every
+// week is recounted (dirtyAt), with billboardAlbums leaving the singles out.
+const TYPE_BATCH = 12;   // up to 2 Deezer calls each
+async function getTypes(db) {
+  const d = await db.get('dank100Meta', 'types');
+  const t = (d && d.data) || {};
+  return { m: Object.assign({}, t.m || {}), h: Object.assign({}, t.h || {}), single: !!t.single };
+}
+
+// One album's type: 's' single, 'e' EP, 'a' album, 'c' compilation, '?' not
+// found, or null when Deezer is busy (asked again later). When Deezer has
+// both an album and a single with the name, it's the album (a title track).
+export async function deezerType(title, artist) {
+  const q = `artist:"${String(artist || '').replace(/"/g, '')}" album:"${String(title || '').replace(/"/g, '')}"`;
+  let j;
+  try {
+    const r = await fetch('https://api.deezer.com/search/album?limit=15&q=' + encodeURIComponent(q));
+    if (!r.ok) return null;
+    j = await r.json();
+  } catch (e) { return null; }
+  if (!j || j.error) return null;
+  const tk = titleKey(title), ak = baseKey(artist);
+  const same = (j.data || []).filter(x => x && titleKey(x.title) === tk && x.artist && baseKey(x.artist.name) === ak);
+  if (!same.length) return '?';
+  const kinds = new Set(same.map(x => x.record_type));
+  if (kinds.has('album')) return 'a';
+  if (kinds.has('compile')) return 'c';
+  if (kinds.has('ep')) return 'e';
+  return kinds.has('single') ? 's' : '?';
+}
+
+// The albums that have a single's song ("drop dead" → "you seem pretty sad
+// for a girl so in love"), as title keys with any deluxe part taken off, so
+// billboardAlbums can count the single for the one that is on the charts.
+export async function deezerSongAlbums(title, artist) {
+  const q = `artist:"${String(artist || '').replace(/"/g, '')}" track:"${String(title || '').replace(/"/g, '')}"`;
+  let j;
+  try {
+    const r = await fetch('https://api.deezer.com/search/track?limit=25&q=' + encodeURIComponent(q));
+    if (!r.ok) return [];
+    j = await r.json();
+  } catch (e) { return []; }
+  const own = titleKey(title), ak = baseKey(artist), out = [];
+  for (const x of (j && j.data) || []) {
+    if (!x || !x.album || !x.artist || baseKey(x.artist.name) !== ak) continue;
+    if (titleKey(x.title_short || x.title) !== own) continue;
+    const at = x.album.title || '';
+    const t = deluxeMainTitle(at) || at;
+    const tk = titleKey(t);
+    if (tk && tk !== own && !out.some(o => o.k === tk)) out.push({ k: tk, t });
+  }
+  return out.slice(0, 6);
+}
+
+// Looks up a batch of the albums on the saved charts that have no type yet.
+async function classifyAlbums(db, charts, meta) {
+  const types = await getTypes(db);
+  const todo = [], seen = new Set();
+  for (const c of charts) {
+    for (const r of (c && c.albums) || []) {
+      if (!r || seen.has(r.k)) continue;
+      seen.add(r.k);
+      if (!(r.k in types.m) && !fromAlbumTitle(r.t)) todo.push(r);
+    }
+  }
+  let changed = false;
+  for (const r of todo.slice(0, TYPE_BATCH)) {
+    const t = await deezerType(r.t, r.a);
+    if (t === null) break;   // Deezer busy: the rest wait for the next request
+    types.m[r.k] = t;
+    changed = true;
+    if (t === 's') {
+      types.single = true;
+      const homes = await deezerSongAlbums(r.t, r.a);
+      if (homes.length) types.h[r.k] = homes;
+    }
+  }
+  const left = todo.length - Object.keys(types.m).filter(k => todo.some(r => r.k === k)).length;
+  if (left <= 0 && types.single) {
+    // All looked up and singles found: recount every week without them
+    types.single = false;
+    changed = true;
+    await db.set('dank100Meta', 'state', Object.assign({}, meta, { dirtyAt: new Date() }));
+  }
+  if (changed) await db.set('dank100Meta', 'types', types);
 }
 
 // Adds last week (lw), peak (pk), weeks on chart (wk) and NEW / RE marks
@@ -487,7 +681,7 @@ function isCurrent(chart, meta) {
 }
 
 // One week, assuming the week before it is current.
-async function buildWeek(db, week) {
+async function buildWeek(db, week, types) {
   let prevChart = null, history = null;
   const pw = prevWeek(week);
   if (pw >= FIRST_WEEK) {
@@ -513,14 +707,15 @@ async function buildWeek(db, week) {
   // Copies are noted for a person to look at; they don't change the chart
   const copies = findCopies(entries);
   if (copies.total) await db.set('dank100Flags', week, Object.assign({ week, builtAt: new Date(), entries: entries.length }, copies));
-  const charts = tally(entries);
+  const histAlbums = history && history.albums ? Object.keys(history.albums) : [];
+  const charts = tally(entries, albumContext(entries, histAlbums, types));
   const hist = withHistory(charts, prevChart, history);
   await db.set('dank100History', week, hist);
   return Object.assign(base, { status: 'done' }, charts);
 }
 
 // Lock, build, save. Returns the chart, or null when someone else holds the lock.
-async function lockAndBuild(db, week, have) {
+async function lockAndBuild(db, week, have, types) {
   const lock = { week, status: 'building', lockedAt: new Date() };
   let mine;
   if (!have) mine = await db.create('dank100Charts', week, lock);
@@ -531,7 +726,7 @@ async function lockAndBuild(db, week, have) {
   if (!mine) return null;
   // A failure leaves the lock behind; it goes stale after LOCK_STALE_MS and
   // the next visitor retries.
-  const chart = await buildWeek(db, week);
+  const chart = await buildWeek(db, week, types);
   await db.set('dank100Charts', week, chart);
   return chart;
 }
@@ -544,7 +739,12 @@ export async function ensureChart(db, week, meta) {
   for (let w = week; w >= FIRST_WEEK; w = prevWeek(w)) ids.unshift(w);
   const docs = await db.getMany('dank100Charts', ids);
   const target = docs[docs.length - 1];
-  if (isCurrent(target, meta)) return target;
+  if (isCurrent(target, meta)) {
+    // Spare calls go to Deezer release types (never fails the answer)
+    try { await classifyAlbums(db, docs, meta); } catch (e) { console.error('dank100 types', e && e.message); }
+    return target;
+  }
+  const types = await getTypes(db);
 
   // The oldest week that is out of date; everything after it needs a rebuild
   let from = docs.findIndex(c => !isCurrent(c, meta));
@@ -554,7 +754,7 @@ export async function ensureChart(db, week, meta) {
     const have = docs[i] ? { data: docs[i], updateTime: null } : null;
     // Re-read for the update time the lock needs
     const fresh = have ? await db.get('dank100Charts', ids[i]) : null;
-    const chart = await lockAndBuild(db, ids[i], fresh);
+    const chart = await lockAndBuild(db, ids[i], fresh, types);
     if (!chart) return { week, status: 'building' };
     built++;
     if (i === ids.length - 1) return chart;
