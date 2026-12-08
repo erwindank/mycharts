@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Records no longer freezes the page":
+    ["Recordes não trava mais a página",
+     "Com uma biblioteca grande, abrir Recordes podia travar a página inteira por vários segundos (bem mais no celular) enquanto calculava todos os seus recordes, e o mesmo acontecia quando chegavam reproduções novas enquanto você estava lá. Agora o cálculo é feito em pedacinhos, então você pode continuar rolando, tocando e trocando de aba enquanto aparece \"Calculando seus recordes…\". E depois que você já usou Recordes, ele fica pronto em segundo plano depois que as paradas carregam, então na próxima vez costuma abrir na hora."],
   "Dank 100 Albums now counts albums the Billboard way":
     ["Dank 100 Albums agora conta os álbuns do jeito da Billboard",
      "Dank 100 Albums agora segue as regras da Billboard. Singles não contam mais como álbuns: as reproduções de um single contam para o álbum que tem a música, a partir do dia em que esse álbum saiu. Uma edição deluxe ou expandida conta como o álbum principal, então \"Bright (Deluxe)\" e \"Bright\" somam em uma linha só. EPs continuam contando, como na Billboard 200. Todas as semanas anteriores foram recontadas assim, então alguns álbuns mudaram de lugar."],

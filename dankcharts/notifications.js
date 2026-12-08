@@ -1168,7 +1168,9 @@ function _ntRecordsCheck() {
       _ntRecBgTimer = null;
       if (!allPlays.length || _ntRecordsBuilt() || !dcIsSignedIn()) return;
       try { localStorage.setItem('dc_nt_rec_bg', String(Date.now())); } catch (e) {}
-      buildRecords();   // ends by calling ntRecordsBuilt
+      // In slices (app.js recBuildAsync), so this never freezes whatever tab
+      // is open; the build ends by calling ntRecordsBuilt either way
+      if (typeof recBuildAsync === 'function') recBuildAsync(); else buildRecords();
     }, { timeout: 60000 });
   }, NT_REC_BG_DELAY);
 }

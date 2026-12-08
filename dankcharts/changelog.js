@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 572;
+const DC_CL_I18N_V = 573;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-07', t: 'perf', a: 'records',
+    title: "Records no longer freezes the page",
+    detail: "On a big library, opening Records could lock up the whole page for many seconds (much longer on a phone) while it worked out all your records, and the same happened when new plays came in while you were on it. Now it works in small pieces, so you can keep scrolling, tapping and switching tabs while \"Building your records…\" shows. And once you have used Records, it gets ready quietly in the background after the charts load, so next time it usually opens right away." },
   { d: '2026-12-07', t: 'feat', a: 'charts',
     title: "Dank 100 Albums now counts albums the Billboard way",
     detail: "Dank 100 Albums now follows Billboard rules. Singles no longer count as albums: plays of a single count for the album its song is on, from the day that album came out. A deluxe or expanded edition counts as its main album, so \"Bright (Deluxe)\" and \"Bright\" add up to one row. EPs still count, like on the Billboard 200. Every past week was recounted this way, so some albums moved." },

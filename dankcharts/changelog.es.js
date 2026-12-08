@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Records no longer freezes the page":
+    ["Récords ya no congela la página",
+     "Con una biblioteca grande, abrir Récords podía bloquear toda la página durante muchos segundos (mucho más en el móvil) mientras calculaba todos tus récords, y lo mismo pasaba si llegaban escuchas nuevas mientras estabas ahí. Ahora lo hace en pequeños trozos, así que puedes seguir desplazándote, tocando y cambiando de pestaña mientras aparece \"Calculando tus récords…\". Y cuando ya has usado Récords, se prepara en segundo plano después de cargar los rankings, así que la próxima vez normalmente se abre al instante."],
   "Dank 100 Albums now counts albums the Billboard way":
     ["Dank 100 Albums ahora cuenta los álbumes como Billboard",
      "Dank 100 Albums ahora sigue las reglas de Billboard. Los sencillos ya no cuentan como álbumes: las escuchas de un sencillo cuentan para el álbum que tiene su canción, desde el día en que salió ese álbum. Una edición deluxe o ampliada cuenta como su álbum principal, así que \"Bright (Deluxe)\" y \"Bright\" suman en una sola fila. Los EP siguen contando, como en el Billboard 200. Todas las semanas anteriores se volvieron a contar así, por lo que algunos álbumes se movieron."],

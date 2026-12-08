@@ -9366,7 +9366,8 @@ function refreshAfterPoll() {
   // New data arrived via poll — flag unvisited tabs with badge (features 9/17)
   if (currentPeriod === 'rawdata') applyRawFilters();
   else if (currentPeriod === 'graphs') renderGraphs();
-  else if (currentPeriod === 'records') buildRecords();
+  // Records rebuilds a slice at a time (recBuildAsync), so a poll doesn't freeze the tab
+  else if (currentPeriod === 'records') recBuildAsync(() => {});
   else renderAll();
   // Hero box (total plays, days listened, top artist, streak) is otherwise only
   // painted by finalizeLoad() — without this it stays frozen at the early-render
@@ -12576,7 +12577,11 @@ function recRunningKeys() {
 }
 
 // Forces the next buildRecords() to do the work, whatever the key says.
-function dcInvalidateRecords() { _recBuiltKey = null; }
+function dcInvalidateRecords() {
+  _recBuiltKey = null;
+  // A build in steps under way is now out of date too: it starts over (_recJobStep)
+  if (typeof _recJob !== 'undefined' && _recJob) _recJob.key = null;
+}
 window.dcInvalidateRecords = dcInvalidateRecords;
 
 /* Artwork in Records loads through IntersectionObservers, and renderAll() calls
@@ -12604,15 +12609,125 @@ function _recReattachImageObservers() {
 function buildRecords() {
   if (!allPlays.length) return;
 
+  const _bk = _recBuildKey();
+  // A build in steps is under way (recBuildAsync): finish it here and now
+  // rather than start a second one. If the data or a setting moved since it
+  // started, it is out of date: drop it and build afresh below.
+  let orphans = null;   // whoever waited on a dropped build gets told after this one
+  if (_recJob) {
+    if (_recJob.key === _bk) { _recJobFinish(_recJob, true); return; }
+    orphans = _recJob.waiters;
+    _recJob = null;
+    _recBuiltKey = null;
+  }
   /* Nothing that feeds Records has changed and the tables are still in the DOM,
      so there is nothing to rebuild. _recArtistTally is the tell that a previous
      build actually completed — it is set at the very end. */
-  const _bk = _recBuildKey();
   if (_bk === _recBuiltKey && _recArtistTally) {
     _recReattachImageObservers();
     return;
   }
   _recBuiltKey = _bk;
+  _crDrain(_recBuildSteps());
+  if (orphans) orphans.forEach(w => { try { w(); } catch (e) { console.error(e); } });
+}
+
+/* ── Records in steps (2026-12-07) ────────────────────────────────────────
+   Building Records counts the whole history several ways: every day, week,
+   month and year ranked, every streak, every certification. On a big library
+   that is many seconds of work (half a minute on a phone at 240k plays), and
+   done in one go it froze the page — taps, scrolling, the player, everything
+   stuck until it finished.
+
+   So the build is a generator (_recBuildSteps) with pause points between its
+   parts and every few thousand plays. buildRecords() above still runs it in
+   one go for the code that needs the tables right away. recBuildAsync() runs
+   it a slice at a time, with the page free in between:
+   - when the Records tab is opened (with the "Building your records…" line),
+     in bigger slices, because someone is waiting for it;
+   - after the charts' own background warm-up (_crWarmStep), in small slices,
+     for people who use Records, so the tab is usually ready before they
+     open it.
+   A build whose data or settings went out of date part-way starts over. */
+let _recJob = null;        // { key, it, waiters, urgent } — the build in progress
+let _recJobTimer = 0;
+const REC_SLICE_MS = 12, REC_GAP_MS = 25;              // in the background
+const REC_SLICE_URGENT_MS = 40, REC_GAP_URGENT_MS = 8; // someone is waiting
+
+/* Builds Records a slice at a time, then calls onDone (if given). With onDone
+   someone is waiting on it, so the slices are bigger; without, it is a
+   background build. Already built and up to date: onDone runs at once. */
+function recBuildAsync(onDone) {
+  if (!allPlays.length) { if (onDone) onDone(); return; }
+  const key = _recBuildKey();
+  let job = _recJob;
+  if (job && job.key !== key) {
+    // Out of date: start over, keeping whoever was waiting on it
+    _recJob = null;
+    job.waiters.forEach(w => recBuildAsync(w));
+    job = null;
+    if (_recJob) { if (onDone) { _recJob.waiters.push(onDone); _recJob.urgent = true; } return; }
+  }
+  if (!job) {
+    if (key === _recBuiltKey && _recArtistTally) {
+      _recReattachImageObservers();
+      if (onDone) onDone();
+      return;
+    }
+    _recBuiltKey = key;
+    job = _recJob = { key, it: _recBuildSteps(), waiters: [], urgent: false };
+  }
+  if (onDone) { job.waiters.push(onDone); job.urgent = true; }
+  _recJobSchedule(job.urgent ? 0 : REC_GAP_MS);
+}
+function _recJobSchedule(delay) {
+  clearTimeout(_recJobTimer);
+  _recJobTimer = setTimeout(_recJobStep, delay);
+}
+function _recJobStep() {
+  _recJobTimer = 0;
+  const job = _recJob;
+  if (!job) return;
+  // The data or a setting changed mid-build: what's built so far is stale
+  if (_recBuildKey() !== job.key) {
+    _recJob = null; _recBuiltKey = null;
+    if (job.waiters.length) job.waiters.forEach(w => recBuildAsync(w));
+    else recBuildAsync();
+    return;
+  }
+  if (!job.urgent) {
+    // A background build waits while the tab is hidden, and while someone is
+    // clicking around the charts (a render in the last 3 s), like _crWarmStep
+    if (document.hidden || performance.now() - _crLastRender < 3000) { _recJobSchedule(1000); return; }
+  }
+  const end = performance.now() + (job.urgent ? REC_SLICE_URGENT_MS : REC_SLICE_MS);
+  let r;
+  try {
+    do { r = job.it.next(); } while (!r.done && performance.now() < end && _recJob === job);
+  } catch (e) {
+    // Never leave anyone waiting on a broken build: forget it (the next visit
+    // tries again) and let the waiters carry on
+    console.warn('records build stopped:', e);
+    _recJob = null; _recBuiltKey = null;
+    job.waiters.forEach(w => { try { w(); } catch (e2) { console.error(e2); } });
+    return;
+  }
+  if (_recJob !== job) return;   // finished or dropped elsewhere meanwhile
+  if (r.done) { _recJobFinish(job, false); return; }
+  _recJobSchedule(job.urgent ? REC_GAP_URGENT_MS : REC_GAP_MS);
+}
+// Ends a build in steps: runs the rest of it now if asked, then its waiters
+function _recJobFinish(job, drain) {
+  _recJob = null;
+  clearTimeout(_recJobTimer); _recJobTimer = 0;
+  if (drain) _crDrain(job.it);
+  job.waiters.forEach(w => { try { w(); } catch (e) { console.error(e); } });
+}
+
+/* The Records build itself, with pause points (`yield`) — see above. Run it
+   through buildRecords() or recBuildAsync(), never directly. */
+function* _recBuildSteps() {
+  let _recTick = 0;   // counts plays in the long per-play loops, for their pause points
   // The rows the stored detail markup belonged to are about to be replaced.
   _recLazyHtml.clear();
   // Phase 20: the shared frame for the other sections (records-look.js), once.
@@ -12629,11 +12744,13 @@ function buildRecords() {
   // Name lookup tables
   const songNames = {}, albumNames = {};
   for (const p of allPlays) {
+    if ((++_recTick & 4095) === 0) yield;
     const sk = songKey(p);
     if (!songNames[sk]) songNames[sk] = { title: p.title, artist: p.artist, album: p.album };
     const ak = albumKeyOf(p);
     if (!albumNames[ak]) albumNames[ak] = { album: p.album, artist: albumArtist(p) };
   }
+  yield;
 
   function fmtPeriodKey(pk, pt) {
     if (pt === 'day') return fmt(new Date(pk + 'T12:00:00'));
@@ -12682,6 +12799,7 @@ function buildRecords() {
   const chron = allPlays.slice().sort((a, b) => msOf(a) - msOf(b));
   const dayPlaysMap = {}, weekPlaysMap = {}, monthPlaysMap = {}, yearPlaysMap = {};
   for (const p of chron) {
+    if ((++_recTick & 4095) === 0) yield;
     // All four are cached per-play stamps; none needs a Date built.
     const wk = playWeekKeyOf(p), mk = monthKeyOf(p), yk = yearKeyOf(p);
     (dayPlaysMap[dayStrOf(p)] || (dayPlaysMap[dayStrOf(p)] = [])).push(p);
@@ -12689,6 +12807,7 @@ function buildRecords() {
     (monthPlaysMap[mk] || (monthPlaysMap[mk] = [])).push(p);
     (yearPlaysMap[yk] || (yearPlaysMap[yk] = [])).push(p);
   }
+  yield;
   /* Only finished periods count (2026-11-13). Today, this week, this month
      and this year are still running — a song can lead the week on Tuesday and
      lose it by Sunday — so a record is official only once its period is over.
@@ -12713,6 +12832,7 @@ function buildRecords() {
   const albumFirstPlayDate = {}, albumFirstSongName = {};
   const artistFirstAlbum = {};
   for (const p of chron) {
+    if ((++_recTick & 4095) === 0) yield;
     const sk = songKey(p);
     if (!songFirstPlay[sk]) songFirstPlay[sk] = p.date;
     songLastPlay[sk] = p.date;
@@ -12728,6 +12848,7 @@ function buildRecords() {
       if (!albumFirstPlayDate[ak]) { albumFirstPlayDate[ak] = p.date; albumFirstSongName[ak] = p.title; }
     }
   }
+  yield;
 
   // Records containers
   const song1s = { day: {}, week: {}, month: {}, year: {} };
@@ -12780,11 +12901,12 @@ function buildRecords() {
   // Read once: do singles lend their plays to their album on the charts?
   // (the shared helper, rollupTargets — period charts here)
   const _recRoll = rollupOn(RU_PERIOD);
-  function buildPeriodRecords(pt, playsMap, keys, sizeSongs, sizeArtists, sizeAlbums) {
+  function* buildPeriodRecords(pt, playsMap, keys, sizeSongs, sizeArtists, sizeAlbums) {
     let prevSong = {}, prevArtist = {}, prevAlbum = {};
     const everSong = new Set(), everArtist = new Set(), everAlbum = new Set();
     let lastPk = null;
     for (const pk of keys) {
+      yield;   // one period at a time (see _recBuildSteps)
       _appsSeq++;   // see appsReached
       const plays = playsMap[pk];
       // A day with no plays has no chart, so the next one starts fresh
@@ -12895,10 +13017,14 @@ function buildRecords() {
     }
   }
 
-  buildPeriodRecords('day', dayPlaysMap, dayKeys, dSizeSongs, dSizeArtists, dSizeAlbums);
-  buildPeriodRecords('week', weekPlaysMap, weekKeys, wSizeSongs, wSizeArtists, wSizeAlbums);
-  buildPeriodRecords('month', monthPlaysMap, monthKeys, mSizeSongs, mSizeArtists, mSizeAlbums);
-  buildPeriodRecords('year', yearPlaysMap, yearKeys, ySizeSongs, ySizeArtists, ySizeAlbums);
+  yield* buildPeriodRecords('day', dayPlaysMap, dayKeys, dSizeSongs, dSizeArtists, dSizeAlbums);
+  yield;
+  yield* buildPeriodRecords('week', weekPlaysMap, weekKeys, wSizeSongs, wSizeArtists, wSizeAlbums);
+  yield;
+  yield* buildPeriodRecords('month', monthPlaysMap, monthKeys, mSizeSongs, mSizeArtists, mSizeAlbums);
+  yield;
+  yield* buildPeriodRecords('year', yearPlaysMap, yearKeys, ySizeSongs, ySizeArtists, ySizeAlbums);
+  yield;
 
   // ── New Charts Records: compute from actual New Songs/Artists/Albums charts ──
   // Uses first-ever play per item, matching the renderNewEntries logic.
@@ -12926,6 +13052,7 @@ function buildRecords() {
     const afp = { day: {}, week: {}, month: {}, year: {} };
     const lfp = { day: {}, week: {}, month: {}, year: {} };
     for (const p of chron) {
+      if ((++_recTick & 4095) === 0) yield;
       const wk = playWeekKeyOf(p);
       const dk = dayStrOf(p);
       const _td = tzDateOf(p);
@@ -12951,6 +13078,7 @@ function buildRecords() {
       }
     }
     for (const [pt, playsMap, keys] of [['day', dayPlaysMap, dayKeys], ['week', weekPlaysMap, weekKeys], ['month', monthPlaysMap, monthKeys], ['year', yearPlaysMap, yearKeys]]) {
+      yield;
       const sbyp = {};
       for (const [sk, info] of Object.entries(sfp[pt])) {
         const pk = info.period;
@@ -13015,6 +13143,7 @@ function buildRecords() {
         }
       }
       for (const pk of keys) {
+        if ((++_recTick & 63) === 0) yield;
         const nl = lbyp[pk]; if (!nl) continue;
         // Only tracks that made the New Songs chart count — an album can never
         // be credited with more debuting tracks than the chart has spots.
@@ -13046,6 +13175,7 @@ function buildRecords() {
       }
     }
   }
+  yield;
 
   // ── Build ncPeriodMap for tooltip use (inverted by period) ───
   ncPeriodMap = { day: {}, week: {}, month: {}, year: {} };
@@ -13068,6 +13198,7 @@ function buildRecords() {
       pm.albums.sort((a, b) => a.rank - b.rank);
     }
   }
+  yield;
 
   // ── New Charts Records: post-processing ──────────────────────
   // Record 8: Longest consecutive periods where artist had a new debut
@@ -13095,6 +13226,7 @@ function buildRecords() {
       artistConsecNewDebutRun[pt][artist] = uniq.slice(bestEnd - max + 1, bestEnd + 1);
     }
   }
+  yield;
   // Record 9: New Song → #1 fastest (fewest periods from debut on New Songs chart to first main-chart #1)
   // Days and years measure calendar distance (crPeriodGap + 1), like the streak above.
   const songNewTo1 = { day: {}, week: {}, month: {}, year: {} };
@@ -13111,12 +13243,14 @@ function buildRecords() {
       songNewTo1[pt][sk] = { periods: dist, debutPeriod: deb.period, no1Period: song1stNo1Period[pt][sk], debutPlays: deb.plays, title: deb.title, artist: deb.artist };
     }
   }
+  yield;
 
   // Records 4 & 5: Raw new discovery counts — all unique first appearances,
   // not limited by chart size
   for (const [pt, playsMap, keys] of [['day', dayPlaysMap, dayKeys], ['week', weekPlaysMap, weekKeys], ['month', monthPlaysMap, monthKeys], ['year', yearPlaysMap, yearKeys]]) {
     const everS = new Set(), everA = new Set(), everL = new Set();
     for (const pk of keys) {
+      yield;
       for (const p of playsMap[pk]) {
         const sk = songKey(p);
         if (!everS.has(sk)) { everS.add(sk); rawNewCountPerPeriod[pt].songs[pk] = (rawNewCountPerPeriod[pt].songs[pk] || 0) + 1; }
@@ -13130,6 +13264,7 @@ function buildRecords() {
       }
     }
   }
+  yield;
 
   /* Play count milestones — the ladder artists and albums are recorded on.
      Nothing is stored for a total that is missing here, so this array is what
@@ -13188,6 +13323,7 @@ function buildRecords() {
     if (MILESTONE_SET.has(an)) albumMS[ak][an] = msAt(p.date, albumFirst[ak]);
   };
   for (const p of chron) {
+    if ((++_recTick & 4095) === 0) yield;
     for (const a of p.artists) {
       if (!artistFirst[a]) artistFirst[a] = p.date;
       const n = artistCP[a] = (artistCP[a] || 0) + 1;
@@ -13211,6 +13347,7 @@ function buildRecords() {
       if (_recRoll) for (const par of rollupTargets(p, RU_TOTAL)) albumMilestone(par, p);
     }
   }
+  yield;
 
   /* ── Listening streaks and back-to-back play runs ──────────────
      Four records out of one chronological pass, for all three entities.
@@ -13261,6 +13398,7 @@ function buildRecords() {
   }
 
   for (let i = 0; i < chron.length; i++) {
+    if ((++_recTick & 4095) === 0) yield;
     const p = chron[i];
     const d = tzDateOf(p);
     const dk = localDateStr(d);
@@ -13271,6 +13409,7 @@ function buildRecords() {
     for (const a of p.artists) streakTouch('artist', a, i, p, dk, wk, mk, yk);
     if (p.album && p.album !== '—') streakTouch('album', albumKeyOf(p), i, p, dk, wk, mk, yk);
   }
+  yield;
 
   /* Minimum plays before an entity's ladder is worth ranking. Without a floor
      the tables fill with one-off plays that happen to land on two adjacent
@@ -13338,6 +13477,7 @@ function buildRecords() {
   for (const kind of STREAK_KINDS) {
     for (const dim of STREAK_DIMS) streaks[kind][dim] = {};
     for (const [key, u] of Object.entries(streakUnits[kind])) {
+      if ((++_recTick & 1023) === 0) yield;
       if (u.plays < STREAK_MIN_PLAYS[kind]) continue;
       for (const dim of STREAK_DIMS) {
         const st = longestUnitStreak(u[dim], dim, STREAK_TIE[dim]);
@@ -13347,6 +13487,7 @@ function buildRecords() {
       }
     }
   }
+  yield;
   /* How each streak ladder ranks, longest first and then the tiebreak that
      actually separates the pile-up underneath.
 
@@ -13408,6 +13549,7 @@ function buildRecords() {
     if (cross) it.events.push({ tier: cross.tier, mult: cross.mult, n: n, date: p.date, elapsed: p.date - it.first });
   };
   for (const p of chron) {
+    if ((++_recTick & 4095) === 0) yield;
     certTouch(certSongItems, songKey(p), p, 'song', CERT.song, {
       title: p.title, artist: p.artist, artists: [...new Set(p.artists)],
       album: (p.album && p.album !== '—') ? p.album : ''
@@ -13465,6 +13607,7 @@ function buildRecords() {
       }
     }
   }
+  yield;
 
   /* Certifications per artist. Everyone credited on a song holds its
      certification, so a collaboration counts for both — the same attribution
@@ -13500,6 +13643,7 @@ function buildRecords() {
     }
     const b = certBucket(it.artist); b[tier]++; b.albums.push(it);
   }
+  yield;
 
   // ── RENDERING ────────────────────────────────────────────────
   // The intro is one quiet caption under the page title: the chart size per
@@ -13759,6 +13903,7 @@ function buildRecords() {
       nameRow: function (k, d, i, imgId) { return '<td class="rec-rank">' + (i + 1) + '</td><td class="thumb-cell"><div class="thumb-wrap"><div id="' + imgId + '"><div class="thumb-initials">' + esc(initials(d.album)) + '</div></div><button id="srcbtn-' + imgId + '" class="img-src-btn" data-imgid="' + imgId + '" data-type="album" data-prefkey="' + esc('album:' + d.artist.toLowerCase() + '|||' + d.album.toLowerCase()) + '" data-name="' + esc(d.album) + '" data-artist="' + esc(d.artist) + '" data-album="' + esc(d.album) + '">Deezer</button></div></td><td><div class="rec-name">' + esc(d.album) + '</div><div class="rec-sub">' + esc(d.artist) + '</div></td>'; }
     });
   }
+  yield;
   /* One panel per entity, one on screen at a time — the same pills Milestones,
      Fastest and New Charts wear, built by recEntTabsHtml(). Nine tables (three
      entities × weekly/monthly/yearly) was never one scroll anybody read.
@@ -13784,6 +13929,7 @@ function buildRecords() {
   _rec1Stories = {};
   _rec1Totals = {};
   for (const ent of entityConfig) {
+    yield;
     const perScope = 'ones-' + ent.key;
     // A segmented switch like the type pills beside it, so both sit in one row.
     let h = '<div class="dc-seg rec-per-tabs" data-rec-per-scope="' + esc(perScope) + '"'
@@ -13974,6 +14120,7 @@ function buildRecords() {
   loadImages(onesImgQueue.filter(function (x) { return x.imgType === 'song'; }), 'song');
   loadImages(onesImgQueue.filter(function (x) { return x.imgType === 'artist'; }), 'artist');
   loadImages(onesImgQueue.filter(function (x) { return x.imgType === 'album'; }), 'album');
+  yield;
 
   // ── Perfect All Kill ─────────────────────────────────────────
   /* One panel per chart, behind the same period pills All #1s wears. The three
@@ -14155,9 +14302,10 @@ function buildRecords() {
       loadImages(pakImgQueue.filter(function (x) { return x.imgType === 'album'; }), 'album');
     }
   }
+  yield;
 
   // ── Most Chart Appearances ────────────────────────────────────
-  ensureAllChartRun();
+  yield* _crEnsureAllSteps();   // = ensureAllChartRun(), with pause points
   /* The section used to count weeks only, even though songApps/artistApps/
      albumApps have carried month and year tallies all along. Each period is now
      its own named record ("Songs — Most Weekly Chart Appearances", "… Monthly
@@ -14334,6 +14482,7 @@ function buildRecords() {
      type, and reusing them keeps this table's artwork identical to that one's. */
   const onesEntByKey = {};
   entityConfig.forEach(function (e) { onesEntByKey[e.key] = e; });
+  yield;
   /* One entry per pill, the album-side ones each narrowed to their bucket.
      Built from the same recAlbumEnts() list the pills come from, so a pill can
      never exist without data behind it or the other way round. */
@@ -14449,6 +14598,7 @@ function buildRecords() {
     }
     return { key: ent.key, icon: ent.icon, label: ent.label, html: html };
   });
+  yield;
 
   document.getElementById('recAppearancesBody').innerHTML = recEntTabsHtml('app', appPanels);
   /* Split by type because loadImages() takes one type for the whole batch. The
@@ -14458,6 +14608,7 @@ function buildRecords() {
   loadImages(appImgQueue.filter(x => x.imgType === 'song'), 'song');
   loadImages(appImgQueue.filter(x => x.imgType === 'artist'), 'artist');
   loadImages(appImgQueue.filter(x => x.imgType === 'album'), 'album');
+  yield;
 
   // ── Biggest Debuts ───────────────────────────────────────────
   const debImgQueue = [];
@@ -14734,6 +14885,7 @@ function buildRecords() {
     if (ent.bucket === 'single') html += singleFirstSection();
     return { key: ent.key, icon: ent.icon, label: ent.label, html: html };
   });
+  yield;
 
   document.getElementById('recDebutsBody').innerHTML = recEntTabsHtml('deb', debPanels);
   // One batch per type — loadImages() picks its fetcher from the type it is
@@ -14741,6 +14893,7 @@ function buildRecords() {
   loadImages(debImgQueue.filter(function (x) { return x.imgType === 'song'; }), 'song');
   loadImages(debImgQueue.filter(function (x) { return x.imgType === 'artist'; }), 'artist');
   loadImages(debImgQueue.filter(function (x) { return x.imgType === 'album'; }), 'album');
+  yield;
 
   // ── Most Plays in a Period ────────────────────────────────────
   /* `unitLabel` is the period word the record title and its last column wear
@@ -14803,6 +14956,7 @@ function buildRecords() {
   ];
   const ppByKey = {};
   for (const ae of recAlbumEnts()) ppByKey[ae.key] = recSplitAlbums(albumPP, ae.bucket);
+  yield;
   const ppPanels = PP_REC_TYPES.map(function (ent) {
     // One period pill row per entity panel, so each entity remembers its own
     // period — 'pp-songs' is a different stored choice from 'pp-albums'.
@@ -14830,6 +14984,7 @@ function buildRecords() {
     }
     return { key: ent.key, icon: ent.icon, label: ent.label, html: html };
   });
+  yield;
   document.getElementById('recPeakPlaysBody').innerHTML = recEntTabsHtml('pp', ppPanels);
 
   // ── Play Count Milestones ─────────────────────────────────────
@@ -15032,6 +15187,7 @@ function buildRecords() {
       };
     })(ae.bucket, ae.key);
   }
+  yield;
 
   let mh = '<div class="dc-seg mil-tabs" id="milRecTypeTabs" role="tablist" aria-label="' + esc(t('mil_tabs_label')) + '">';
   for (const ty of MIL_REC_TYPES) {
@@ -15048,6 +15204,7 @@ function buildRecords() {
       + '<div class="rec-section-sub">' + esc(ty.sub) + '</div>'
       + MIL_BY_TYPE[ty.key]() + '</div></div>';
   }
+  yield;
   document.getElementById('recMilestonesBody').innerHTML = mh;
   // One observer pass per entity type, matching how the appearances and debuts
   // sections hand their mixed queues to loadImages().
@@ -15056,6 +15213,7 @@ function buildRecords() {
     await loadImages(milImgQueue.filter(function (x) { return x.imgType === 'artist'; }), 'artist');
     await loadImages(milImgQueue.filter(function (x) { return x.imgType === 'album'; }), 'album');
   })();
+  yield;
 
   // ── Fastest to Milestone ──────────────────────────────────────
   /* One ladder per entity, and each rung its own record table. The three
@@ -15159,6 +15317,7 @@ function buildRecords() {
     fh += '<button type="button" class="fast-tab" role="tab" data-fast-type="' + ty.key + '">'
       + '<span class="fast-tab-icon" aria-hidden="true">' + ty.icon + '</span>' + esc(ty.label) + '</button>';
   }
+  yield;
   fh += '</div>';
   for (const ty of FAST_REC_TYPES) {
     // data-rec-scope keeps each panel's per-tier collapse state to itself, the
@@ -15191,6 +15350,7 @@ function buildRecords() {
       + (body || '<div class="rec-empty">' + t('rec_no_data') + '</div>')
       + '</div>';
   }
+  yield;
   document.getElementById('recFastestBody').innerHTML = fh;
 
   // ── Certifications Leaderboard ────────────────────────────────
@@ -15224,6 +15384,7 @@ function buildRecords() {
     for (const it of w.albums) if (!it.comp) at = Math.max(at, certTopTierAt(it));
     w.reachedAt = at;
   }
+  yield;
   certW.sort(function (a, b) { return b.score - a.score || a.reachedAt - b.reachedAt; });
   /* Each row opens onto that artist's whole certification ledger. The rows are
      handed over as source items, not markup: a heavy catalogue holds well over
@@ -15286,12 +15447,14 @@ function buildRecords() {
       { rowAttrs: function (i) { return recRowAttrs(certW[i].art, 'artist', certW[i].art); } }
     );
   }
+  yield;
   ch += '</div>';
   document.getElementById('recCertsBody').innerHTML = ch;
   // The leaderboard's artist photos, as they scroll into view.
   loadImages(certW.map(function (e, i) {
     return { imgId: 'rec-cert-img-' + i, name: e.art, artist: e.art, prefKey: 'artist:' + e.art.toLowerCase() };
   }), 'artist');
+  yield;
 
   // ── Certifications Wall ───────────────────────────────────────
   /* Built from the same certification history the ledger reads, so a plaque
@@ -15324,6 +15487,7 @@ function buildRecords() {
     });
   };
   for (const it of Object.values(certSongItems)) wallPush(it, CERT.song, 'song');
+  yield;
   // CERT[it.certKind] — the same ladder the events above were crossed against,
   // or the wall would label a plaque the timeline never awarded.
   for (const it of Object.values(certAlbumItems)) wallPush(it, CERT[it.certKind] || CERT.album, 'album');
@@ -15333,6 +15497,7 @@ function buildRecords() {
   // renderCertifications() ends in renderCertWallCards(), which now loads its
   // own artwork — a call here would queue the same ids a second time.
   renderCertifications(wallItems);
+  yield;
 
   // ── New Charts Records ────────────────────────────────────────
   // Ten records × three entities × two period types is twenty tables, and they
@@ -15587,6 +15752,7 @@ function buildRecords() {
     nch += '<button type="button" class="nc-rec-tab" role="tab" data-nc-type="' + ty.key + '">'
       + '<span class="nc-rec-tab-icon" aria-hidden="true">' + ty.icon + '</span>' + ty.label + '</button>';
   }
+  yield;
   nch += '</div><div class="dc-seg nc-rec-subtabs" id="ncRecPeriodTabs" role="tablist" aria-label="Chart period">';
   for (const p of NC_REC_PERIODS) {
     nch += '<button type="button" class="nc-rec-subtab" role="tab" data-nc-period="' + p.key + '">' + p.label + '</button>';
@@ -15602,9 +15768,11 @@ function buildRecords() {
         + '</div>';
     }
   }
+  yield;
 
   document.getElementById('recNewChartsBody').innerHTML = nch;
   loadImages(ncImgQueue, 'song');
+  yield;
 
   // ── Streak Records ────────────────────────────────────────────
   /* Three entity pills now, each with its own period row underneath — the
@@ -15727,6 +15895,7 @@ function buildRecords() {
     }
     return { key: ent.key, icon: ent.icon, label: ent.label, html: html };
   });
+  yield;
   document.getElementById('recStreaksBody').innerHTML = recEntTabsHtml('streaks', strPanels);
 
   /* ── Overview highlights ────────────────────────────────────────────
@@ -15805,6 +15974,7 @@ function buildRecords() {
     if (a) hi('recAllOnesSection', pd, 'artists', L, tCount(U, a[1].count), a[0]);
     if (l) hi('recAllOnesSection', pd, 'albums', L, tCount(U, l[1].count), l[1].album, l[1].artist, l[1].artist);
   }
+  yield;
 
   /* Perfect All Kill — a PAK is an artist event, but each one also crowns a
      song and an album, so all three types have a most-frequent entry. One card
@@ -15830,6 +16000,7 @@ function buildRecords() {
     if (a) hi('recPAKSection', pd, 'artists', L, tCount(U, a[1]), a[0]);
     if (l) hi('recPAKSection', pd, 'albums', L, tCount(U, l[1]), l[0], '', l[2]);
   }
+  yield;
 
   // Most chart appearances — periods spent anywhere on the chart
   for (const pd of OV_PERIODS) {
@@ -15839,6 +16010,7 @@ function buildRecords() {
     if (a) hi('recAppearancesSection', pd, 'artists', L, tCount(U, a[1]), a[0]);
     if (l) hi('recAppearancesSection', pd, 'albums', L, tCount(U, l[1]), albumNm(l[0]), albumArt(l[0]), albumArt(l[0]));
   }
+  yield;
 
   // Biggest debut, one per chart period
   for (const pd of OV_PERIODS) {
@@ -15849,6 +16021,7 @@ function buildRecords() {
     if (a) hi('recDebutsSection', pd, 'artists', L, val(a[1]), a[0]);
     if (l) hi('recDebutsSection', pd, 'albums', L, val(l[1]), l[1].album, l[1].artist, l[1].artist);
   }
+  yield;
 
   // Most plays inside a single week, month or year
   for (const pd of OV_PERIODS) {
@@ -15858,6 +16031,7 @@ function buildRecords() {
     if (a) hi('recPeakPlaysSection', pd, 'artists', L, tCount('plays', a[1].count), a[0]);
     if (l) hi('recPeakPlaysSection', pd, 'albums', L, tCount('plays', l[1].count), l[1].album || albumNm(l[0]), l[1].artist || albumArt(l[0]), l[1].artist || albumArt(l[0]));
   }
+  yield;
 
   // Highest play-count milestone reached (artists and songs only).
   // The highest tier anybody reached, then the earliest to reach it. Read off
@@ -15886,6 +16060,7 @@ function buildRecords() {
     // empty on the Albums pill.
     if (l) hi('recMilestonesSection', 'all', 'albums', L, tCount('plays', l.m), albumNm(l.key), fmtDate(l.ms.date), albumArt(l.key));
   }
+  yield;
 
   /* Fastest to a milestone. Each entity is shown at the headline tier of its
      own ladder — 500 plays for songs, 1,000 for artists, 500 for albums — so
@@ -15926,6 +16101,7 @@ function buildRecords() {
     if (l) hi('recFastestSection', 'all', 'albums', t('rec_ov_fastest', { n: l.m.toLocaleString() }),
       fmtElapsed(l.best[1].elapsed), albumNm(l.best[0]), albumArt(l.best[0]), albumArt(l.best[0]));
   }
+  yield;
 
   /* Certifications. Artists rank by how many they hold, which is a genuine
      ordering. Songs and albums can't be ranked that way — plenty of them
@@ -15965,6 +16141,7 @@ function buildRecords() {
         w.title, w.date ? fmtDate(new Date(w.date + 'T00:00:00')) : w.artist, w.artist);
     });
   }
+  yield;
 
   /* Longest run of consecutive listening. All five of the section's ladders
      get a card, because they are five different records rather than one
@@ -16024,6 +16201,7 @@ function buildRecords() {
       if (l) hi('recStreaksSection', 'runs', 'albums', R, runVal(l), albumNm(l[0]), albumArt(l[0]), albumArt(l[0]));
     }
   }
+  yield;
 
   // Biggest debut on the New Songs / New Artists / New Albums charts
   for (const pd of OV_PERIODS) {
@@ -16035,30 +16213,44 @@ function buildRecords() {
     if (a) hi('recNewChartsSection', pd, 'artists', L, val(a[1]), a[0]);
     if (l) hi('recNewChartsSection', pd, 'albums', L, val(l[1]), l[1].album, l[1].artist, l[1].artist);
   }
+  yield;
 
   renderRecordsOverview(recHi);
+  yield;
   setupRecordSubsectionCollapse();
   restoreRecordSubsectionCollapseStates();
+  yield;
   applyNewChartsRecTabs();
   applyMilestoneRecTabs();
   applyFastestRecTabs();
+  yield;
   applyRecEntTabs();
+  yield;
   applyRecPerTabs();
+  yield;
   initAllRecTableResizableCols();
+  yield;
   initAllRecTableSorting();
+  yield;
 
   // Canonical rank index per row, so the entries-per-table limit can be applied
   // (and re-applied at a smaller value) without rebuilding any of this.
   recBuiltLimit = limFull;
   tagRecCellLabels();
+  yield;
   tagRecRowIndices();
   applyRecRowLimit(limFull);
+  yield;
 
   /* Last, because it reads the built tables rather than the source maps — every
      section has to exist in the DOM before the tally can walk it. */
-  renderRecordsHeroArtist(recTallyArtistRecords());
+  const _recTally = recTallyArtistRecords();
+  yield;
+  renderRecordsHeroArtist(_recTally);
+  yield;
 
   if (recSearchQuery()) runRecordsSearch(recSearchQuery());
+  yield;
   if (typeof recxSync === 'function') recxSync();
   // "New #1 on a record" notifications read the fresh tables (notifications.js)
   if (typeof ntRecordsBuilt === 'function') setTimeout(ntRecordsBuilt, 0);
@@ -18662,11 +18854,17 @@ document.getElementById('periodNav').addEventListener('click', e => {
     // "Building your records…" line first so the click is answered at once,
     // then build on the next frame (phase 11 step 8). Already built: no wait.
     const recNote = document.getElementById('recBuilding');
-    if (recNote && allPlays.length && !(_recBuildKey() === _recBuiltKey && _recArtistTally)) {
+    // From now on Records is pre-built in the background after the charts (_crWarmStep)
+    try { localStorage.setItem('dc_rec_used', '1'); } catch (e) {}
+    if (recNote && allPlays.length && !(_recBuildKey() === _recBuiltKey && _recArtistTally && !_recJob)) {
       recNote.hidden = false;
-      requestAnimationFrame(() => setTimeout(() => {
-        try { recFinish(); } finally { recNote.hidden = true; }
-      }, 0));
+      /* Built a slice at a time (recBuildAsync, 2026-12-07): in one go it
+         froze the whole page for many seconds on a big library. The note
+         stays up until it's done; leaving the tab meanwhile is fine. */
+      requestAnimationFrame(() => recBuildAsync(() => {
+        recNote.hidden = true;
+        if (currentPeriod === 'records') recFinish();   // (buildRecords() inside is then instant)
+      }));
     } else recFinish();
     return;
   }
@@ -21473,6 +21671,7 @@ function renderAll() {
   // (or carries on) 5 s after the last render, so it never competes with the
   // page while someone is clicking around (_crWarmStep)
   _crWarmSchedule();
+  _crLastRender = performance.now();   // the Records background build waits too (_recJobStep)
   if (currentPeriod === 'rawdata') { applyRawFilters({ keepPage: true }); return; }
   // Wake the backend early — user is browsing and may want to play a track soon
   _ytPrewarmBackend();
@@ -24182,6 +24381,7 @@ function _crCacheCheck() {
    after a change the warm-up starts again on the next load/poll/render. */
 let _crWarm = null;      // { gen, period, it } — the build in progress
 let _crWarmTimer = 0;
+let _crLastRender = 0;   // performance.now() of the last renderAll
 const CR_WARM_SLICE_MS = 12;   // work per slice
 const CR_WARM_GAP_MS = 25;     // free time for the page between slices
 function _crWarmSchedule(delay) {
@@ -24193,13 +24393,24 @@ function _crWarmStep() {
   if (typeof allPlays === 'undefined' || !allPlays || !allPlays.length) return;
   // A tab in the background gets no slices; try again when it's looked at
   if (document.hidden) { _crWarmSchedule(3000); return; }
+  // Records is being built in steps: it builds any run it needs itself
+  // (_crEnsureAllSteps), so wait for it rather than work on the same thing
+  if (typeof _recJob !== 'undefined' && _recJob) { _crWarmSchedule(1000); return; }
   const gen = _crCacheCheck();
   if (!_crWarm) {
     const next = ['week', 'month', 'year'].find(p => !_crFullCache[p]);
     if (next) _crWarm = { gen, period: next, it: _buildChartRunFullSteps(next) };
     // then the daily chart's history (daily.js), which checks its own cache
     else if (typeof dyWarmSteps === 'function' && dyWarmNeeded()) _crWarm = { gen, period: 'day', it: dyWarmSteps() };
-    else return;   // everything is built
+    else {
+      // Everything is built. Last, Records — only for people who have opened
+      // it (dc_rec_used), so nobody else pays for it — so the tab is ready
+      // when they get there (recBuildAsync; a no-op when it already is).
+      let used = false;
+      try { used = !!localStorage.getItem('dc_rec_used'); } catch (e) {}
+      if (used && currentPeriod !== 'records') recBuildAsync();
+      return;
+    }
   }
   const job = _crWarm, end = performance.now() + CR_WARM_SLICE_MS;
   let r;
@@ -24237,6 +24448,29 @@ function buildAllChartRun() {
   currentOffset = savedOffset;
   allChartRunIsFullHistory = true;
   chartRunData = allChartRun[currentPeriod] || allChartRun.year;
+}
+
+/* ensureAllChartRun() with pause points, for the Records build in steps
+   (_recBuildSteps). Builds whichever full histories are still missing a step
+   at a time (taking over the background warm-up's half-done one), then lets
+   ensureAllChartRun() link them up from the cache, which is then instant. */
+function* _crEnsureAllSteps() {
+  if (!allChartRunIsFullHistory) {
+    const gen = _crCacheCheck();
+    for (const p of ['year', 'month', 'week']) {
+      if (_crFullCache[p]) continue;
+      let it;
+      if (_crWarm && _crWarm.gen === gen && _crWarm.period === p) { it = _crWarm.it; _crWarm = null; }
+      else it = _buildChartRunFullSteps(p);
+      let r;
+      while (!(r = it.next()).done) yield;
+      // (only kept if nothing changed meanwhile — a stale build would otherwise be cached)
+      if (_crCacheGen === gen && _crGeneration() === gen) _crFullCache[p] = r.value;
+    }
+  }
+  // The daily history: dyWarmSteps shares its progress with the warm-up's own
+  if (typeof dyWarmSteps === 'function' && dyWarmNeeded()) yield* dyWarmSteps();
+  ensureAllChartRun();
 }
 
 function ensureAllChartRun() {
