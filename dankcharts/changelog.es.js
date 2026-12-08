@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Rate Rush: scores with decimals, Back, and songs you never want to rate":
+    ["Rate Rush: notas con decimales, Atrás y canciones que nunca quieres puntuar",
+     "Toca un número para una nota entera y vuelve a tocar el mismo número para sumar 0,1 cada vez (7; 7,1; 7,2… hasta 7,9), y pulsa Guardar. Con teclado, pulsa la misma tecla otra vez o usa las flechas, y Enter guarda. Atrás (o Retroceso) deshace la última canción si tocaste el número equivocado. \"No preguntar más\" deja una canción fuera de Rate Rush para siempre, en todos tus dispositivos, y al final de la ronda puedes devolverlas. Y \"Tu escucha decía\" ahora es un botón: un toque le da a la canción esa nota."],
   "Records no longer freezes the page":
     ["Récords ya no congela la página",
      "Con una biblioteca grande, abrir Récords podía bloquear toda la página durante muchos segundos (mucho más en el móvil) mientras calculaba todos tus récords, y lo mismo pasaba si llegaban escuchas nuevas mientras estabas ahí. Ahora lo hace en pequeños trozos, así que puedes seguir desplazándote, tocando y cambiando de pestaña mientras aparece \"Calculando tus récords…\". Y cuando ya has usado Récords, se prepara en segundo plano después de cargar los rankings, así que la próxima vez normalmente se abre al instante."],

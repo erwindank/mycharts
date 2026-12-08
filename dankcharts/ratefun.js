@@ -45,11 +45,12 @@ function _rfHistStore() {
      settled  { key: the gap you kept, so Settle the gap doesn't ask again }
      ok       { key: when you said "Still a 9.5? Yes" }
      told     { kind: last day / week told } for the notifications
+     never    { songKey: when } songs you told Rate Rush never to ask about
      funTs    last change, for the merge                                   */
 function _rfFun() {
   if (!_ratings.fun || typeof _ratings.fun !== 'object') _ratings.fun = {};
   const f = _ratings.fun;
-  for (const k of ['days', 'badges', 'settled', 'ok', 'told']) if (!f[k] || typeof f[k] !== 'object') f[k] = {};
+  for (const k of ['days', 'badges', 'settled', 'ok', 'told', 'never']) if (!f[k] || typeof f[k] !== 'object') f[k] = {};
   if (!f.dayKeys || typeof f.dayKeys !== 'object') f.dayKeys = { d: '', k: [] };
   return f;
 }
@@ -208,7 +209,7 @@ function rfMerge(remote) {
       for (const [d, g] of Object.entries(r.hit)) if (!f.hit[d]) { f.hit[d] = g; changed = true; }
     }
     if ((r.funTs || 0) > (f.funTs || 0)) {
-      for (const k of ['goal', 'settled', 'ok', 'told', 'dayKeys']) if (r[k] !== undefined) f[k] = r[k];
+      for (const k of ['goal', 'settled', 'ok', 'told', 'dayKeys', 'never']) if (r[k] !== undefined) f[k] = r[k];
       f.funTs = r.funTs;
       changed = true;
     }
@@ -597,16 +598,30 @@ function rfTenKeys(fn) {
 
 // ── Rate Rush (1) ────────────────────────────────────────────────────────
 /* A stack of your most played songs you haven't scored. A 30-second preview
-   plays, you tap a number, the next card slides in. RF_RUSH_N a round.
-   Skip moves on (and leaves that song out for the rest of this visit). */
+   plays, you pick a score, the next card slides in. RF_RUSH_N a round.
+
+   Picking a score (2026-12-08): tap a number for N.0, tap the SAME number
+   again to add 0.1 (N.1 … N.9, then back to N.0). 10 stays 10.0. Save (or
+   Enter) keeps it and moves on. The keys work the same: press 7 three times
+   for 7.2. ↑ / ↓ nudge the score by 0.1.
+
+   Ways out of a card:
+     Save          the picked score
+     Use it        the score your listening says (one tap)
+     Skip          moves on; the song stays out for the rest of this visit
+     Don't ask     the song never comes back to Rate Rush (fun.never, synced)
+   Back (or Backspace) undoes the last one of those, score and all. */
 const RF_RUSH_N = 10;
-let _rfRush = null;   // { list: [{k, n}], at, done: [{k, s}], skipped, t0 }
+let _rfRush = null;   // { list: [{k, n}], at, done: [{k, s}], skipped, t0, log: [], pick: {n, d} | null, counted }
 const _rfRushSkip = new Set();
 
+// Songs you said never to ask about (synced with your ratings)
+function _rfRushNever() { return _rfFun().never; }
+
 function rfRushPool() {
-  const out = [];
+  const out = [], never = _rfRushNever();
   for (const [k, n] of rfSongPlays().list) {
-    if (ratingSongScore(k) != null || _rfRushSkip.has(k)) continue;
+    if (ratingSongScore(k) != null || _rfRushSkip.has(k) || never[k]) continue;
     out.push({ k, n });
     if (out.length >= RF_RUSH_N) break;
   }
@@ -616,19 +631,29 @@ function rfRushPool() {
 function rfRushOpen() {
   if (typeof allPlays === 'undefined' || !allPlays.length) return;
   const list = rfRushPool();
-  _rfRush = { list, at: 0, done: [], skipped: 0, t0: Date.now() };
-  rfStageOpen('', { cls: 'rf-stage--rush', label: t('rf_rush_title'), keys: rfTenKeys(rfRushPick),
+  _rfRush = { list, at: 0, done: [], skipped: 0, t0: Date.now(), log: [], pick: null, counted: false };
+  rfStageOpen('', { cls: 'rf-stage--rush', label: t('rf_rush_title'), keys: _rfRushKeys,
     onClose: () => { _rfRush = null; if (typeof _ratingsRefreshWhenUncovered === 'function') _ratingsRefreshWhenUncovered(); if (document.getElementById('ratingsView')?.offsetParent) renderRatingsPage(); } });
   _rfRushCard();
+}
+
+// The score being picked, or null: 10 has no decimals
+function _rfRushScore() {
+  const p = _rfRush && _rfRush.pick;
+  if (!p) return null;
+  return p.n === 10 ? 10 : Math.round((p.n + p.d / 10) * 10) / 10;
 }
 
 function _rfRushCard() {
   const R = _rfRush;
   if (!R) return;
+  R.pick = null;
   const x = R.list[R.at];
   if (!x) { _rfRushEnd(); return; }
   const nm = ratingSongNames(x.k), album = rfSongAlbum(x.k);
   const ls = typeof asSong === 'function' ? asSong(x.k) : null;
+  // The Listening Score is a button: one tap gives the song that score
+  const lsBtn = ls ? ` · <button type="button" class="rf-rush-ls" onclick="rfRushUseLs()" title="${esc(t('rf_rush_use_tip'))}">${esc(t('as_said'))} ${asChip({ score: ls.score, state: 'listening' })} <b>${esc(t('rf_rush_use'))} ✓</b></button>` : '';
   rfStageSet(`<div class="rf-rush">
       <div class="rf-rush-top">
         <span class="rf-kicker">⚡ ${esc(t('rf_rush_title'))}</span>
@@ -639,17 +664,47 @@ function _rfRushCard() {
         <span class="rf-rush-art" id="rfRushArt"><span class="thumb-initials">${esc(initials(nm.title))}</span></span>
         <div class="rf-rush-name">${esc(nm.title)}</div>
         <div class="rf-rush-artist">${esc(nm.artist)}${album ? ' · ' + esc(album) : ''}</div>
-        <div class="rf-rush-meta">${x.n.toLocaleString()} ${esc(tUnit('plays', x.n))}${ls ? ` · ${esc(t('as_said'))} ${asChip({ score: ls.score, state: 'listening' })}` : ''}</div>
+        <div class="rf-rush-meta">${x.n.toLocaleString()} ${esc(tUnit('plays', x.n))}${lsBtn}</div>
         <button type="button" class="rf-play" id="rfRushPlay" onclick="rfRushPlay()">♪ <span>${esc(t('rf_preview_loading'))}</span></button>
       </div>
       ${rfTenHTML('rfRushPick')}
+      <div class="rf-rush-pickrow">
+        <span class="rf-rush-tap">${esc(t('rf_rush_tap_hint'))}</span>
+        <button type="button" class="dc-btn dc-btn-main rf-rush-save" id="rfRushSave" onclick="rfRushSave()" disabled>${esc(t('rf_rush_save'))} <span class="rf-rush-save-n">—</span> ✓</button>
+      </div>
       <div class="rf-rush-foot">
-        <button type="button" class="dc-btn dc-btn-plain" onclick="rfRushSkip()">${esc(t('rf_skip'))} →</button>
-        <span class="rf-rush-hint">${esc(t('rf_keys_hint'))}</span>
+        <span class="rf-rush-foot-l">
+          ${R.log.length ? `<button type="button" class="dc-btn dc-btn-plain" onclick="rfRushBack()">← ${esc(t('rf_rush_back'))}</button>` : ''}
+          <button type="button" class="dc-btn dc-btn-plain" onclick="rfRushSkip()">${esc(t('rf_skip'))} →</button>
+          <button type="button" class="dc-btn dc-btn-plain rf-rush-never" onclick="rfRushNever()" title="${esc(t('rf_rush_never_tip'))}">🚫 ${esc(t('rf_rush_never'))}</button>
+        </span>
+        <span class="rf-rush-hint">${esc(t('rf_rush_keys'))}</span>
       </div>
     </div>`);
   rfArt(document.getElementById('rfRushArt'), 'song', nm.title, nm.artist, album);
   rfRushPlay();
+}
+
+/* Shows the score being picked without redrawing the card (that would
+   restart the preview): the picked button carries the decimal ("7.3"),
+   the others go back to their plain number, Save shows the score. */
+function _rfRushPaint() {
+  const body = document.getElementById('rfStageBody');
+  if (!body || !_rfRush) return;
+  const p = _rfRush.pick, s = _rfRushScore();
+  body.querySelectorAll('.rf-ten-b').forEach((b, i) => {
+    const n = i + 1, on = !!p && p.n === n;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', on);
+    b.textContent = on ? ratingFmt(s) : String(n);
+    // Re-run the little pop so every +0.1 tap is felt
+    if (on) { b.classList.remove('is-bump'); void b.offsetWidth; b.classList.add('is-bump'); }
+  });
+  const save = document.getElementById('rfRushSave');
+  if (save) {
+    save.disabled = s == null;
+    save.querySelector('.rf-rush-save-n').textContent = s == null ? '—' : ratingFmt(s);
+  }
 }
 
 // The preview button follows the sound: loading, playing (tap = stop), none
@@ -669,21 +724,117 @@ function _rfPlayBtn(btn, s) {
   btn.querySelector('span').textContent = t(s === 'loading' ? 'rf_preview_loading' : s === 'playing' ? 'rf_preview_stop' : s === 'none' ? 'rf_preview_none' : 'rf_preview_play');
 }
 
+// A number tapped (or its key pressed): new number = N.0, same number = +0.1
 function rfRushPick(n) {
+  const R = _rfRush; if (!R || !R.list[R.at]) return;
+  if (R.pick && R.pick.n === n) { if (n !== 10) R.pick.d = (R.pick.d + 1) % 10; }
+  else R.pick = { n, d: 0 };
+  _rfRushPaint();
+}
+// ↑ / ↓: the picked score up or down by 0.1, across whole numbers (0.1–10)
+function _rfRushNudge(dir) {
   const R = _rfRush; if (!R) return;
-  const x = R.list[R.at]; if (!x) return;
-  rfSetSong(x.k, n);
-  R.done.push({ k: x.k, s: n });
+  const s = _rfRushScore();
+  if (s == null) return;
+  const v = Math.round(Math.min(10, Math.max(1, s + dir * 0.1)) * 10) / 10;
+  const n = Math.min(10, Math.floor(v + 1e-9));
+  R.pick = { n, d: n === 10 ? 0 : Math.round((v - n) * 10) };
+  _rfRushPaint();
+}
+
+/* Scores the current song and moves on. The log keeps what it was before
+   (its entry, and whether today's goal had already counted it) so Back can
+   put everything back. */
+function _rfRushRate(s) {
+  const R = _rfRush; if (!R) return;
+  const x = R.list[R.at]; if (!x || s == null) return;
+  const f = _rfFun(), id = 's:' + x.k;
+  const prev = _ratings.songs[x.k] ? JSON.parse(JSON.stringify(_ratings.songs[x.k])) : null;
+  const counted = f.dayKeys.d === rfToday() && f.dayKeys.k.includes(id);
+  rfSetSong(x.k, s);
+  R.log.push({ act: 'rate', k: x.k, s, prev, counted, day: rfToday() });
+  R.done.push({ k: x.k, s });
   R.at++;
   _rfRushCard();
 }
+function rfRushSave() { _rfRushRate(_rfRushScore()); }
+function rfRushUseLs() {
+  const R = _rfRush; if (!R) return;
+  const x = R.list[R.at]; if (!x) return;
+  const ls = typeof asSong === 'function' ? asSong(x.k) : null;
+  if (ls) _rfRushRate(ratingClamp(ls.score));
+}
+
 function rfRushSkip() {
   const R = _rfRush; if (!R) return;
   const x = R.list[R.at]; if (!x) return;
   _rfRushSkip.add(x.k);
+  R.log.push({ act: 'skip', k: x.k });
   R.skipped++;
   R.at++;
   _rfRushCard();
+}
+// Don't ask again: kept with your ratings, so it holds on every device
+function rfRushNever() {
+  const R = _rfRush; if (!R) return;
+  const x = R.list[R.at]; if (!x) return;
+  _rfRushNever()[x.k] = Date.now();
+  _rfFunTouch();
+  ratingsPersist();
+  R.log.push({ act: 'never', k: x.k });
+  R.skipped++;
+  R.at++;
+  _rfRushCard();
+}
+
+/* Back: undoes the last card (score, skip or don't-ask) and shows it again.
+   A score is taken off the song (or the song's old entry put back), its
+   history point dropped, and today's goal count lowered if this round added
+   it. Works from the end screen too. */
+function rfRushBack() {
+  const R = _rfRush; if (!R) return;
+  const L = R.log.pop(); if (!L) return;
+  if (L.act === 'rate') {
+    if (L.prev) _ratings.songs[L.k] = Object.assign(L.prev, { ts: Date.now() });
+    else delete _ratings.songs[L.k];
+    // The history point this score added
+    const H = _rfHistStore(), arr = H['s:' + L.k];
+    if (arr && arr.length && arr[arr.length - 1].s === L.s) { arr.pop(); if (!arr.length) delete H['s:' + L.k]; }
+    // Today's goal: only if this round was what counted it
+    const f = _rfFun(), id = 's:' + L.k;
+    if (!L.counted && f.dayKeys.d === L.day) {
+      const i = f.dayKeys.k.indexOf(id);
+      if (i >= 0) { f.dayKeys.k.splice(i, 1); if (f.days[L.day] > 0) f.days[L.day]--; }
+    }
+    _rfFunTouch();
+    ratingsPersist();
+    // Albums the song is on move back too (same-moment history points merge)
+    _rfRev++;
+    try { for (const ak of rfAlbumsOfSong(L.k)) _rfHistPush('a:' + ak, rfOwnScore('album', ak)); } catch (e) {}
+    R.done.pop();
+  } else {
+    if (L.act === 'skip') _rfRushSkip.delete(L.k);
+    else { delete _rfRushNever()[L.k]; _rfFunTouch(); ratingsPersist(); }
+    R.skipped--;
+  }
+  R.at = Math.max(0, R.at - 1);
+  _rfRushCard();
+}
+
+// Keys on the Rate Rush stage
+function _rfRushKeys(e) {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const R = _rfRush; if (!R) return;
+  const onCard = !!R.list[R.at];
+  if (/^[0-9]$/.test(e.key) && onCard) { e.preventDefault(); rfRushPick(e.key === '0' ? 10 : +e.key); return; }
+  if (e.key === 'Backspace' && R.log.length) { e.preventDefault(); rfRushBack(); return; }
+  if (!onCard) return;
+  // Enter saves a picked score (and stops a focused button from also firing)
+  if (e.key === 'Enter' && _rfRushScore() != null) { e.preventDefault(); rfRushSave(); return; }
+  // Enter with nothing picked would "press" the focused 1 — do nothing instead
+  if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('rf-ten-b')) { e.preventDefault(); return; }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { if (_rfRushScore() != null) { e.preventDefault(); _rfRushNudge(1); } return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { if (_rfRushScore() != null) { e.preventDefault(); _rfRushNudge(-1); } }
 }
 
 function _rfRushEnd() {
@@ -693,25 +844,39 @@ function _rfRushEnd() {
   const avg = R.done.length ? Math.round(R.done.reduce((a, d) => a + d.s, 0) / R.done.length * 10) / 10 : null;
   const top = [...R.done].sort((a, b) => b.s - a.s)[0];
   const more = rfRushPool().length;
-  // A finished round counts toward the Rusher badge (step 9)
-  if (R.done.length) { const f = _rfFun(); f.rushes = (f.rushes || 0) + 1; _rfFunTouch(); ratingsPersist(true); setTimeout(() => rfCheckBadges(), 400); }
+  const hidden = Object.keys(_rfRushNever()).length;
+  // A finished round counts toward the Rusher badge (step 9), once a round
+  // (coming back here after Back doesn't count it again)
+  if (R.done.length && !R.counted) { R.counted = true; const f = _rfFun(); f.rushes = (f.rushes || 0) + 1; _rfFunTouch(); ratingsPersist(true); setTimeout(() => rfCheckBadges(), 400); }
   rfStageSet(`<div class="rf-rush rf-end">
       <div class="rf-end-burst" aria-hidden="true">⚡</div>
       <h2 class="rf-end-h">${esc(R.done.length ? t('rf_rush_end', { n: R.done.length, s: secs }) : t('rf_rush_end_none'))}</h2>
       ${avg != null ? `<p class="rf-end-sub">${esc(t('rf_rush_avg'))} ${ratingChip(avg)}${top ? ` · ${esc(t('rf_rush_top'))} <b>${esc(ratingSongNames(top.k).title)}</b> ${ratingChip(top.s)}` : ''}</p>` : ''}
       ${typeof rfGoalMiniHTML === 'function' ? rfGoalMiniHTML() : ''}
       <div class="rf-end-btns">
+        ${R.log.length ? `<button type="button" class="dc-btn dc-btn-plain" onclick="rfRushBack()">← ${esc(t('rf_rush_back'))}</button>` : ''}
         ${more ? `<button type="button" class="dc-btn dc-btn-main" data-rf-focus onclick="rfRushOpen()">⚡ ${esc(t('rf_rush_again'))}</button>` : ''}
         <button type="button" class="dc-btn dc-btn-normal" onclick="rfStageClose()" ${more ? '' : 'data-rf-focus'}>${esc(t('rte_done'))}</button>
       </div>
+      ${hidden ? `<p class="rf-rush-hidden">🚫 ${esc(t('rf_rush_hidden', { n: hidden }))} · <button type="button" class="rf-rush-link" onclick="rfRushUnhide()">${esc(t('rf_rush_unhide'))}</button></p>` : ''}
     </div>`);
+}
+
+// Brings every "don't ask again" song back into Rate Rush
+function rfRushUnhide() {
+  const f = _rfFun();
+  f.never = {};
+  _rfFunTouch();
+  ratingsPersist();
+  if (_rfRush) { _rfRush.log = _rfRush.log.filter(l => l.act !== 'never'); _rfRushEnd(); }
 }
 
 /* The way in: a wide card on the Ratings page and on the Games page. */
 function rfRushPromoHTML() {
   if (typeof allPlays === 'undefined' || !allPlays.length) return '';
   let left = 0;
-  for (const [k] of rfSongPlays().list) { if (ratingSongScore(k) == null) left++; if (left > 999) break; }
+  const never = _rfRushNever();
+  for (const [k] of rfSongPlays().list) { if (ratingSongScore(k) == null && !never[k]) left++; if (left > 999) break; }
   if (!left) return '';
   return `<button type="button" class="rf-promo rf-promo--rush" onclick="rfRushOpen()">
     <span class="rf-promo-ico" aria-hidden="true">⚡</span>
@@ -720,11 +885,15 @@ function rfRushPromoHTML() {
   </button>`;
 }
 
-window.rfStageClose = rfStageClose;
 window.rfRushOpen = rfRushOpen;
 window.rfRushPick = rfRushPick;
 window.rfRushSkip = rfRushSkip;
 window.rfRushPlay = rfRushPlay;
+window.rfRushSave = rfRushSave;
+window.rfRushUseLs = rfRushUseLs;
+window.rfRushNever = rfRushNever;
+window.rfRushBack = rfRushBack;
+window.rfRushUnhide = rfRushUnhide;
 
 // ── Album speed-run (4) ──────────────────────────────────────────────────
 /* The whole tracklist on one screen: each track a row of 1–10 taps with its

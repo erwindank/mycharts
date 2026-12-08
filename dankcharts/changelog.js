@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 573;
+const DC_CL_I18N_V = 574;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -522,6 +522,10 @@ const DC_CL_HIGHLIGHTS = [
    Newest first. Backfilled from the full git history, 679 entries.
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
+
+  { d: '2026-12-08', t: 'feat', a: 'ratings',
+    title: "Rate Rush: scores with decimals, Back, and songs you never want to rate",
+    detail: "Tap a number for a whole score, then tap the same number again to add 0.1 each time (7, 7.1, 7.2\u2026 up to 7.9) and press Save. On a keyboard, press the same key again or use the arrow keys, and Enter saves. Back (or Backspace) undoes the last song if you tapped the wrong number. \"Don't ask again\" keeps a song out of Rate Rush for good, on every device, and the end of a round lets you bring those songs back. And \"Your listening said\" is now a button: one tap gives the song that score." },
 
   /* ========== NOVEMBER 2026 ========== */
   { d: '2026-12-07', t: 'perf', a: 'records',

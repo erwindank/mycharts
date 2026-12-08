@@ -53506,7 +53506,25 @@ body.rf-stage-on { overflow: hidden; }
 .rf-rush-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-3); flex-wrap: wrap; }
 .rf-rush-hint { font-size: var(--fs-xs); color: var(--text3); }
 @media (hover: none) { .rf-rush-hint { display: none; } }
-@media (prefers-reduced-motion: reduce) { .rf-rush-card, .rf-stage.open { animation: none; } }
+/* Rate Rush picking (2026-12-08): the tapped number carries its decimal,
+   Save shows the score, Listening Score is a one-tap button, Back/Skip/
+   Don't ask sit on the left of the foot. */
+.rf-ten-b.is-bump { animation: rfBump .18s var(--ease); }
+@keyframes rfBump { 50% { transform: scale(1.1); } }
+.rf-rush-pickrow { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-3); flex-wrap: wrap; }
+.rf-rush-tap { font-size: var(--fs-xs); color: var(--text3); }
+.rf-rush-save { font-variant-numeric: tabular-nums; }
+.rf-rush-save:disabled { opacity: .45; cursor: default; }
+.rf-rush-save-n { font-family: var(--font-mono); font-weight: 800; }
+.rf-rush-ls { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 99px; border: 1px solid var(--border2); background: var(--bg3); color: var(--text2); font: inherit; cursor: pointer; transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.rf-rush-ls b { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 700; }
+.rf-rush-ls:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg3)); }
+.rf-rush-ls:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.rf-rush-foot-l { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.rf-rush-never { color: var(--text3); }
+.rf-rush-hidden { margin: var(--sp-4) 0 0; font-size: var(--fs-xs); color: var(--text3); text-align: center; }
+.rf-rush-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .rf-rush-card, .rf-stage.open, .rf-ten-b.is-bump { animation: none; } }
 
 /* the end screen of a round */
 .rf-end { text-align: center; padding: var(--sp-4) 0 var(--sp-2); }
