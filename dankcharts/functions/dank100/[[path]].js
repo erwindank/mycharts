@@ -278,13 +278,89 @@ export function scoreList(rows) {
   return clean;
 }
 
+// ── Billboard-style album rules (2026-12-07) ────────────────────────────────
+// Dank 100 Albums counts albums the way Billboard does:
+//   1. singles don't count at all ("Song - Single", "Song (Single)");
+//   2. a deluxe / expanded edition counts as its main album
+//      ("Bright (Deluxe)" and "Bright" are one row).
+// dank100.js already does this when an entry is built, using the sender's own
+// release marks too. This is the same rule by title alone, so entries sent by
+// an older page (or before this date) follow it as well. Kept in step with
+// RT_TITLE_RULES, _isDeluxeAlbum and deluxeBaseTitle in app.js. EPs stay in,
+// as on the Billboard 200.
+const SINGLE_TITLE_RES = [
+  /[\s]*[-–—][\s]*single\s*$/i,
+  /[([\[]\s*single\s*[)\]]\s*$/i,
+  /[\s]*[-–—][\s]*single\s+version\s*$/i
+];
+const DELUXE_TITLE_RE = /\bdeluxe\b/i;
+const DELUXE_FENCED_RE = /(?:[([\[][^)\]]*\b(?:expanded|special|anniversary|platinum|complete|collector'?s|extended|super|bonus\s+tracks?|repackage|reloaded|edition)\b[^)\]]*[)\]]|[-–—]\s*(?:expanded|special|anniversary|platinum|complete|extended)\b.*)\s*$/i;
+
+export function isSingleTitle(t) { return SINGLE_TITLE_RES.some(re => re.test(String(t || '').trim())); }
+
+// The main album's title for a deluxe edition, or '' when it isn't one
+export function deluxeMainTitle(title) {
+  const t0 = String(title || '').trim();
+  if (!t0) return '';
+  // A re-recording is its own album, not an edition of one
+  if (/taylor'?s\s+version/i.test(t0) && !DELUXE_TITLE_RE.test(t0)) return '';
+  if (!DELUXE_TITLE_RE.test(t0) && !DELUXE_FENCED_RE.test(t0)) return '';
+  let t = t0;
+  t = t.replace(/\s*[([\[][^)\]]*\b(?:deluxe|expanded|edition|anniversary|anthology|special|complete|extended|platinum|bonus|reloaded|repackage)\b[^)\]]*[)\]]\s*$/i, '');
+  t = t.replace(/\s*(?:[-–—:])\s*(?:the\s+)?[^-–—:]*\b(?:deluxe|edition|anthology|expanded|anniversary|reloaded)\b[^-–—:]*$/i, '');
+  t = t.replace(/\s+deluxe(?:\s+edition)?\s*$/i, '');
+  t = t.trim();
+  return t && t !== t0 ? t : '';
+}
+
+// The album match key's title half (dank100.js baseKey / titleKey)
+function baseKey(s) {
+  return String(s || '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9À-￿]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function titleKey(s) {
+  const t = String(s || '')
+    .replace(/\s*[\(\[]\s*(feat\.?|ft\.?|featuring|with)\s[^\)\]]*[\)\]]/gi, '')
+    .replace(/\s+(feat\.?|ft\.?|featuring)\s.*$/i, '');
+  return baseKey(t) || baseKey(s);
+}
+
+// One entry's album list with the rules above applied: single rows dropped,
+// deluxe rows renamed to their main album and added onto it (plays summed),
+// so the person's list is then ranked as usual by scoreList.
+export function billboardAlbums(rows) {
+  if (!Array.isArray(rows)) return [];
+  const out = [], byKey = new Map();
+  for (const r of rows.slice(0, MAX_ROWS)) {
+    if (!r || typeof r.k !== 'string') continue;
+    if (isSingleTitle(r.t)) continue;
+    let row = r;
+    const main = deluxeMainTitle(r.t);
+    const bar = r.k.lastIndexOf('|');
+    if (main && bar > 0) row = { k: titleKey(main) + r.k.slice(bar), t: main, a: r.a, n: r.n };
+    const have = byKey.get(row.k);
+    if (have) { have.n = (Math.floor(Number(have.n) || 0)) + (Math.floor(Number(row.n) || 0)); continue; }
+    // The main album's own spelling wins over a renamed deluxe row
+    const copy = { k: row.k, t: row.t, a: row.a, n: row.n };
+    byKey.set(copy.k, copy);
+    out.push(copy);
+  }
+  return out;
+}
+
 // All entries → the three ranked charts (no history yet).
 export function tally(entries) {
   const out = {};
   for (const type of TYPES) {
     const m = new Map();
     for (const e of entries) {
-      for (const r of scoreList(e[type])) {
+      const list = type === 'albums' ? billboardAlbums(e[type]) : e[type];
+      for (const r of scoreList(list)) {
         let x = m.get(r.k);
         if (!x) m.set(r.k, x = { k: r.k, pts: 0, l: 0, pl: 0, spell: new Map() });
         x.pts += r.pts; x.l += 1; x.pl += r.n;

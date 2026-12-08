@@ -155,6 +155,32 @@
     });
   }
 
+  /* Billboard-style album rules for Dank 100 Albums (user, 2026-12-07):
+       - a single doesn't count: marked Single on its album page, or its title
+         says so ("Song - Single"), or Deezer / the tracklist says it is one
+         (ratingReleaseKind in app.js, the same test the ratings use);
+       - a deluxe counts as its main album: the album the user picked on the
+         deluxe's page, else the title without its edition part
+         ("Bright (Deluxe)" → "Bright"). A release the user marked as
+         something else is never treated as a deluxe (isDeluxeRelease).
+     EPs still count, as on the Billboard 200. Returns the name to count the
+     play under, or '' to leave it out. The function (functions/dank100)
+     applies the same title rules to every entry, so older entries follow
+     too. Outside app.js (the node test) the album is kept as it is. */
+  function billboardAlbumName(album, artist) {
+    if (typeof ratingReleaseKind === 'function') {
+      if (ratingReleaseKind(album + '|||' + artist).kind === 'single') return '';
+    }
+    if (typeof isDeluxeRelease === 'function' && isDeluxeRelease(album, artist)) {
+      var mark = (typeof _rtMap === 'function' && typeof releaseTypeKey === 'function')
+        ? _rtMap()[releaseTypeKey(album, artist)] : null;
+      var main = (mark && mark.t === 'deluxe' && mark.m) ||
+        (typeof deluxeBaseTitle === 'function' ? deluxeBaseTitle(album) : '');
+      if (main) return main;
+    }
+    return album;
+  }
+
   // The user's chart for one Dank 100 week. `plays` defaults to allPlays;
   // passing a list in is how the node test drives it.
   function buildEntry(weekId, plays) {
@@ -169,6 +195,7 @@
       : function (p) { return (p.artists && p.artists[0]) || p.artist; };
 
     var songs = {}, artists = {}, albums = {}, count = 0;
+    var albumMemo = {};   // album + artist → billboardAlbumName, once per build
     for (var i = 0; i < plays.length; i++) {
       var p = plays[i];
       var ms = msFn(p);
@@ -189,7 +216,12 @@
       var realAlbum = (typeof rawAlbumOf === 'function') ? rawAlbumOf(p) : p.album;
       if (realAlbum && realAlbum !== '—') {
         var aa = aaFn(p);
-        tally(albums, albumMatchKey(realAlbum, aa), realAlbum, aa, ms);
+        // Billboard-style (2026-12-07): singles don't count, a deluxe counts
+        // as its main album. '' = leave the play out of Dank 100 Albums.
+        var mk = realAlbum + '\u0000' + aa;
+        var asAlbum = albumMemo[mk];
+        if (asAlbum === undefined) asAlbum = albumMemo[mk] = billboardAlbumName(realAlbum, aa);
+        if (asAlbum) tally(albums, albumMatchKey(asAlbum, aa), asAlbum, aa, ms);
       }
     }
 

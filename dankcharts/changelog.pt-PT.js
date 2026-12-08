@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Dank 100 Albums now counts albums the Billboard way":
+    ["Dank 100 Albums passa a contar os álbuns à maneira da Billboard",
+     "Os singles deixam de contar no Dank 100 Albums, e uma edição deluxe ou expandida passa a contar como o álbum principal, por isso \"Bright (Deluxe)\" e \"Bright\" somam numa só linha. Os EP continuam a contar, como na Billboard 200. Segue o título e os tipos de lançamento que marcares nas páginas de álbum, e começa no próximo top."],
   "The site loads faster, especially on phones":
     ["O site carrega mais depressa, sobretudo no telemóvel",
      "O site agora manda ao teu navegador cerca de 40% menos para descarregar, por isso no telemóvel abre mais ou menos um segundo e meio mais cedo da primeira vez e depois de cada atualização. O teu navegador também guarda os ficheiros do site durante mais tempo, por isso quando voltas não precisa de os verificar todos outra vez."],

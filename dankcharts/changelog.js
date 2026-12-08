@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 570;
+const DC_CL_I18N_V = 571;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -524,6 +524,9 @@ const DC_CL_HIGHLIGHTS = [
 const DC_CHANGELOG = [
 
   /* ========== NOVEMBER 2026 ========== */
+  { d: '2026-12-07', t: 'feat', a: 'charts',
+    title: "Dank 100 Albums now counts albums the Billboard way",
+    detail: "Singles no longer count on Dank 100 Albums, and a deluxe or expanded edition now counts as its main album, so \"Bright (Deluxe)\" and \"Bright\" add up to one row. EPs still count, like on the Billboard 200. It goes by the title and by any release types you set on album pages, and it starts with the next chart." },
   { d: '2026-12-07', t: 'perf', a: 'ui',
     title: "The site loads faster, especially on phones",
     detail: "The site now sends your browser about 40% less to download, so it opens about a second and a half sooner on a phone the first time and after every update. Your browser also keeps the site's files longer, so coming back skips checking them all again." },
