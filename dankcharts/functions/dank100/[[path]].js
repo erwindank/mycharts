@@ -504,7 +504,11 @@ export function tally(entries, ctx) {
 // A few are looked up per chart request (TYPE_BATCH, Cloudflare caps the calls
 // one request may make); once none are left and a single turned up, every
 // week is recounted (dirtyAt), with billboardAlbums leaving the singles out.
-const TYPE_BATCH = 12;   // up to 2 Deezer calls each
+// 5 per request (up to 2 Deezer calls each): Cloudflare's free plan allows
+// about 10 ms of work per request, and 12 went over it (error 1102). The
+// lookup also runs after the answer is sent (ensureChart's defer), so a
+// request that runs out of time never fails for the visitor.
+const TYPE_BATCH = 5;
 async function getTypes(db) {
   const d = await db.get('dank100Meta', 'types');
   const t = (d && d.data) || {};
@@ -518,7 +522,7 @@ export async function deezerType(title, artist) {
   const q = `artist:"${String(artist || '').replace(/"/g, '')}" album:"${String(title || '').replace(/"/g, '')}"`;
   let j;
   try {
-    const r = await fetch('https://api.deezer.com/search/album?limit=15&q=' + encodeURIComponent(q));
+    const r = await fetch('https://api.deezer.com/search/album?limit=10&q=' + encodeURIComponent(q));
     if (!r.ok) return null;
     j = await r.json();
   } catch (e) { return null; }
@@ -540,7 +544,7 @@ export async function deezerSongAlbums(title, artist) {
   const q = `artist:"${String(artist || '').replace(/"/g, '')}" track:"${String(title || '').replace(/"/g, '')}"`;
   let j;
   try {
-    const r = await fetch('https://api.deezer.com/search/track?limit=25&q=' + encodeURIComponent(q));
+    const r = await fetch('https://api.deezer.com/search/track?limit=10&q=' + encodeURIComponent(q));
     if (!r.ok) return [];
     j = await r.json();
   } catch (e) { return []; }
@@ -579,7 +583,7 @@ async function classifyAlbums(db, charts, meta) {
       if (homes.length) types.h[r.k] = homes;
     }
   }
-  const left = todo.length - Object.keys(types.m).filter(k => todo.some(r => r.k === k)).length;
+  const left = todo.filter(r => !(r.k in types.m)).length;
   if (left <= 0 && types.single) {
     // All looked up and singles found: recount every week without them
     types.single = false;
@@ -733,7 +737,8 @@ async function lockAndBuild(db, week, have, types) {
 
 // The chart for a closed week: the saved one if current, otherwise built,
 // together with any earlier weeks that are out of date (a few per request).
-export async function ensureChart(db, week, meta) {
+// defer(promise): run after the answer is sent (context.waitUntil)
+export async function ensureChart(db, week, meta, defer) {
   meta = meta || await getMeta(db);
   const ids = [];
   for (let w = week; w >= FIRST_WEEK; w = prevWeek(w)) ids.unshift(w);
@@ -741,7 +746,8 @@ export async function ensureChart(db, week, meta) {
   const target = docs[docs.length - 1];
   if (isCurrent(target, meta)) {
     // Spare calls go to Deezer release types (never fails the answer)
-    try { await classifyAlbums(db, docs, meta); } catch (e) { console.error('dank100 types', e && e.message); }
+    const job = classifyAlbums(db, docs, meta).catch(e => console.error('dank100 types', e && e.message));
+    if (defer) defer(job); else await job;
     return target;
   }
   const types = await getTypes(db);
@@ -871,7 +877,7 @@ export async function onRequestGet(context) {
       if (week < FIRST_WEEK) return reply({ week, status: 'none' }, 200, 0);
       if (now < b.closes) return reply({ week, status: 'open', closes: b.closes.toISOString() }, 200, 60);
       const db = fsClient(await googleToken(context.env));
-      const chart = await ensureChart(db, week);
+      const chart = await ensureChart(db, week, null, p => context.waitUntil(p));
       // A finished chart never changes once history is closed, so browsers
       // may keep it a while; until then a recount can replace it any time.
       const done = chart.status === 'done' || chart.status === 'small';
