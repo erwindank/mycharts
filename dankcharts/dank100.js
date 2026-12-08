@@ -50,7 +50,10 @@
   var WEEK_START_DOW = 5;      // Friday (Date#getUTCDay numbering)
   var DAY_MS  = 86400000;
   var WEEK_MS = 7 * DAY_MS;
-  var ENTRY_VERSION = 1;
+  // 2 = Billboard album rules (2026-12-07): singles out (their songs count
+  // for their album), deluxes as the main album. upgradeAlbums() re-sends
+  // older entries' albums once.
+  var ENTRY_VERSION = 2;
   // Longest title/name stored per row, so one odd tag can't bloat the doc.
   var MAX_TEXT = 200;
 
@@ -167,6 +170,13 @@
      play under, or '' to leave it out. The function (functions/dank100)
      applies the same title rules to every entry, so older entries follow
      too. Outside app.js (the node test) the album is kept as it is. */
+  // "eternal sunshine deluxe: brighter days ahead" → "eternal sunshine":
+  // "deluxe" in the middle of a name, with the album's name before it
+  // (deluxeBaseTitle only takes an edition part off the end). '' if none.
+  function deluxeLead(album) {
+    var m = /^(.*?\S)\s*[-\u2013\u2014:(\[]?\s*\bdeluxe\b/i.exec(String(album || ''));
+    return m ? m[1].replace(/[\s\-–—:(\[]+$/, '') : '';
+  }
   function billboardAlbumName(album, artist) {
     if (typeof ratingReleaseKind === 'function') {
       if (ratingReleaseKind(album + '|||' + artist).kind === 'single') return '';
@@ -175,10 +185,85 @@
       var mark = (typeof _rtMap === 'function' && typeof releaseTypeKey === 'function')
         ? _rtMap()[releaseTypeKey(album, artist)] : null;
       var main = (mark && mark.t === 'deluxe' && mark.m) ||
-        (typeof deluxeBaseTitle === 'function' ? deluxeBaseTitle(album) : '');
+        (typeof deluxeBaseTitle === 'function' ? deluxeBaseTitle(album) : '') ||
+        deluxeLead(album);
       if (main) return main;
     }
     return album;
+  }
+
+  /* Singles' songs count for their album (Billboard, user 2026-12-07).
+     A play of a single isn't lost: if the song is on an album (or EP) in the
+     user's library, the play counts for that album instead — but only from
+     the day the album came out, as on the real charts, where streams from
+     before the release never count. The day is the album's release date
+     (albumChartStart in app.js: a date typed on the album page, else the
+     earlier of the Deezer date and the first play of the album), or without
+     app.js the album's first play. Albums before EPs, then the one with the
+     most plays of the song. Compilations are never a home. A single whose
+     song is on no album simply doesn't count.
+
+     Index: song match key → { album, aa, since }. Built from every play,
+     kept until the plays or the release marks change (or 5 minutes pass),
+     because "Send my year" builds 49 weeks in a row. */
+  var _bb = { key: '', at: 0, memo: {}, homes: null };
+  function bbState(plays) {
+    var epoch = typeof _releaseEpoch !== 'undefined' ? _releaseEpoch : 0;
+    var key = plays.length + '|' + (plays[0] && +plays[0].date) + '|' + epoch;
+    if (_bb.key !== key || _bb.plays !== plays || Date.now() - _bb.at > 5 * 60000) {
+      _bb = { key: key, plays: plays, at: Date.now(), memo: {}, homes: null };
+    }
+    return _bb;
+  }
+  // billboardAlbumName, remembered per album + artist
+  function bbName(st, album, aa) {
+    var mk = album + '\u0000' + aa;
+    var v = st.memo[mk];
+    if (v === undefined) v = st.memo[mk] = billboardAlbumName(album, aa);
+    return v;
+  }
+  function singleHomes(st, plays, msFn, aaFn) {
+    if (st.homes) return st.homes;
+    var bySong = {};   // song key → { albumKey → { album, aa, n, first, ep } }
+    for (var i = 0; i < plays.length; i++) {
+      var p = plays[i];
+      if (!p.title || !p.artist) continue;
+      var real = (typeof rawAlbumOf === 'function') ? rawAlbumOf(p) : p.album;
+      if (!real || real === '—') continue;
+      if (typeof isCompilationAlbum === 'function' && isCompilationAlbum(real)) continue;
+      var aa = aaFn(p);
+      var name = bbName(st, real, aa);
+      if (!name) continue;   // a single itself
+      var lead = (p.artists && p.artists[0]) || p.artist;
+      var sk = songMatchKey(p.title, lead);
+      var ak = albumMatchKey(name, aa);
+      var homes = bySong[sk] || (bySong[sk] = {});
+      var h = homes[ak];
+      if (!h) {
+        var ep = typeof ratingReleaseKind === 'function' && ratingReleaseKind(real + '|||' + aa).kind === 'ep';
+        h = homes[ak] = { album: name, aa: aa, n: 0, first: Infinity, ep: ep };
+      }
+      h.n++;
+      var ms = msFn(p);
+      if (ms < h.first) h.first = ms;
+    }
+    var out = {};
+    for (var s in bySong) {
+      var best = null;
+      for (var k in bySong[s]) {
+        var c = bySong[s][k];
+        if (!best || (best.ep && !c.ep) || (best.ep === c.ep && (c.n > best.n || (c.n === best.n && c.first < best.first)))) best = c;
+      }
+      if (!best) continue;
+      var since = best.first;
+      if (typeof albumChartStart === 'function') {
+        var d = albumChartStart(best.album + '|||' + best.aa, best.first);
+        if (isFinite(d)) since = d;
+      }
+      out[s] = { album: best.album, aa: best.aa, since: since };
+    }
+    st.homes = out;
+    return out;
   }
 
   // The user's chart for one Dank 100 week. `plays` defaults to allPlays;
@@ -195,7 +280,7 @@
       : function (p) { return (p.artists && p.artists[0]) || p.artist; };
 
     var songs = {}, artists = {}, albums = {}, count = 0;
-    var albumMemo = {};   // album + artist → billboardAlbumName, once per build
+    var st = bbState(plays), homes = null;
     for (var i = 0; i < plays.length; i++) {
       var p = plays[i];
       var ms = msFn(p);
@@ -203,7 +288,8 @@
       count++;
       // A song is credited to its lead artist so "A & B" and "A feat. B" match.
       var lead = (p.artists && p.artists[0]) || p.artist;
-      tally(songs, songMatchKey(p.title, lead), p.title, p.artist, ms);
+      var sk = songMatchKey(p.title, lead);
+      tally(songs, sk, p.title, p.artist, ms);
       // Every credited artist gets the play, as on the site's own artist chart.
       var credits = (p.artists && p.artists.length) ? p.artists : [p.artist];
       for (var j = 0; j < credits.length; j++) {
@@ -212,16 +298,21 @@
       /* The album as the source has it (2026-11-29, ALBUM-ROLLUP-PLAN trap 6):
          the "Single, then album" split and the deluxe move rename plays in
          memory for this user's own charts only — the shared chart counts
-         every member's real albums the same way. */
+         every member's real albums by the same rules, not by their switches. */
       var realAlbum = (typeof rawAlbumOf === 'function') ? rawAlbumOf(p) : p.album;
       if (realAlbum && realAlbum !== '—') {
         var aa = aaFn(p);
-        // Billboard-style (2026-12-07): singles don't count, a deluxe counts
-        // as its main album. '' = leave the play out of Dank 100 Albums.
-        var mk = realAlbum + '\u0000' + aa;
-        var asAlbum = albumMemo[mk];
-        if (asAlbum === undefined) asAlbum = albumMemo[mk] = billboardAlbumName(realAlbum, aa);
-        if (asAlbum) tally(albums, albumMatchKey(asAlbum, aa), asAlbum, aa, ms);
+        // Billboard-style (2026-12-07): a deluxe counts as its main album; a
+        // single's play goes to the album that has its song (once that album
+        // is out), else nowhere.
+        var asAlbum = bbName(st, realAlbum, aa);
+        if (asAlbum) {
+          tally(albums, albumMatchKey(asAlbum, aa), asAlbum, aa, ms);
+        } else {
+          homes = homes || singleHomes(st, plays, msFn, aaFn);
+          var h = homes[sk];
+          if (h && ms >= h.since) tally(albums, albumMatchKey(h.album, h.aa), h.album, h.aa, ms);
+        }
       }
     }
 
@@ -1197,6 +1288,12 @@
         h += '<p class="d100-hist-label">' + esc(tr(historyOpen() ? 'd100_hist_label' : 'd100_hist_label_done',
           { day: fmtDay(HISTORY_CLOSES - 1, { month: 'long', day: 'numeric' }) })) + '</p>';
       }
+      // Billboard album rules (2026-12-07): said under Dank 100 Albums, with
+      // "every past week was recounted" while the re-send window is open
+      if (C.type === 'albums') {
+        h += '<p class="d100-hist-label">' + esc(tr('d100_rules_note')) +
+          (Date.now() < UPGRADE_CLOSES ? ' ' + esc(tr('d100_rules_recount', { day: fmtDay(RULES_DAY, { month: 'long', day: 'numeric' }) })) : '') + '</p>';
+      }
       var rows = d[C.type] || [];
       var shown = C.all ? rows : rows.slice(0, CHART_STEP);
       // An empty list (say, nobody's plays had album names) keeps the switch above
@@ -1968,6 +2065,73 @@
     }).then(function () { _catchUpRunning = false; }, function () { _catchUpRunning = false; });
   }
 
+  /* ── Billboard album rules for past weeks (2026-12-07) ──
+     Entries sent before the rules changed (v < 2) carry album lists counted
+     the old way. The function already applies the title rules to them, but
+     only this browser knows the user's own release marks and which album a
+     single's song belongs to. So once per account, every past entry of the
+     signed-in user gets its `albums` list rebuilt from their plays and saved
+     (only albums, v and updatedAt change; firestore.rules allows exactly
+     that, once, until UPGRADE_CLOSES). Then the server is asked to recount.
+     Songs and artists are left as they were sent. Runs from autoSend(). */
+  var UPGRADE_CLOSES = Date.UTC(2027, 1, 1);   // 1 Feb 2027, kept in step with firestore.rules
+  var RULES_DAY = Date.UTC(2026, 11, 8, 12);    // the day every chart was recounted (functions RULES_AT)
+  function upgradeKey(uid) { return 'dc_d100_rules2_' + uid; }
+
+  // Tells every signed-in user once (any device: `once`) that Dank 100 Albums
+  // now counts the Billboard way and the past weeks were recounted. Posted as
+  // a News notice (notifications.js 'notice' kind, text nt_notice_d100_rules)
+  // that opens the Dank 100. Not for the demo library; stops with the window.
+  function tellRules() {
+    var uid = signedInUid();
+    if (!uid || isDemo() || Date.now() >= UPGRADE_CLOSES || typeof dcNotify !== 'function') return;
+    if (typeof dcIsSignedIn === 'function' && !dcIsSignedIn()) return;
+    var k = 'dc_d100_rules_told_' + uid;
+    if (lsGet(k)) return;
+    lsSet(k, '1');
+    dcNotify({ kind: 'notice', key: 'd100_rules', once: 'notice_d100_rules', link: { tab: 'dank100' } });
+  }
+  var _upgradeRunning = false;
+  function upgradeAlbums() {
+    var uid = signedInUid();
+    if (_upgradeRunning || !uid || isDemo() || !hasPlays() || Date.now() >= UPGRADE_CLOSES) return;
+    if (lsGet(upgradeKey(uid))) return;
+    _upgradeRunning = true;
+    var weeks = [];
+    for (var w = HISTORY_FIRST; w <= latestClosedWeek(); w = nextWeek(w)) weeks.push(w);
+    var fixed = 0, failed = 0;
+    _ensureDb().then(function (db) {
+      return weeks.reduce(function (pr, w) {
+        return pr.then(function () {
+          var ref = entryRef(db, w, uid);
+          return ref.get().then(function (snap) {
+            if (!snap.exists) return;
+            var old = snap.data();
+            if ((old.v || 1) >= ENTRY_VERSION) return;
+            var e = buildEntry(w);
+            if (!e.plays) return;   // plays gone from the library: the server's title rules still apply
+            return ref.update({
+              albums: e.albums,
+              v: ENTRY_VERSION,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(function () { fixed++; });
+          }).catch(function (err) {
+            console.warn('[dankcharts] Dank 100 album rules update failed:', w, err && (err.code || err.message));
+            failed++;
+          });
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      // Tried again next load if any week failed (rules not pasted yet, offline)
+      if (!failed) lsSet(upgradeKey(uid), String(Date.now()));
+      if (!fixed) return;
+      return askRecount().then(function () {
+        C.cache = {}; C.arch = null; C.pendTries = 0;
+        if (S.active) { render(); loadChart(true, C.week || latestClosedWeek()); }
+      });
+    }).then(function () { _upgradeRunning = false; }, function () { _upgradeRunning = false; });
+  }
+
   // ── The invite banner on the chart tabs ──
   // Tells people The Dank 100 exists and asks them to join. Hidden for the
   // demo library, after the × (dc_d100_promo_off), and once this browser has
@@ -2074,6 +2238,9 @@
     // Weeks a "Send my year" couldn't send yet (own check, no switch needed),
     // once the account's year result has landed here
     _marksReady.then(catchUpYear, catchUpYear);
+    // Past entries recounted under the Billboard album rules, once per account
+    upgradeAlbums();
+    tellRules();
     var uid = signedInUid();
     if (_autoRunning || !uid || !autoOn() || isDemo() || !hasPlays()) return;
     // Wait for the account's send marks first, so a week taken back on

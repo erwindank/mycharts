@@ -15,7 +15,7 @@ window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
   "Dank 100 Albums now counts albums the Billboard way":
     ["Dank 100 Albums ahora cuenta los álbumes como Billboard",
-     "Los sencillos ya no cuentan en Dank 100 Albums, y una edición deluxe o ampliada ahora cuenta como su álbum principal, así que \"Bright (Deluxe)\" y \"Bright\" suman en una sola fila. Los EP siguen contando, como en el Billboard 200. Se guía por el título y por los tipos de lanzamiento que marques en las páginas de álbum, y empieza con el próximo ranking."],
+     "Dank 100 Albums ahora sigue las reglas de Billboard. Los sencillos ya no cuentan como álbumes: las escuchas de un sencillo cuentan para el álbum que tiene su canción, desde el día en que salió ese álbum. Una edición deluxe o ampliada cuenta como su álbum principal, así que \"Bright (Deluxe)\" y \"Bright\" suman en una sola fila. Los EP siguen contando, como en el Billboard 200. Todas las semanas anteriores se volvieron a contar así, por lo que algunos álbumes se movieron."],
   "The site loads faster, especially on phones":
     ["El sitio carga más rápido, sobre todo en el móvil",
      "El sitio ahora le manda a tu navegador cerca de un 40% menos para descargar, así que en el móvil abre más o menos un segundo y medio antes la primera vez y después de cada actualización. Tu navegador también guarda los archivos del sitio por más tiempo, así que al volver no tiene que revisarlos todos otra vez."],

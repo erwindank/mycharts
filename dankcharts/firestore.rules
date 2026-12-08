@@ -200,6 +200,16 @@ service cloud.firestore {
         && d100RowsOk(request.resource.data.songs)
         && d100RowsOk(request.resource.data.artists)
         && d100RowsOk(request.resource.data.albums);
+      // Billboard album rules (2026-12-07, dank100.js upgradeAlbums): an entry
+      // sent before them (v 1) may have its albums list redone ONCE, any week,
+      // until 1 Feb 2027. Only albums, v (to 2) and updatedAt may change.
+      allow update: if d100Owner(entryId)
+        && resource.data.get('v', 1) < 2
+        && request.resource.data.v == 2
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['albums', 'v', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && d100RowsOk(request.resource.data.albums)
+        && request.time < timestamp.date(2027, 2, 1);
       allow delete: if d100Owner(entryId);
     }
     // The finished charts, one per week (functions/dank100). Anyone can read

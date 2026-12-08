@@ -68,6 +68,14 @@ const FIRST_WEEK = '2026-01-02';
 const HISTORY_LAST = '2026-10-16';
 const HISTORY_CLOSES = Date.UTC(2026, 11, 1);   // 1 Dec 2026 00:00 UTC (end of 30 Nov)
 const historyOpen = now => +now < HISTORY_CLOSES;
+// Billboard album rules (2026-12-07): every chart built before RULES_AT is
+// out of date and is counted again (the title rules in billboardAlbums), and
+// until UPGRADE_CLOSES members' pages re-send their old album lists
+// (dank100.js upgradeAlbums), so recounts may be asked for again until then.
+// Kept in step with dank100.js UPGRADE_CLOSES and firestore.rules.
+const RULES_AT = '2026-12-08T05:50:00.000Z';
+const UPGRADE_CLOSES = Date.UTC(2027, 1, 1);   // 1 Feb 2027
+const recountOpen = now => historyOpen(now) || +now < UPGRADE_CLOSES;
 
 // ── The week (kept in step with dank100.js) ─────────────────────────────────
 const DAY_MS = 86400000, WEEK_MS = 7 * DAY_MS, GRACE_DAYS = 3, WEEK_START_DOW = 5;
@@ -310,7 +318,11 @@ export function deluxeMainTitle(title) {
   t = t.replace(/\s*(?:[-–—:])\s*(?:the\s+)?[^-–—:]*\b(?:deluxe|edition|anthology|expanded|anniversary|reloaded)\b[^-–—:]*$/i, '');
   t = t.replace(/\s+deluxe(?:\s+edition)?\s*$/i, '');
   t = t.trim();
-  return t && t !== t0 ? t : '';
+  if (t && t !== t0) return t;
+  // "eternal sunshine deluxe: brighter days ahead" → "eternal sunshine"
+  // (dank100.js deluxeLead)
+  const m = /^(.*?\S)\s*[-\u2013\u2014:(\[]?\s*\bdeluxe\b/i.exec(t0);
+  return m ? m[1].replace(/[\s\-–—:(\[]+$/, '') : '';
 }
 
 // The album match key's title half (dank100.js baseKey / titleKey)
@@ -462,7 +474,11 @@ const BUILD_PER_REQUEST = 4;
 
 async function getMeta(db) {
   const m = await db.get('dank100Meta', 'state');
-  return (m && m.data) || {};
+  const meta = Object.assign({}, (m && m.data) || {});
+  // Charts from before the album rules count as out of date (RULES_AT)
+  const d = meta.dirtyAt ? Date.parse(meta.dirtyAt) : NaN;
+  if (!(d >= Date.parse(RULES_AT))) meta.dirtyAt = RULES_AT;
+  return meta;
 }
 function isCurrent(chart, meta) {
   if (!chart || (chart.status !== 'done' && chart.status !== 'small')) return false;
@@ -486,7 +502,7 @@ async function buildWeek(db, week) {
     .filter(d => d.data && d.data.uid && d.id === week + '_' + d.data.uid && !excluded.has(d.data.uid))
     .map(d => d.data);
 
-  const base = { week, builtAt: new Date(), entries: entries.length, v: 1 };
+  const base = { week, builtAt: new Date(), entries: entries.length, v: 2 };   // v 2 = Billboard album rules
   if (week <= HISTORY_LAST) base.hist = true;   // built from listening history
   if (entries.length < MIN_ENTRIES) {
     // No entries at all. The history is carried over unchanged so the next
@@ -595,7 +611,7 @@ export async function onRequestPost(context) {
   const now = new Date();
   try {
     if (route !== 'dirty') return reply({ error: 'not-found' }, 404);
-    if (!historyOpen(now)) return reply({ ok: false, reason: 'closed' }, 200);
+    if (!recountOpen(now)) return reply({ ok: false, reason: 'closed' }, 200);
     // Security fix 2026-11-27: only signed-in accounts may ask for a recount,
     // so a script can't keep the function busy rebuilding every chart.
     if (!(await signedInUid(context.request))) return reply({ error: 'sign-in-required' }, 401);
@@ -659,7 +675,7 @@ export async function onRequestGet(context) {
       // A finished chart never changes once history is closed, so browsers
       // may keep it a while; until then a recount can replace it any time.
       const done = chart.status === 'done' || chart.status === 'small';
-      return reply(chart, 200, done && !historyOpen(now) ? 600 : 0);
+      return reply(chart, 200, done && !recountOpen(now) ? 600 : 0);
     }
     if (route === 'archive') {
       const through = url.searchParams.get('through') || latestClosedWeek(now);
@@ -673,7 +689,7 @@ export async function onRequestGet(context) {
       const cacheKey = new Request(url.origin + '/dank100/archive?through=' + through + '&d=' + encodeURIComponent(meta.dirtyAt || ''));
       const hit = await cache.match(cacheKey);
       if (hit) return hit;
-      const res = reply(await archive(db, through), 200, historyOpen(now) ? 60 : 600);
+      const res = reply(await archive(db, through), 200, recountOpen(now) ? 60 : 600);
       context.waitUntil(cache.put(cacheKey, res.clone()));
       return res;
     }
