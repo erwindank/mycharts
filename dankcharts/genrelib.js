@@ -2560,6 +2560,92 @@
     const max = Math.floor((r * 1.75) / (size * 0.56));
     return name.length <= max ? name : (max >= 4 ? name.slice(0, max - 1) + '…' : '');
   }
+  /* Full names in the overview's small bubbles (user, 2026-12-08: names were
+     cut with … — "Indie R…", "Electrop…"). Three tricks, tried at each font
+     size from the biggest down before anything is cut:
+       1. two lines split between words ("Indie" / "Rock")
+       2. smaller text (down to 6.5)
+       3. a long word broken with a hyphen ("Electro-" / "pop") */
+  // Word endings that make a natural break: "Electro|pop", "Synth|wave"
+  const WORD_ENDS = ['pop', 'rock', 'core', 'wave', 'hop', 'step', 'gaze', 'punk', 'house', 'soul', 'funk', 'folk', 'trap', 'metal', 'tronica', 'beat', 'billy'];
+  const VOWEL = /[aeiouyáéíóúàèìòùâêôãõäëïöü]/i;
+  // Where one word can break, each as [first part, second part]
+  function wordBreaks(w) {
+    const out = [];
+    // A hyphen already in the word ("Synth-pop") is the best break
+    const h = w.indexOf('-');
+    if (h > 0 && h < w.length - 1) return [[w.slice(0, h + 1), w.slice(h + 1)]];
+    if (w.length < 7) return out;
+    const lw = w.toLowerCase();
+    for (const e of WORD_ENDS) {
+      if (lw.endsWith(e) && w.length - e.length >= 3) out.push([w.slice(0, w.length - e.length) + '-', w.slice(w.length - e.length)]);
+    }
+    if (out.length) return out;
+    // Otherwise split between two consonants that follow a vowel ("Con-temporary"
+    // → "Contem-porary"), keeping 3+ letters on each side
+    for (let i = 3; i <= w.length - 3; i++) {
+      const a = w[i - 1], b = w[i];
+      if (!VOWEL.test(a) && !VOWEL.test(b) && /\p{L}/u.test(a) && /\p{L}/u.test(b) && VOWEL.test(w.slice(0, i - 1))) {
+        out.push([w.slice(0, i) + '-', w.slice(i)]);
+      }
+    }
+    return out;
+  }
+  // Every way to put a name on n lines (2 or 3), with a score (lower =
+  // nicer): breaks between words first, hyphen breaks inside a word cost a bit
+  function lineSplits(name, n) {
+    const words = String(name).split(' ');
+    // Break points: after each word (a space) and inside words (a hyphen)
+    const cuts = [];
+    let pos = 0;
+    words.forEach((w, k) => {
+      for (const [p1] of wordBreaks(w)) cuts.push({ at: pos + p1.length - (p1.endsWith('-') && !w.includes('-') ? 1 : 0), hy: !w.includes('-'), pen: 1.5 });
+      pos += w.length;
+      if (k < words.length - 1) { cuts.push({ at: pos, sp: true, pen: 0 }); pos += 1; }
+    });
+    const full = words.join(' ');
+    // The text from a to b, with a hyphen added where a word was broken
+    const piece = (from, to) => {
+      const s = full.slice(from.sp ? from.at + 1 : from.at, to.at);
+      return to.hy ? s + '-' : s;
+    };
+    const start = { at: 0 }, end = { at: full.length };
+    const out = [];
+    const add = list => {
+      const lines = [];
+      for (let i = 0; i < list.length - 1; i++) lines.push(piece(list[i], list[i + 1]));
+      if (lines.some(l => !l)) return;
+      out.push({ lines, w: Math.max(...lines.map(l => l.length)), pen: list.reduce((t, c) => t + (c.pen || 0), 0) });
+    };
+    for (let i = 0; i < cuts.length; i++) {
+      if (n === 2) add([start, cuts[i], end]);
+      else for (let j = i + 1; j < cuts.length; j++) if (cuts[j].at > cuts[i].at) add([start, cuts[i], cuts[j], end]);
+    }
+    return out.sort((x, y) => (x.w + x.pen) - (y.w + y.pen));
+  }
+  // The label for a genre bubble in the overview: biggest size where the name
+  // fits whole, on one line or two; "…" only if nothing fits even at 6.5
+  function leafLabel(x, y, r, name, big) {
+    const cw = 0.57;                                    // average letter width / font size
+    const chord = h => 2 * Math.sqrt(Math.max(0, r * r - h * h)) * 0.9;   // usable width h from the centre
+    const splits = [null, null, lineSplits(name, 2), lineSplits(name, 3)];
+    // n lines centred on the bubble, one under the other
+    const draw = (lines, s) => {
+      const lh = s * 1.05;
+      return lines.map((l, i) => svgText(x, y + (i - (lines.length - 1) / 2) * lh + s * 0.36, s, l, 'gl-bub-t')).join('');
+    };
+    for (let s = big; s >= 6.5; s -= 0.5) {
+      if (name.length * s * cw <= chord(s * 0.5)) return draw([name], s);
+      // The outer lines' edges are the tightest part of the circle
+      for (const n of [2, 3]) {
+        const room = chord(s * (n === 2 ? 1.1 : 1.6));
+        const sp = splits[n].find(c => c.w * s * cw <= room);
+        if (sp) return draw(sp.lines, s);
+      }
+    }
+    const nm = fit(name, r, 6.5);
+    return nm ? svgText(x, y + 6.5 * 0.36, 6.5, nm, 'gl-bub-t') : '';
+  }
   const FAM_SHOWN = 14;   // genres drawn in a family's map; the rest are chips below it
   function bubbleSvg(span) {
     const { list, total } = famsIn(span);
@@ -2614,11 +2700,11 @@
           `<title>${H(tx('fam_' + f.fam) + ' · ' + (pc || '<1') + '% · ' + plays(f.n))}</title></g>`;
         G2.gs.forEach((g, i) => {
           const q = G2.pk.P[i], x = cx + q.x * k, y = cy + q.y * k, r = q.r * k;
+          // Biggest text size for this bubble; leafLabel goes smaller / two lines as needed
           const s = Math.max(8, Math.min(14, r / 3.2));
-          const nm = r > 14 ? fit(nameOf(g.id), r, s) : '';
           body += `<g class="gl-bub gl-bub-leaf" data-gll="gp-open" data-id="${H(g.id)}" tabindex="0" role="button" aria-label="${H(nameOf(g.id) + ' · ' + plays(g.n))}">` +
             `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" style="fill:${hue}"/>` +
-            (nm ? svgText(x, y + s * 0.36, s, nm, 'gl-bub-t') : '') +
+            (r > 14 ? leafLabel(x, y, r, nameOf(g.id), s) : '') +
             `<title>${H(nameOf(g.id) + ' · ' + plays(g.n))}</title></g>`;
         });
         body += `</g>`;
