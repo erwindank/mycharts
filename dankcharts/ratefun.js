@@ -654,7 +654,9 @@ function _rfRushCard() {
   const ls = typeof asSong === 'function' ? asSong(x.k) : null;
   // The Listening Score is a button: one tap gives the song that score
   const lsBtn = ls ? ` · <button type="button" class="rf-rush-ls" onclick="rfRushUseLs()" title="${esc(t('rf_rush_use_tip'))}">${esc(t('as_said'))} ${asChip({ score: ls.score, state: 'listening' })} <b>${esc(t('rf_rush_use'))} ✓</b></button>` : '';
-  rfStageSet(`<div class="rf-rush">
+  // Focus sits on the card itself (keys still work), not on the 1 button,
+  // whose focus ring looked like a score already picked
+  rfStageSet(`<div class="rf-rush" tabindex="-1" data-rf-focus>
       <div class="rf-rush-top">
         <span class="rf-kicker">⚡ ${esc(t('rf_rush_title'))}</span>
         <span class="rf-rush-count">${esc(t('rf_rush_of', { n: R.at + 1, of: R.list.length }))}</span>
@@ -667,18 +669,21 @@ function _rfRushCard() {
         <div class="rf-rush-meta">${x.n.toLocaleString()} ${esc(tUnit('plays', x.n))}${lsBtn}</div>
         <button type="button" class="rf-play" id="rfRushPlay" onclick="rfRushPlay()">♪ <span>${esc(t('rf_preview_loading'))}</span></button>
       </div>
-      ${rfTenHTML('rfRushPick')}
-      <div class="rf-rush-pickrow">
-        <span class="rf-rush-tap">${esc(t('rf_rush_tap_hint'))}</span>
+      ${rfTenHTML('rfRushPick', null, 'rf-ten--rush').replace(' data-rf-focus', '')}
+      <!-- Fine-tune row: before a pick it says what to do; after one it
+           lists N.0 … N.9 to tap directly (re-tapping the number walks it) -->
+      <div class="rf-rush-dec" id="rfRushDec" aria-live="polite"><span class="rf-rush-dec-hint">👆 ${esc(t('rf_rush_dec_hint'))}</span></div>
+      <!-- One action bar: Back / Skip on the left, Save on the right -->
+      <div class="rf-rush-bar">
+        <span class="rf-rush-bar-l">
+          ${R.log.length ? `<button type="button" class="rf-rush-act" onclick="rfRushBack()" title="${esc(t('rf_rush_back_tip'))}"><span aria-hidden="true">↩</span>${esc(t('rf_rush_back'))}</button>` : ''}
+          <button type="button" class="rf-rush-act" onclick="rfRushSkip()" title="${esc(t('rf_rush_skip_tip'))}">${esc(t('rf_skip'))}<span aria-hidden="true">⏭</span></button>
+        </span>
         <button type="button" class="dc-btn dc-btn-main rf-rush-save" id="rfRushSave" onclick="rfRushSave()" disabled>${esc(t('rf_rush_save'))} <span class="rf-rush-save-n">—</span> ✓</button>
       </div>
-      <div class="rf-rush-foot">
-        <span class="rf-rush-foot-l">
-          ${R.log.length ? `<button type="button" class="dc-btn dc-btn-plain" onclick="rfRushBack()">← ${esc(t('rf_rush_back'))}</button>` : ''}
-          <button type="button" class="dc-btn dc-btn-plain" onclick="rfRushSkip()">${esc(t('rf_skip'))} →</button>
-          <button type="button" class="dc-btn dc-btn-plain rf-rush-never" onclick="rfRushNever()" title="${esc(t('rf_rush_never_tip'))}">🚫 ${esc(t('rf_rush_never'))}</button>
-        </span>
-        <span class="rf-rush-hint">${esc(t('rf_rush_keys'))}</span>
+      <div class="rf-rush-extra">
+        <button type="button" class="rf-rush-never" onclick="rfRushNever()" title="${esc(t('rf_rush_never_tip'))}">🚫 ${esc(t('rf_rush_never_long'))}</button>
+        <span class="rf-rush-hint">⌨️ ${esc(t('rf_rush_keys'))}</span>
       </div>
     </div>`);
   rfArt(document.getElementById('rfRushArt'), 'song', nm.title, nm.artist, album);
@@ -686,25 +691,47 @@ function _rfRushCard() {
 }
 
 /* Shows the score being picked without redrawing the card (that would
-   restart the preview): the picked button carries the decimal ("7.3"),
-   the others go back to their plain number, Save shows the score. */
+   restart the preview): the picked button carries the decimal ("7.3") and
+   a "+0.1" tag saying it can be tapped again, the fine-tune row lists
+   N.0 … N.9 with the current one lit, Save shows the score. */
 function _rfRushPaint() {
   const body = document.getElementById('rfStageBody');
   if (!body || !_rfRush) return;
   const p = _rfRush.pick, s = _rfRushScore();
-  body.querySelectorAll('.rf-ten-b').forEach((b, i) => {
+  body.querySelectorAll('.rf-ten--rush .rf-ten-b').forEach((b, i) => {
     const n = i + 1, on = !!p && p.n === n;
     b.classList.toggle('is-on', on);
+    b.classList.toggle('can-more', on && n !== 10);
     b.setAttribute('aria-pressed', on);
     b.textContent = on ? ratingFmt(s) : String(n);
+    if (on && n !== 10) b.setAttribute('aria-label', `${ratingFmt(s)} — ${t('rf_rush_more')}`); else b.removeAttribute('aria-label');
     // Re-run the little pop so every +0.1 tap is felt
     if (on) { b.classList.remove('is-bump'); void b.offsetWidth; b.classList.add('is-bump'); }
   });
+  const dec = document.getElementById('rfRushDec');
+  if (dec) {
+    if (!p) dec.innerHTML = `<span class="rf-rush-dec-hint">👆 ${esc(t('rf_rush_dec_hint'))}</span>`;
+    else if (p.n === 10) dec.innerHTML = `<span class="rf-rush-dec-hint">🏆 ${esc(t('rf_rush_ten_max'))}</span>`;
+    else {
+      // Same band colour as the number picked, so the row reads as "its" decimals
+      const band = ratingBand(p.n);
+      dec.innerHTML = `<span class="rf-rush-dec-l">${esc(t('rf_rush_dec_label'))}</span>
+        <span class="rf-rush-dec-row ${band ? band.cls : ''}" role="group" aria-label="${esc(t('rf_rush_dec_label'))}">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(d =>
+          `<button type="button" class="rf-rush-dec-b${d === p.d ? ' is-on' : ''}" onclick="rfRushDec(${d})" aria-pressed="${d === p.d}">${p.n}<small>.${d}</small></button>`).join('')}</span>`;
+    }
+  }
   const save = document.getElementById('rfRushSave');
   if (save) {
     save.disabled = s == null;
+    save.classList.toggle('is-ready', s != null);
     save.querySelector('.rf-rush-save-n').textContent = s == null ? '—' : ratingFmt(s);
   }
+}
+// A decimal tapped in the fine-tune row
+function rfRushDec(d) {
+  const R = _rfRush; if (!R || !R.pick || R.pick.n === 10) return;
+  R.pick.d = d;
+  _rfRushPaint();
 }
 
 // The preview button follows the sound: loading, playing (tap = stop), none
@@ -894,6 +921,7 @@ window.rfRushUseLs = rfRushUseLs;
 window.rfRushNever = rfRushNever;
 window.rfRushBack = rfRushBack;
 window.rfRushUnhide = rfRushUnhide;
+window.rfRushDec = rfRushDec;
 
 // ── Album speed-run (4) ──────────────────────────────────────────────────
 /* The whole tracklist on one screen: each track a row of 1–10 taps with its

@@ -53511,20 +53511,53 @@ body.rf-stage-on { overflow: hidden; }
    Don't ask sit on the left of the foot. */
 .rf-ten-b.is-bump { animation: rfBump .18s var(--ease); }
 @keyframes rfBump { 50% { transform: scale(1.1); } }
-.rf-rush-pickrow { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-3); flex-wrap: wrap; }
-.rf-rush-tap { font-size: var(--fs-xs); color: var(--text3); }
-.rf-rush-save { font-variant-numeric: tabular-nums; }
-.rf-rush-save:disabled { opacity: .45; cursor: default; }
+.rf-rush[tabindex]:focus { outline: none; }
+/* The picked number: lifted, ringed, with a "+0.1" tag saying "tap me again" */
+.rf-ten--rush .rf-ten-b { position: relative; }
+.rf-ten--rush .rf-ten-b.is-on { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--bg2), 0 0 0 4px var(--rt-c, var(--accent)), 0 10px 22px -10px var(--rt-c, var(--accent)); }
+.rf-ten--rush .rf-ten-b.can-more::after { content: "+0.1"; position: absolute; top: -9px; right: -7px; padding: 1px 5px; border-radius: 99px; background: var(--text); color: var(--bg); font: 800 .62rem var(--font-mono); line-height: 1.4; pointer-events: none; animation: rfTagPulse 1.6s var(--ease) infinite; }
+@keyframes rfTagPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+/* Fine-tune row: N.0 … N.9 under the numbers, in the picked number's colour */
+.rf-rush-dec { min-height: 44px; margin-top: var(--sp-3); display: flex; align-items: center; justify-content: center; gap: var(--sp-2); }
+.rf-rush-dec-hint { font-size: var(--fs-sm); color: var(--text2); }
+.rf-rush-dec-l { font: 700 var(--fs-xs) var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--text3); white-space: nowrap; }
+.rf-rush-dec-row { flex: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; animation: rfSlideIn .2s var(--ease); }
+.rf-rush-dec-b { height: 36px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--rt-c, var(--accent)) 35%, transparent); background: color-mix(in srgb, var(--rt-c, var(--accent)) 8%, var(--bg2)); color: var(--text2); font: 700 .8rem var(--font-mono); cursor: pointer; transition: background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+.rf-rush-dec-b small { font-size: 1em; color: var(--rt-c, var(--accent)); }
+.rf-rush-dec-b:hover { background: color-mix(in srgb, var(--rt-c, var(--accent)) 22%, var(--bg2)); transform: translateY(-1px); }
+.rf-rush-dec-b.is-on { background: var(--rt-c, var(--accent)); border-color: transparent; color: var(--bg); }
+.rf-rush-dec-b.is-on small { color: var(--bg); }
+.rf-rush-dec-b:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* Action bar: Back + Skip as soft pills on the left, a big Save on the right */
+.rf-rush-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+.rf-rush-bar-l { display: flex; gap: var(--sp-2); }
+.rf-rush-act { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--border2); background: var(--bg3); color: var(--text); font: 700 var(--fs-sm) var(--font-sans); cursor: pointer; transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+.rf-rush-act span { font-size: 1rem; line-height: 1; color: var(--text2); }
+.rf-rush-act:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg3)); transform: translateY(-1px); }
+.rf-rush-act:active { transform: scale(.96); }
+.rf-rush-act:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.rf-rush-save { height: 46px; padding: 0 22px; border-radius: 99px; font-size: var(--fs-md, 1rem); font-variant-numeric: tabular-nums; }
+.rf-rush-save:disabled { opacity: .4; cursor: default; }
+.rf-rush-save.is-ready { animation: rfBump .25s var(--ease); }
+.rf-rush-extra { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-3); flex-wrap: wrap; }
+.rf-rush-never { background: none; border: 0; padding: 4px 0; color: var(--text3); font: 600 var(--fs-xs) var(--font-sans); cursor: pointer; }
+.rf-rush-never:hover { color: var(--text); text-decoration: underline; }
+@media (max-width: 600px) {
+  .rf-rush-dec { flex-direction: column; align-items: stretch; gap: 6px; }
+  .rf-rush-dec-l { text-align: center; }
+  .rf-rush-dec-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .rf-rush-act { padding: 0 12px; }
+  .rf-rush-save { padding: 0 16px; }
+  .rf-rush-extra { justify-content: center; }
+}
 .rf-rush-save-n { font-family: var(--font-mono); font-weight: 800; }
 .rf-rush-ls { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 99px; border: 1px solid var(--border2); background: var(--bg3); color: var(--text2); font: inherit; cursor: pointer; transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .rf-rush-ls b { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 700; }
 .rf-rush-ls:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg3)); }
 .rf-rush-ls:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.rf-rush-foot-l { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.rf-rush-never { color: var(--text3); }
 .rf-rush-hidden { margin: var(--sp-4) 0 0; font-size: var(--fs-xs); color: var(--text3); text-align: center; }
 .rf-rush-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .rf-rush-card, .rf-stage.open, .rf-ten-b.is-bump { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rf-rush-card, .rf-stage.open, .rf-ten-b.is-bump, .rf-ten--rush .rf-ten-b.can-more::after, .rf-rush-dec-row, .rf-rush-save.is-ready { animation: none; } }
 
 /* the end screen of a round */
 .rf-end { text-align: center; padding: var(--sp-4) 0 var(--sp-2); }
