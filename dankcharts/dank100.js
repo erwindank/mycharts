@@ -107,6 +107,7 @@
   function baseKey(s) {
     return String(s || '')
       .normalize('NFD').replace(/[̀-ͯ]/g, '')   // accents off
+      .replace(/[\u2018\u2019\u02bc\u0060\u00b4]/g, "'")   // curly / odd apostrophes count as ' (It’s = It's, 2026-12-08)
       .toLowerCase()
       .replace(/&/g, ' and ')
       .replace(/[^a-z0-9À-￿]+/g, ' ')            // punctuation → space

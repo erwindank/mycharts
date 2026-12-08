@@ -73,7 +73,7 @@ const historyOpen = now => +now < HISTORY_CLOSES;
 // until UPGRADE_CLOSES members' pages re-send their old album lists
 // (dank100.js upgradeAlbums), so recounts may be asked for again until then.
 // Kept in step with dank100.js UPGRADE_CLOSES and firestore.rules.
-const RULES_AT = '2026-12-08T06:13:00.000Z';
+const RULES_AT = '2026-12-08T06:49:00.000Z';
 const UPGRADE_CLOSES = Date.UTC(2027, 1, 1);   // 1 Feb 2027
 const recountOpen = now => historyOpen(now) || +now < UPGRADE_CLOSES;
 
@@ -263,6 +263,14 @@ export function fsClient(token) {
 // ── Counting ────────────────────────────────────────────────────────────────
 const clip = s => { s = String(s == null ? '' : s); return s.length > MAX_TEXT ? s.slice(0, MAX_TEXT) : s; };
 
+// Keys sent before 2026-12-08 kept curly apostrophes ("it’s not that deep")
+// while straight ones became a space ("it s not that deep"), so the same
+// album could be two rows. Fixed in dank100.js baseKey; this mends the keys
+// already saved in entries the same way.
+export function fixKey(k) {
+  return String(k).split('|').map(x => x.replace(/[\u2018\u2019\u02bc\u0060\u00b4]/g, ' ').replace(/\s+/g, ' ').trim()).join('|');
+}
+
 // One entry's list → [{ k, t, a, n, pts }], cleaned. Rows are re-ranked by
 // their play counts here rather than trusting the order they came in.
 export function scoreList(rows) {
@@ -270,11 +278,13 @@ export function scoreList(rows) {
   const seen = new Set();
   const clean = [];
   for (const r of rows.slice(0, MAX_ROWS)) {
-    if (!r || typeof r.k !== 'string' || !r.k || r.k.length > 2 * MAX_TEXT + 1 || seen.has(r.k)) continue;
+    if (!r || typeof r.k !== 'string' || !r.k || r.k.length > 2 * MAX_TEXT + 1) continue;
+    const k = fixKey(r.k);
+    if (seen.has(k)) continue;
     const n = Math.max(0, Math.floor(Number(r.n) || 0));
     if (!n) continue;
-    seen.add(r.k);
-    clean.push({ k: r.k, t: clip(r.t), a: clip(r.a), n });
+    seen.add(k);
+    clean.push({ k, t: clip(r.t), a: clip(r.a), n });
   }
   clean.sort((x, y) => y.n - x.n);
   // Competition ranking: rank = 1 + rows with strictly more plays.
@@ -329,6 +339,7 @@ export function deluxeMainTitle(title) {
 function baseKey(s) {
   return String(s || '')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[\u2018\u2019\u02bc\u0060\u00b4]/g, "'")   // curly / odd apostrophes count as ' (It’s = It's, 2026-12-08)
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9À-￿]+/g, ' ')
@@ -384,8 +395,9 @@ export function albumContext(entries, historyKeys, types) {
   const keys = new Set(historyKeys || []);
   const titles = new Map(), titleOf = new Map();
   for (const e of entries || []) {
-    for (const r of (Array.isArray(e.albums) ? e.albums : []).slice(0, MAX_ROWS)) {
-      if (!r || typeof r.k !== 'string' || isSingleTitle(r.t) || fromAlbumTitle(r.t)) continue;
+    for (const r0 of (Array.isArray(e.albums) ? e.albums : []).slice(0, MAX_ROWS)) {
+      if (!r0 || typeof r0.k !== 'string' || isSingleTitle(r0.t) || fromAlbumTitle(r0.t)) continue;
+      const r = Object.assign({}, r0, { k: fixKey(r0.k) });
       const main = deluxeMainTitle(r.t);
       const bar = r.k.lastIndexOf('|');
       const k = main && bar > 0 ? titleKey(main) + r.k.slice(bar) : r.k;
@@ -423,9 +435,10 @@ export function albumContext(entries, historyKeys, types) {
 export function billboardAlbums(rows, ctx) {
   if (!Array.isArray(rows)) return [];
   const out = [], byKey = new Map();
-  for (const r of rows.slice(0, MAX_ROWS)) {
-    if (!r || typeof r.k !== 'string') continue;
-    if (isSingleTitle(r.t)) continue;
+  for (const r0 of rows.slice(0, MAX_ROWS)) {
+    if (!r0 || typeof r0.k !== 'string') continue;
+    if (isSingleTitle(r0.t)) continue;
+    const r = Object.assign({}, r0, { k: fixKey(r0.k) });
     const bar = r.k.lastIndexOf('|');
     let row = r;
     const from = fromAlbumTitle(r.t);
