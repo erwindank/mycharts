@@ -3797,7 +3797,8 @@
     g.fillStyle = rg; g.fillRect(0, 0, W, H);
     drawLogo(g, 540 - 0.672 * 320 / 2, 560, 320, L.t, { chase: true });   // the app's own loading logo (pieces light up in turn)
     drawWordmark(g, 540, 1060, 96, ap(L.t, 0.1));
-    T(g, t('sf_loading'), 540, 1200, { size: 46, w: 500, f: F.s, align: 'center', a: ap(L.t, 0.25), c: 'rgba(255,255,255,.85)', maxW: 900 });
+    // the Top N Show says "show" / "presentación", not soundtrack (user, 2026-12-08)
+    T(g, t(P && P.D && P.D.cd ? 'cd_loading' : 'sf_loading'), 540, 1200, { size: 46, w: 500, f: F.s, align: 'center', a: ap(L.t, 0.25), c: 'rgba(255,255,255,.85)', maxW: 900 });
     // progress bar
     const bx = 290, bw = 500, by = 1290;
     rr(g, bx, by, bw, 12, 6); g.fillStyle = 'rgba(255,255,255,.14)'; g.fill();
