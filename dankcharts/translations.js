@@ -7016,6 +7016,7 @@ const TRANSLATIONS = {
     cd_counting: "Counting down from #{{n}}…",
     cd_off_kicker_one: "One song said goodbye",
     cd_off_kicker: "{{n}} songs said goodbye",
+    cd_off_title: "Off the Chart",
     cd_was: "was #{{n}}",
     cd_off_meta_week: "{{n}} weeks · best #{{p}}",
     cd_off_meta_one_week: "1 week · best #{{p}}",

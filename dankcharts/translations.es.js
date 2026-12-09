@@ -8357,6 +8357,7 @@ TRANSLATIONS['es'] = Object.assign({
     cd_counting: "Cuenta regresiva desde el #{{n}}…",
     cd_off_kicker_one: "Una canción se despidió",
     cd_off_kicker: "{{n}} canciones se despidieron",
+    cd_off_title: "Salieron del ranking",
     cd_was: "era #{{n}}",
     cd_off_meta_week: "{{n}} semanas · mejor #{{p}}",
     cd_off_meta_one_week: "1 semana · mejor #{{p}}",

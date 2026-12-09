@@ -3105,7 +3105,9 @@
     if (o.off && D.left.length) add('off', t('sec_off_chart'), 7, songOf(D.left[0]), (g, tt) => {
       bg(g, tt, PALS[2]);
       kick(g, D.left.length === 1 ? t('cd_off_kicker_one') : t('cd_off_kicker', { n: fmt(D.left.length) }), ap(tt, 0.1));
-      T(g, t('sec_off_chart'), 90, 400, { size: 120, w: 800, a: ap(tt, 0.2), maxW: 900, lines: 1 });
+      // own title (Spanish: "Salieron del ranking"), shrunk to fit one line so it is never cut to "Fuera del…"
+      const offT = t('cd_off_title');
+      T(g, offT, 90, 400, { size: fit(g, offT, 120, 900), w: 800, a: ap(tt, 0.2), maxW: 900, lines: 1 });
       D.left.slice(0, 6).forEach((x, i) => {
         const a = ap(tt, 0.7 + i * 0.25), y = 520 + i * 190;
         g.save(); g.translate((1 - a) * -80, 0);
