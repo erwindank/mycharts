@@ -30821,6 +30821,14 @@ function updateShareBtns() {
   // ▶ Countdown in the Songs header and "Chart countdown" in ⋮ → Actions
   const cdOn = show && (currentPeriod === 'week' || currentPeriod === 'month') && typeof sfOpenCountdown === 'function';
   ['songsCountdownBtn', 'cdActionBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = cdOn ? 'inline-flex' : 'none'; });
+  // 2026-12-08: the show is named after the chart — "Top 10 Show" (es just
+  // "Presentación"), the number = the user's own chart size for this period.
+  // Set here, not by data-i18n, because the words carry that number.
+  if (cdOn) {
+    const n = crSizeForType('songs', currentPeriod), lbl = document.getElementById('songsCountdownLbl'), act = document.getElementById('cdActionBtn');
+    if (lbl) lbl.textContent = ' ' + t('cd_btn', { n });
+    if (act) act.textContent = t('cd_action', { n });
+  }
 }
 
 // Plays the chart on show as a countdown (story.js sfOpenCountdown): the

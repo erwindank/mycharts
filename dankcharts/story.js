@@ -983,7 +983,9 @@
     g.lineWidth = o.lw || 26; g.lineCap = 'round'; g.lineJoin = 'round';
     const a0 = g.globalAlpha;
     LOGO.forEach((p, i) => {
-      const f = o.draw ? ap(t, i * 0.055, 0.45) : 1;
+      // o.pf(i): each piece's own drawn share 0..1 (the countdown intro,
+      // where every piece starts drawing the moment its flying bar lands)
+      const f = o.pf ? o.pf(i) : o.draw ? ap(t, i * 0.055, 0.45) : 1;
       if (f <= 0.001) return;
       // o.chase: the app's loading logo (.dc-logo-load / dcLogoChase in
       // style.css, the one shown while Google Sheets loads): the pieces light
@@ -2581,10 +2583,17 @@
     let total = 0, prevTotal = 0;
     for (const k in pmCur) total += pmCur[k].count;
     for (const k in pmPrev) prevTotal += pmPrev[k].count;
+    // the opening's little bar chart: the chart's plays this period and the 7
+    // before it, read from the same chart history (0 where there was no chart)
+    const trend = [7, 6, 5, 4, 3, 2, 1, 0].map(n => {
+      const kk = cdBack(per, cur, n), pm = (full.periodMap[kk] || {}).songs || {};
+      let v = 0; for (const x in pm) v += pm[x].count;
+      return { k: kk, v };
+    });
 
     const D = {
       cd: true, id: 'cd', per, key: cur, prevK, size, list, left, bu, climber, faller, topNew, longest, watch, pastNo1, moments,
-      total, prevTotal, newCount: list.filter(x => x.mv === 'new').length, reCount: list.filter(x => x.mv === 're').length,
+      total, prevTotal, trend, newCount: list.filter(x => x.mv === 'new').length, reCount: list.filter(x => x.mv === 're').length,
       // what the player reads: the music's fallback song and the covers to fetch
       // last place first: the player's last-resort song and its preload
       // (musicWant / loadStart read topSongs[0]) must never give #1 away
@@ -2654,7 +2663,7 @@
   function cdWords(D) {
     const d = cdDate(D.per, D.key);
     D.label = D.per === 'week' ? t('sf_lbl_week', { d: dateYear(d) }) : cap(monthLong(d.getMonth())) + ' ' + d.getFullYear();
-    D.film.title = t('cd_title_' + D.per);
+    D.film.title = t('cd_title_' + D.per, { n: fmt(D.size || D.list.length) });   // "The Weekly Top 10" (user, 2026-12-08): named after the user's own chart size
     return D;
   }
   // Bubbling Under, the site's way (renderBubblingUnder in app.js): the zone
@@ -2780,7 +2789,7 @@
     // a word for this period type: key_week / key_month
     const w = (k, v) => t(k + '_' + per, v);
     const add = (id, name, dur, song, draw, x = {}) => S.push({ id, name, dur, song: song || null, quiet: !!x.quiet,
-      draw: (g, tt) => { draw(g, tt); vignette(g); grain(g, tt); stamp(g); } });
+      draw: (g, tt) => { draw(g, tt); vignette(g); grain(g, tt); if (!x.bare) stamp(g); } });
     const songOf = x => x ? [x.title, x.artist, x.album || ''] : null;
     const kick = (g, s, a) => T(g, String(s).toUpperCase(), 90, 250, { size: 30, w: 600, f: F.m, c: 'rgba(255,255,255,.78)', a, ls: '5px', maxW: 900, lines: 1 });
     const unitN = (n) => t(n === 1 ? 'cd_units_one_' + per : 'cd_units_' + per, { n: fmt(n) });
@@ -2792,21 +2801,212 @@
     // Under song (Weekly), or else the last place, the first song the
     // countdown reveals anyway. The big story teasers play the same.
     const introSong = songOf((D.bu && D.bu.list[0]) || list[list.length - 1]);
-    add('open', t('cd_n_open'), 7, introSong, (g, tt) => {
-      bg(g, tt, PALS[0]);
-      kick(g, t('cd_kicker_' + per, { n: fmt(list.length) }), ap(tt, 0.1));
-      const y1 = T(g, D.film.title, 90, 480, { size: 120, w: 800, a: ap(tt, 0.2), maxW: 900 });
-      T(g, D.label, 90, y1 + 70, { size: 54, w: 500, f: F.s, a: ap(tt, 0.5), c: '#c9b8ff', maxW: 900, lines: 1 });
-      T(g, fmt(D.total), 90, 1010, { size: fit(g, fmt(D.total), 190, 900, 800, F.m), w: 800, f: F.m, a: ap(tt, 0.8) });
-      T(g, playsLine, 90, 1090, { size: 40, w: 500, f: F.s, a: ap(tt, 1), c: 'rgba(255,255,255,.82)', maxW: 900 });
-      const cells = [[list.length, t('cd_cell_songs')], [D.newCount, t('cd_cell_new')], [D.reCount, t('cd_cell_re')], [D.left.length, t('cd_cell_off')]];
-      cells.forEach(([v, l], i) => {
-        const a = ap(tt, 1.3 + i * 0.15), x = 90 + (i % 2) * 460, y = 1220 + Math.floor(i / 2) * 200;
-        g.save(); g.globalAlpha *= a; g.fillStyle = 'rgba(255,255,255,.08)'; rr(g, x, y, 440, 170, 26); g.fill(); g.restore();
-        T(g, fmt(v), x + 34, y + 96, { size: 80, w: 800, f: F.m, a, c: i === 1 ? '#ffbb33' : '#fff' });
-        T(g, l, x + 34, y + 142, { size: 30, w: 500, f: F.s, a, c: 'rgba(255,255,255,.72)', maxW: 380, lines: 1 });
+    // a slow equalizer along the bottom edge (intro ending + opening backdrop)
+    const eqFloor = (g, tt, a, n = 18) => {
+      const bw = W / n;
+      for (let i = 0; i < n; i++) {
+        const lv = RM ? 0.5 : (Math.sin(tt * 5 + i * 0.9) * 0.5 + 0.5) * (Math.sin(tt * 1.9 + i * 0.4) * 0.3 + 0.7);
+        const h = 70 + lv * 230;
+        const gr = g.createLinearGradient(0, H - h, 0, H); gr.addColorStop(0, BRAND[i % 8] + 'aa'); gr.addColorStop(1, BRAND[i % 8] + '00');
+        g.save(); g.globalAlpha *= a; g.fillStyle = gr; rr(g, i * bw + 7, H - h, bw - 14, h + 20, 12); g.fill(); g.restore();
+      }
+    };
+
+    /* Studio intro (2026-12-08, the user's ask): like the Soundtrack's
+       "dankcharts.fm presents", with its own start. Equalizer bars rise from
+       all four edges of the screen, fifteen of them break loose and fly in,
+       each landing where one piece of the logo starts and drawing that piece
+       (drawLogo o.pf), so the bars build the "d"; a flash, then the logo's
+       bars bounce like an equalizer under "dankcharts.fm presents". The music
+       is the opening's (no spoilers). Reduced motion: the finished frame. */
+    const LH = 560, LS = LH / 500, LX = 540 - LH * 336 / 500 / 2, LY = 470;
+    const toCv = (px, py) => [LX + (px - 76) * LS, LY + (py - 10) * LS];
+    const LOGO_CX = 540, LOGO_CY = LY + 250 * LS;   // the drawing spans y 24..495 in logo units
+    // where each piece starts drawing, and which way the pen moves there
+    const heads = LOGO.map(p => {
+      if (p.r) {
+        const a0 = p.a[0] * Math.PI / 180, a1 = p.a[1] * Math.PI / 180;
+        const [x, y] = toCv(LCX + p.r * Math.cos(a0), LCY + p.r * Math.sin(a0));
+        return { x, y, ang: a0 + (a1 < a0 ? -1 : 1) * Math.PI / 2 };
+      }
+      const [x, y] = toCv(p.x, p.y[0]); return { x, y, ang: -Math.PI / 2 };
+    });
+    // the edge bars: top, right, bottom, left; each grows inward from its edge
+    const EDGES = [
+      { n: 12, at: f => [f * W, 0], d: [0, 1] }, { n: 20, at: f => [W, f * H], d: [-1, 0] },
+      { n: 12, at: f => [f * W, H], d: [0, -1] }, { n: 20, at: f => [0, f * H], d: [1, 0] },
+    ];
+    const bars = [];
+    EDGES.forEach((E, e) => { for (let j = 0; j < E.n; j++) { const [x, y] = E.at((j + 0.5) / E.n); bars.push({ e, j, x, y, d: E.d, c: BRAND[(j + e * 3) % 8], ph: j * 0.9 + e * 2.1, fly: -1 }); } });
+    // the fifteen flyers: piece i leaves from edge i % 4, spread evenly along it
+    const flyers = LOGO.map((p, i) => ({ i, e: i % 4 }));
+    [0, 1, 2, 3].forEach(e => {
+      const mine = flyers.filter(f => f.e === e), list2 = bars.filter(b => b.e === e);
+      mine.forEach((f, k) => { const b = list2[Math.round((k + 0.5) / mine.length * list2.length - 0.5)]; b.fly = f.i; b.c = LOGO[f.i].c; f.bar = b; });
+    });
+    const LAUNCH = i => 0.75 + i * 0.045, TRAVEL = 0.7, LAND = i => LAUNCH(i) + TRAVEL;
+    const barLen = (b, T0) => {
+      const lv = RM ? 0.5 : Math.sin(T0 * 6 + b.ph) * 0.5 + 0.5;
+      const grow = ap(T0, 0.05 + (b.j % 5) * 0.06, 0.4), back = 1 - ap(T0, 1.35 + (b.j % 4) * 0.05, 0.45);
+      return (50 + lv * 150) * grow * back;
+    };
+    const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    // where flyer i is at time T0 (u 0..1 along a curved path) and which way it points
+    const flyAt = (f, T0) => {
+      const b = f.bar, h = heads[f.i], L0 = barLen(b, LAUNCH(f.i));
+      const sx = b.x + b.d[0] * L0, sy = b.y + b.d[1] * L0;
+      const u = clamp((T0 - LAUNCH(f.i)) / TRAVEL), e = ease(u);
+      // the curve's bend: sideways off the straight line, alternating per piece
+      const mx = (sx + h.x) / 2, my = (sy + h.y) / 2, dx = h.x - sx, dy = h.y - sy, dl = Math.hypot(dx, dy) || 1, bend = (f.i % 2 ? 1 : -1) * 0.28 * dl;
+      const cx = mx - dy / dl * bend, cy = my + dx / dl * bend;
+      const x = (1 - e) * (1 - e) * sx + 2 * (1 - e) * e * cx + e * e * h.x, y = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * cy + e * e * h.y;
+      const a0 = Math.atan2(b.d[1], b.d[0]); let da = h.ang - a0; da = Math.atan2(Math.sin(da), Math.cos(da));
+      return { x, y, ang: a0 + da * e, u, e };
+    };
+    add('cd_intro', t('sf_n_intro'), 4.8, introSong, (g, tt) => {
+      const T0 = RM ? 9 : tt;
+      g.fillStyle = '#07090f'; g.fillRect(0, 0, W, H);
+      // the glow behind the logo grows as the pieces land
+      const glow = 0.35 + 0.65 * ap(T0, 1.6, 0.8);
+      const rg = g.createRadialGradient(LOGO_CX, LOGO_CY, 0, LOGO_CX, LOGO_CY, 950);
+      rg.addColorStop(0, `rgba(48,40,120,${0.9 * glow})`); rg.addColorStop(1, 'rgba(7,9,15,0)');
+      g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      g.save(); g.lineCap = 'round';
+      // 1) the edge equalizer (a bar that flew off is gone from its edge)
+      bars.forEach(b => {
+        if (b.fly >= 0 && T0 >= LAUNCH(b.fly)) return;
+        const L = barLen(b, T0); if (L < 2) return;
+        g.strokeStyle = b.c; g.lineWidth = 26 * LS; g.globalAlpha = b.fly >= 0 ? 1 : 0.75;
+        g.beginPath(); g.moveTo(b.x - b.d[0] * 20, b.y - b.d[1] * 20); g.lineTo(b.x + b.d[0] * L, b.y + b.d[1] * L); g.stroke();
       });
-      T(g, t('cd_counting', { n: list.length }), 90, 1700, { size: 44, w: 700, a: ap(tt, 2.2), c: '#ffbb33' });
+      // 2) the flyers, with a fading trail, shrinking as they land
+      flyers.forEach(f => {
+        if (T0 < LAUNCH(f.i) || T0 >= LAND(f.i)) return;
+        g.strokeStyle = LOGO[f.i].c; g.lineWidth = 26 * LS;
+        for (let k = 4; k >= 0; k--) {
+          const q = flyAt(f, T0 - k * 0.025); if (q.u <= 0) continue;
+          const len = 110 * (1 - q.e) + 14;
+          g.globalAlpha = k ? 0.32 * (1 - k / 5) : 1;
+          g.beginPath(); g.moveTo(q.x - Math.cos(q.ang) * len, q.y - Math.sin(q.ang) * len); g.lineTo(q.x, q.y); g.stroke();
+        }
+      });
+      // 3) little sparks where each one lands
+      g.globalAlpha = 1;
+      flyers.forEach(f => {
+        const u = (T0 - LAND(f.i)) / 0.45; if (RM || u < 0 || u > 1) return;
+        const h = heads[f.i];
+        g.fillStyle = LOGO[f.i].c;
+        for (let k = 0; k < 6; k++) {
+          const an = k * Math.PI / 3 + f.i, r = 14 + eo(u) * 60;
+          g.globalAlpha = 1 - u; g.beginPath(); g.arc(h.x + Math.cos(an) * r, h.y + Math.sin(an) * r, 6 * (1 - u) + 2, 0, 7); g.fill();
+        }
+      });
+      g.restore();
+      // 4) the logo: each piece draws itself from where its bar landed, then the bars bounce
+      drawLogo(g, LX, LY, LH, T0, { pf: i => RM ? 1 : ap(T0, LAND(i), 0.35), eq: RM ? 0 : clamp((T0 - 2.55) / 0.4) });
+      // 5) a flash ring once the "d" is whole
+      const fu = (T0 - 2.15) / 0.8;
+      if (!RM && fu > 0 && fu < 1) {
+        g.save(); g.globalAlpha = 0.55 * (1 - fu); g.strokeStyle = '#fff'; g.lineWidth = 10 * (1 - fu) + 2;
+        g.beginPath(); g.arc(LOGO_CX, LOGO_CY, 120 + eo(fu) * 520, 0, 7); g.stroke(); g.restore();
+      }
+      // 6) the floor equalizer comes back, softly, under the name
+      eqFloor(g, tt, 0.5 * ap(T0, 2.5, 0.8));
+      drawWordmark(g, 540, 1110, 104, ap(T0, 2.4, 0.5));
+      T(g, t('sf_presents').toUpperCase(), 540, 1230 + (1 - ap(T0, 2.8, 0.5)) * 30, { size: 40, w: 600, f: F.m, ls: '14px', align: 'center', a: ap(T0, 2.8, 0.5), c: 'rgba(255,255,255,.8)' });
+    }, { bare: true });
+
+    /* Opening: the week / month in numbers (redone 2026-12-08: the user
+       found it plain). An "on air" dot by the kicker, the title in a soft
+       gradient, the period as a gold pill, the plays counting up with a
+       ▲/▼ chip, a bar chart of the last 8 periods, four coloured tiles that
+       pop in with their numbers counting, a big ghost "#N" behind, and the
+       equalizer floor from the intro still moving underneath. */
+    const OPEN_TILES = [
+      { c: '#72bbff', ic: '♪' }, { c: '#ffbb33', ic: '★' }, { c: '#28d2c4', ic: '↺' }, { c: '#ff6b7f', ic: '↘' },
+    ];
+    // biggest size (max → 70) where s wraps into at most n lines of maxW
+    const fitLines = (g, s, max, maxW, n, f = F.d) => {
+      let z = max;
+      for (; z > 70; z -= 4) {
+        g.save(); g.font = `800 ${z}px ${f}`;
+        let lines = 1, cur = '';
+        String(s).split(' ').forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (g.measureText(tr).width > maxW && cur) { lines++; cur = wd; } else cur = tr; });
+        g.restore(); if (lines <= n) break;
+      }
+      return z;
+    };
+    add('open', t('cd_n_open'), 7.5, introSong, (g, tt) => {
+      bg(g, tt, PALS[0]);
+      const N = list.length;
+      // the ghost countdown number behind everything, breathing
+      g.save(); g.globalAlpha = 0.05 * ap(tt, 0.3, 1); g.font = `800 560px ${F.m}`; g.textAlign = 'right';
+      g.strokeStyle = '#fff'; g.lineWidth = 4; g.translate(1050, 1700); const sc = RM ? 1 : 1 + Math.sin(tt * 2.2) * 0.015; g.scale(sc, sc);
+      g.strokeText('#' + N, 0, 0); g.restore();
+      eqFloor(g, tt, 0.22);
+      // kicker with a pulsing "on air" dot
+      const ka = ap(tt, 0.1);
+      g.save(); g.globalAlpha = ka * (RM ? 1 : 0.6 + 0.4 * Math.sin(tt * 4)); g.fillStyle = '#ff4d6a';
+      g.beginPath(); g.arc(101, 240, 10, 0, 7); g.fill(); g.restore();
+      T(g, t('cd_kicker_' + per, { n: fmt(N) }).toUpperCase(), 128, 250, { size: 30, w: 600, f: F.m, c: 'rgba(255,255,255,.8)', a: ka, ls: '5px', maxW: 860, lines: 1 });
+      // the title, two lines at most, white into lavender, sliding up
+      // one line when it still reads big ("The Weekly Top 10"), else two
+      const tz1 = fitLines(g, D.film.title, 124, 900, 1), tz = tz1 >= 96 ? tz1 : fitLines(g, D.film.title, 124, 900, 2);
+      const tg = g.createLinearGradient(90, 0, 990, 0); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#d6c4ff');
+      const y1 = T(g, D.film.title, 90, 400 + tz * 0.75 + (1 - ap(tt, 0.2, 0.6)) * 40, { size: tz, w: 800, a: ap(tt, 0.2, 0.6), maxW: 900, lines: 2, lh: 1.0, c: tg });
+      // the period as a gold-outlined pill
+      const pa = ap(tt, 0.5);
+      g.save(); g.font = `600 40px ${F.s}`; const pw = Math.min(900, g.measureText(D.label).width + 64); g.restore();
+      const py = y1 + 40;
+      g.save(); g.globalAlpha *= pa; rr(g, 90, py, pw, 74, 37); g.fillStyle = 'rgba(255,187,51,.12)'; g.fill(); g.strokeStyle = 'rgba(255,187,51,.7)'; g.lineWidth = 3; g.stroke(); g.restore();
+      T(g, D.label, 122, py + 51, { size: 40, w: 600, f: F.s, a: pa, c: '#ffd27a', maxW: 840, lines: 1 });
+      // the plays, counting up, with the ▲ / ▼ chip beside
+      const nb = py + 74 + 190, cnt = RM ? D.total : D.total * eo(clamp((tt - 0.8) / 1.2));
+      const nz = fit(g, fmt(D.total), 180, 620, 800, F.m);
+      T(g, fmt(cnt), 90, nb, { size: nz, w: 800, f: F.m, a: ap(tt, 0.8) });
+      if (pct != null && pct !== 0) {
+        g.save(); g.font = `800 ${nz}px ${F.m}`; const nw = g.measureText(fmt(D.total)).width; g.restore();
+        const up = pct > 0, s2 = (up ? '▲ ' : '▼ ') + fmt(Math.abs(pct)) + '%', ca = apb(tt, 2.0);
+        g.save(); g.font = `800 40px ${F.m}`; const cw = g.measureText(s2).width + 44; g.restore();
+        const cx = 90 + nw + 30, cy = nb - nz * 0.5 - 34;
+        g.save(); g.globalAlpha *= clamp(ca); g.translate(cx + cw / 2, cy + 34); g.scale(ca, ca);
+        rr(g, -cw / 2, -34, cw, 68, 34); g.fillStyle = up ? 'rgba(155,225,93,.2)' : 'rgba(255,107,127,.2)'; g.fill();
+        g.strokeStyle = up ? '#9be15d' : '#ff6b7f'; g.lineWidth = 3; g.stroke(); g.restore();
+        T(g, s2, cx + cw / 2, cy + 48, { size: 40, w: 800, f: F.m, align: 'center', a: clamp(ca), c: up ? '#9be15d' : '#ff8a9e' });
+      }
+      const ly = T(g, playsLine, 90, nb + 66, { size: 36, w: 500, f: F.s, a: ap(tt, 1), c: 'rgba(255,255,255,.8)', maxW: 900, lines: 2 });
+      // the last 8 periods as bars: this one gold, the one before brighter
+      const tr = D.trend || [], mx = Math.max(1, ...tr.map(x => x.v));
+      const barTop = ly + 40, base = 1185, mh = base - barTop - 10;
+      if (tr.filter(x => x.v).length >= 2 && mh > 60) {
+        const n = tr.length, gap = 14, bw = (900 - gap * (n - 1)) / n;
+        tr.forEach((x, i) => {
+          const cur = i === n - 1, last = i === n - 2, bx = 90 + i * (bw + gap);
+          const h = Math.max(6, mh * (x.v / mx)) * ap(tt, 1.2 + i * 0.07, 0.5);
+          g.fillStyle = cur ? '#ffbb33' : last ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.2)';
+          rr(g, bx, base - h, bw, h, 12); g.fill();
+          const d = cdDate(per, x.k), lab = per === 'week' ? dayMonth(d) : monthShort(d.getMonth());
+          T(g, lab, bx + bw / 2, base + 34, { size: 22, w: cur ? 800 : 600, f: F.m, align: 'center', a: ap(tt, 1.4), c: cur ? '#ffbb33' : 'rgba(255,255,255,.55)', maxW: bw + gap, lines: 1 });
+        });
+      }
+      // the four tiles: pop in, numbers count up, each with its colour and sign
+      const cells = [[N, t('cd_cell_songs')], [D.newCount, t('cd_cell_new')], [D.reCount, t('cd_cell_re')], [D.left.length, t('cd_cell_off')]];
+      cells.forEach(([v, l], i) => {
+        const st = 1.6 + i * 0.15, a = apb(tt, st), x = 90 + (i % 2) * 460, y = 1265 + Math.floor(i / 2) * 185, tc = OPEN_TILES[i];
+        g.save(); g.globalAlpha *= clamp(a); g.translate(x + 220, y + 80); g.scale(0.85 + 0.15 * a, 0.85 + 0.15 * a); g.translate(-x - 220, -y - 80);
+        rr(g, x, y, 440, 160, 26); g.fillStyle = 'rgba(255,255,255,.07)'; g.fill();
+        g.strokeStyle = tc.c + '66'; g.lineWidth = 2; g.stroke();
+        rr(g, x, y + 26, 8, 108, 4); g.fillStyle = tc.c; g.fill();
+        g.beginPath(); g.arc(x + 382, y + 52, 30, 0, 7); g.fillStyle = tc.c + '22'; g.fill();
+        g.restore();
+        const ca = clamp(a), vv = RM ? v : v * eo(clamp((tt - st) / 0.9));
+        T(g, tc.ic, x + 382, y + 64, { size: 32, w: 700, f: F.s, align: 'center', a: ca, c: tc.c });
+        T(g, fmt(vv), x + 36, y + 90, { size: 76, w: 800, f: F.m, a: ca, c: i === 0 ? '#fff' : tc.c });
+        T(g, l, x + 36, y + 134, { size: 28, w: 500, f: F.s, a: ca, c: 'rgba(255,255,255,.75)', maxW: 380, lines: 1 });
+      });
+      // "Counting down from #N…", glowing in and then gently breathing
+      const ca2 = ap(tt, 2.4) * (RM || tt < 2.9 ? 1 : 0.8 + 0.2 * Math.sin(tt * 3));
+      T(g, t('cd_counting', { n: N }), 90, 1695, { size: 46, w: 800, a: ca2, c: '#ffbb33' });
     });
 
     // Big moments (cdMoments), told twice so nothing is spoiled (user,

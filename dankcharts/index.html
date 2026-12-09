@@ -33,7 +33,7 @@
   <!-- All scripts are deferred so the page paints without waiting on them.
        defer preserves execution order, which matters: translations → Chart.js →
        hammer → zoom plugin → firebase SDKs → firebase.js → app.js (in body). -->
-  <script defer src="translations.js?v=611"></script>
+  <script defer src="translations.js?v=612"></script>
   <!-- Only the visitor's own language is downloaded (translations.js holds
        English). This writes a defer tag for the saved language right here, so
        it runs straight after translations.js and before app.js, and the page
@@ -41,7 +41,7 @@
        whenever translations.es / pt-BR / pt-PT .js change (setup-guide.html
        has the same line). -->
   <script>
-    window.DC_I18N_V = 273;
+    window.DC_I18N_V = 274;
     (function () {
       try {
         var l = localStorage.getItem('dankcharts-lang');
@@ -802,7 +802,7 @@
         <span class="chart-hidden-label" data-i18n="chart_hidden_hint">Chart hidden · switch it back on in ⋮ → Show</span>
         <div class="section-rule"></div>
         <!-- Chart countdown (story.js sfOpenCountdown, 2026-12-04): the viewed week / month from last place to #1; Weekly + Monthly only (updateShareBtns) -->
-        <button class="section-replay-btn cd-chart-btn" id="songsCountdownBtn" onclick="cdOpenFromChart()" data-i18n-title="cd_btn_title" title="Play this chart as a countdown, from the last place to #1" style="display:none">▶<span class="replay-btn-label" data-i18n="cd_btn"> Countdown</span></button>
+        <button class="section-replay-btn cd-chart-btn" id="songsCountdownBtn" onclick="cdOpenFromChart()" data-i18n-title="cd_btn_title" title="Play this chart as a countdown, from the last place to #1" style="display:none">▶<span class="replay-btn-label" id="songsCountdownLbl"> Top 10 Show</span></button>
         <button class="section-replay-btn" id="songsReplayBtn" onclick="replayChartAnimation('songs')" title="Animate chart — show rank changes from previous period" style="display:none">▶<span class="replay-btn-label"> Animate Chart</span></button>
         <!-- Chart options — kebab menu: Show on Chart / Size / Export (the layout buttons moved to the chart toolbar in phase 7 step 5) -->
         <div class="kebab-menu-wrap">
@@ -876,7 +876,7 @@
               <!-- the viewed week's soundtrack slideshow (story.js sfOpenWeek); weekly view only (updateShareBtns) -->
               <button id="weekStoryBtn" class="ig-share-btn section-share-btn" onclick="sfOpenWeek(currentViewWeekKey())" data-i18n="btn_play_week" style="display:none">▶ WEEK'S SOUNDTRACK</button>
               <!-- the chart countdown, also here next to the week's soundtrack (Weekly + Monthly) -->
-              <button id="cdActionBtn" class="ig-share-btn section-share-btn" onclick="cdOpenFromChart()" data-i18n="cd_action" style="display:none">▶ CHART COUNTDOWN</button>
+              <button id="cdActionBtn" class="ig-share-btn section-share-btn" onclick="cdOpenFromChart()" style="display:none">▶ TOP 10 SHOW</button>
               <button id="songsShareBtn" class="ig-share-btn section-share-btn" data-i18n-title="tooltip_share_image" onclick="openIgPreviewModal('songs')" data-i18n="btn_share_image" style="display:none">📷 SHARE AS IMAGE</button>
               <!-- Shown/hidden with the share button (updateShareBtns); in All Entries mode the PDF button in the export bar takes over -->
               <button id="songsPdfBtn" class="ig-share-btn section-share-btn" data-i18n-title="pdf_tooltip" onclick="openPdfModal('songs')" data-i18n="btn_pdf" style="display:none">📄 PRINTABLE PDF</button>
@@ -5116,7 +5116,7 @@
        the whole start. app.js reads this tag's content and loads the file once
        the page has finished loading, or straight away when What's New opens
        (dcClEnsureData). Bump ?v= here exactly as before. -->
-  <meta id="dcChangelogSrc" name="dc-changelog-src" content="changelog.js?v=669">
+  <meta id="dcChangelogSrc" name="dc-changelog-src" content="changelog.js?v=670">
   <!-- Community board tab (suggestions / bugs / discussion). Loaded before
        app.js so window.dcBoard exists when app.js opens a #t=board/<id> link. -->
   <!-- Glow kit: the drawn, glowing icons for titles, Records headings, Guide cards and stat tiles -->
@@ -5130,9 +5130,9 @@
        app.js so dcIco() is there when app.js draws a window -->
   <script defer src="popups.js?v=14"></script>
   <script defer src="ru-studio.js?v=5"></script>
-  <script defer src="app.js?v=940"></script>
+  <script defer src="app.js?v=941"></script>
   <!-- Play your soundtrack: the Your Soundtrack story as a film (2026-11-30) -->
-  <script defer src="story.js?v=80"></script>
+  <script defer src="story.js?v=81"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
   <script defer src="songchart.js?v=2"></script>
   <!-- The song / album / artist details side panel (phase 10 step 3); wraps app.js's open functions -->

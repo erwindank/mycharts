@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "The countdown is now the Top 10 Show, with a new intro":
+    ["A contagem agora é a Apresentação do Top 10, com uma nova abertura",
+     "A contagem das paradas semanal e mensal agora leva o nome da sua parada: O Top 10 Semanal (ou o tamanho que sua parada tiver), e o botão diz Apresentação. Ela agora começa com a própria abertura: barras coloridas sobem de todas as bordas da tela, voam para o centro e formam o logo do dankcharts.fm, que depois pula como um equalizador. A tela de abertura também ficou mais viva: seus plays sobem contando, um pequeno gráfico de barras mostra as últimas 8 semanas ou meses, e as novidades, as que voltaram e as que saíram aparecem com suas próprias cores."],
   "Rate Rush: scores with decimals, Back, and songs you never want to rate":
     ["Rate Rush: notas com decimais, Voltar e músicas que você nunca quer avaliar",
      "Toque um número para uma nota inteira e toque o mesmo número de novo para somar 0,1 a cada vez (7; 7,1; 7,2… até 7,9), e aperte Salvar. No teclado, aperte a mesma tecla de novo ou use as setas, e Enter salva. Voltar (ou Backspace) desfaz a última música se você tocou o número errado. \"Não perguntar mais\" deixa uma música fora do Rate Rush para sempre, em todos os seus aparelhos, e no fim da rodada dá para trazê-las de volta. E \"Sua escuta dizia\" agora é um botão: um toque dá essa nota à música."],
