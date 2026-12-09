@@ -1996,7 +1996,7 @@ window.GL_TEXT.es = {
           period: ['{{t:st_period_year}} / {{t:st_period_month}} / {{t:st_period_alltime}}', 'Qué historia contar.'],
           nav: ['Cuál', 'Pasa al año o mes anterior o siguiente, o haz clic en el nombre para elegir uno.'],
           story: ['{{t:st_story_play_all}}', 'Tu periodo como la banda sonora de tu vida, pista a pista, para ver y compartir.'],
-          week: ['{{t:st_story_week}}', 'La semana pasada como un programa de rankings, en cuenta atrás hasta tu #1. También en el menú ⋮ del ranking semanal.'],
+          week: ['{{t:st_story_week}}', 'La semana pasada como un programa de rankings, en cuenta regresiva hasta tu #1. También en el menú ⋮ del ranking semanal.'],
           day: ['{{t:st_story_day}}', 'Ayer como una presentación corta. El {{t:dy_recap}} de la pestaña {{t:nav_daily}} reproduce cualquier día.'],
           replay: ['{{t:st_replay_title}}', 'Salta a la repetición de tus artistas top, semana a semana.'],
           share: ['{{t:st_share_btn}}', 'Comparte la presentación (un vídeo, o cada diapositiva como imagen) o una tarjeta.'],
@@ -2099,7 +2099,7 @@ window.GL_TEXT.es = {
           share: ['{{t:sf_share}}', 'Abre {{t:sf_share_title}}: elige las diapositivas y guarda un vídeo o imágenes.']
         } },
         week: { title: 'La banda sonora de una semana', spots: {
-          bars: ['Diapositivas', 'Tu semana como un programa de rankings: cuánto escuchaste, la cuenta atrás desde el #10 y luego tu #1.'],
+          bars: ['Diapositivas', 'Tu semana como un programa de rankings: cuánto escuchaste, la cuenta regresiva desde el #10 y luego tu #1.'],
           act: ['{{t:sf_top_pl_btn}}', 'Algunas diapositivas tienen un botón. Este crea una lista con las canciones top de la semana.'],
           share: ['{{t:sf_share}}', 'La misma pantalla de compartir que la de un año.']
         } },
@@ -2152,7 +2152,7 @@ window.GL_TEXT.es = {
         short: { title: 'Reproducir la semana pasada o ayer', slides: [
           'Pulsa {{t:st_story_week}} para la semana pasada…',
           '…o {{t:st_story_day}} para ayer.',
-          'Una semana se reproduce como un programa de rankings, en cuenta atrás hasta tu #1.',
+          'Una semana se reproduce como un programa de rankings, en cuenta regresiva hasta tu #1.',
           'Algunas diapositivas tienen un botón, como una lista de la semana.',
           '{{t:sf_share}} funciona igual que en un año.'
         ] },

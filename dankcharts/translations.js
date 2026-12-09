@@ -6987,7 +6987,7 @@ const TRANSLATIONS = {
     sf_cfm_keep: "Keep watching",
     sf_cfm_close: "Close",
     cd_btn: "Top {{n}} Show",
-    cd_btn_title: "Play this chart as a countdown, from the last place to #1",
+    cd_btn_title: "Watch this chart as a show: a countdown from the last place to #1",
     cd_action: "▶ TOP {{n}} SHOW",
     cd_empty: "There is no chart to count down for this period yet.",
     cd_title_week: "The Weekly Top {{n}}",

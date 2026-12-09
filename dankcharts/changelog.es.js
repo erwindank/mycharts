@@ -14,8 +14,8 @@
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
   "The countdown is now the Top 10 Show, with a new intro":
-    ["La cuenta atrás ahora es la Presentación del Top 10, con una nueva intro",
-     "La cuenta atrás de los rankings semanal y mensual ahora se llama como tu ranking: El Top 10 Semanal (o del tamaño que tenga tu ranking), y su botón dice Presentación. Ahora empieza con su propia intro: barras de colores suben desde todos los bordes de la pantalla, vuelan al centro y forman el logo de dankcharts.fm, que luego rebota como un ecualizador. La pantalla de inicio también tiene más vida: tus reproducciones suben contando, un pequeño gráfico de barras muestra las últimas 8 semanas o meses, y las nuevas, las que vuelven y las que se fueron aparecen con sus propios colores."],
+    ["La cuenta regresiva ahora es la Presentación del Top 10, con una nueva intro",
+     "La cuenta regresiva de los rankings semanal y mensual ahora se llama como tu ranking: El Top 10 Semanal (o del tamaño que tenga tu ranking), y su botón dice Presentación. Ahora empieza con su propia intro: barras de colores suben desde todos los bordes de la pantalla, vuelan al centro y forman el logo de dankcharts.fm, que luego rebota como un ecualizador. La pantalla de inicio también tiene más vida: tus reproducciones suben contando, un pequeño gráfico de barras muestra las últimas 8 semanas o meses, y las nuevas, las que vuelven y las que se fueron aparecen con sus propios colores."],
   "Rate Rush: scores with decimals, Back, and songs you never want to rate":
     ["Rate Rush: notas con decimales, Atrás y canciones que nunca quieres puntuar",
      "Toca un número para una nota entera y vuelve a tocar el mismo número para sumar 0,1 cada vez (7; 7,1; 7,2… hasta 7,9), y pulsa Guardar. Con teclado, pulsa la misma tecla otra vez o usa las flechas, y Enter guarda. Atrás (o Retroceso) deshace la última canción si tocaste el número equivocado. \"No preguntar más\" deja una canción fuera de Rate Rush para siempre, en todos tus dispositivos, y al final de la ronda puedes devolverlas. Y \"Tu escucha decía\" ahora es un botón: un toque le da a la canción esa nota."],
@@ -42,22 +42,22 @@ window.DC_CHANGELOG_I18N['es'] = {
      "En el ordenador, las últimas pestañas de la ventana de un artista, álbum o canción ya no quedan tapadas por los botones de volver y cerrar. La rueda del ratón ahora mueve las pestañas de lado, y un suave degradado en el borde avisa cuando hay más pestañas."],
   "Slideshows show the pictures you picked":
     ["Las presentaciones muestran las imágenes que elegiste",
-     "Cuando cambias la imagen de una canción, un álbum o un artista, las presentaciones (en Tu Banda Sonora, la banda sonora de la semana y la Cuenta atrás) ahora usan la nueva, incluso si ya están abiertas. Antes se quedaban con la primera imagen que habían cargado hasta que recargabas la página."],
+     "Cuando cambias la imagen de una canción, un álbum o un artista, las presentaciones (en Tu Banda Sonora, la banda sonora de la semana y la Cuenta regresiva) ahora usan la nueva, incluso si ya están abiertas. Antes se quedaban con la primera imagen que habían cargado hasta que recargabas la página."],
   "Slideshows ask before closing":
     ["Las presentaciones preguntan antes de cerrarse",
      "Un clic al lado de una presentación, Esc o deslizar hacia abajo ya no la cierran de golpe. Primero aparece una ventanita, con la presentación en pausa detrás: Seguir viendo continúa donde estaba y Cerrar la cierra. El botón × la sigue cerrando al instante."],
   "The countdown tells the big story of the week":
-    ["La cuenta atrás cuenta la gran noticia de la semana",
-     "Cuando pasa algo grande en tu ranking, la Cuenta atrás ahora lo adelanta justo después de la apertura, sin desvelar ningún puesto: un artista que se queda con todos los puestos, con todo tu Top 5 o Top 10, o con más de la mitad del ranking; un Top 10 totalmente nuevo, o sin ninguna del Top 10 de la semana pasada; o una gran sacudida, cuando salen muchas canciones a la vez y es el mayor cambio en meses, o de la historia. Después de tu nº 1 vuelve la historia completa, con las canciones y sus puestos. Las semanas normales siguen igual."],
+    ["La cuenta regresiva cuenta la gran noticia de la semana",
+     "Cuando pasa algo grande en tu ranking, la Cuenta regresiva ahora lo adelanta justo después de la apertura, sin desvelar ningún puesto: un artista que se queda con todos los puestos, con todo tu Top 5 o Top 10, o con más de la mitad del ranking; un Top 10 totalmente nuevo, o sin ninguna del Top 10 de la semana pasada; o una gran sacudida, cuando salen muchas canciones a la vez y es el mayor cambio en meses, o de la historia. Después de tu nº 1 vuelve la historia completa, con las canciones y sus puestos. Las semanas normales siguen igual."],
   "Your weekly and monthly charts play as a countdown":
-    ["Tus rankings semanales y mensuales se reproducen como una cuenta atrás",
-     "Los rankings Semanal y Mensual tienen un nuevo botón dorado Cuenta atrás en la cabecera de Canciones (también en ⋮ → Acciones). Reproduce el ranking que estás viendo, también semanas y meses pasados, del último puesto al nº 1, con cada canción sonando mientras está en pantalla. Empieza con las reproducciones del periodo, luego las que salieron del ranking y los Aspirantes que llaman a la puerta (semanal), y cada puesto cuenta el recorrido de esa canción hasta ahora: dónde entró, su mejor puesto, semanas en el nº 1, reproducciones de más o de menos. Tras un redoble llega tu nº 1 y un resumen con la mayor subida, la mejor novedad, la mayor bajada y las canciones a seguir. El botón de ajustes de arriba elige cuántos puestos tienen pantalla propia (el resto de tu ranking pasa en una sola pantalla), tiempo Corto, Normal o Largo en cada puesto, y si mostrar Fuera del Ranking y Aspirantes."],
+    ["Tus rankings semanales y mensuales se reproducen como una cuenta regresiva",
+     "Los rankings Semanal y Mensual tienen un nuevo botón dorado Cuenta regresiva en la cabecera de Canciones (también en ⋮ → Acciones). Reproduce el ranking que estás viendo, también semanas y meses pasados, del último puesto al nº 1, con cada canción sonando mientras está en pantalla. Empieza con las reproducciones del periodo, luego las que salieron del ranking y los Aspirantes que llaman a la puerta (semanal), y cada puesto cuenta el recorrido de esa canción hasta ahora: dónde entró, su mejor puesto, semanas en el nº 1, reproducciones de más o de menos. Tras un redoble llega tu nº 1 y un resumen con la mayor subida, la mejor novedad, la mayor bajada y las canciones a seguir. El botón de ajustes de arriba elige cuántos puestos tienen pantalla propia (el resto de tu ranking pasa en una sola pantalla), tiempo Corto, Normal o Largo en cada puesto, y si mostrar Fuera del Ranking y Aspirantes."],
   "A single can count only its own song":
     ["Un sencillo puede contar solo su propia canción",
      "Nuevo interruptor en Ajustes → Lanzamientos → Conteo de álbumes: “Un sencillo cuenta solo su propia canción”. Como en Billboard, un sencillo cuenta entonces su canción principal y las versiones remix, acústicas, en vivo y aceleradas de esa canción. Las otras canciones que vienen en un sencillo, como un sencillo anterior, cuentan para su propio sencillo, o para el álbum o EP que las tiene. Viene encendido; puedes apagarlo ahí."],
   "The Charts Guide shows how the soundtrack slideshows work":
     ["La Guía de Charts muestra cómo funcionan las presentaciones de tu banda sonora",
-     "La lección Tu Banda Sonora de la Guía de Charts ahora explica las presentaciones paso a paso, con imágenes nuevas: reproducir la semana pasada o ayer (la semana se reproduce como una cuenta atrás hasta tu #1), los botones de velocidad y sonido, elegir y ordenar tus diapositivas en Compartir, ponerle nombre a tu banda sonora, crear un vídeo y compartirlo, añadir la música en Instagram, guardar cada diapositiva como su propio vídeo o imagen y mandar un enlace a tus amigos. Vienen con tres retos nuevos."],
+     "La lección Tu Banda Sonora de la Guía de Charts ahora explica las presentaciones paso a paso, con imágenes nuevas: reproducir la semana pasada o ayer (la semana se reproduce como una cuenta regresiva hasta tu #1), los botones de velocidad y sonido, elegir y ordenar tus diapositivas en Compartir, ponerle nombre a tu banda sonora, crear un vídeo y compartirlo, añadir la música en Instagram, guardar cada diapositiva como su propio vídeo o imagen y mandar un enlace a tus amigos. Vienen con tres retos nuevos."],
   "A new look for the Community Board":
     ["Un nuevo aspecto para el Foro de la comunidad",
      "El Foro es más fácil de usar. Un solo botón Nueva publicación arriba, las categorías en una fila de pestañas (deslízala de lado en el móvil) y Top / Nuevo / Activo, búsqueda y estado en una sola línea. Las publicaciones son tarjetas: quién publicó y cuándo, el título y luego una fila con voto, reacciones, respuestas y seguir. Las ideas y los errores muestran cuánto han avanzado. El tema de la semana está arriba, y un panel lateral tiene tus insignias, las publicaciones que sigues, las tuyas, la hoja de ruta y el hilo más nuevo del Dank 100. Ahora una publicación se abre en su propia página con Volver, y Nueva publicación se abre en una ventana donde cada tipo de publicación dice para qué sirve. Todo lo que tenías sigue ahí."],
@@ -305,7 +305,7 @@ window.DC_CHANGELOG_I18N['es'] = {
     ["Las reglas de las listas inteligentes son más fáciles de elegir, con Aspirantes y más",
      "Elegir una regla ya no es leer una lista larguísima. Toca una regla y elige entre grupos como Reproducciones, Listas y Cuándo escuchas, cada opción con una línea que explica lo que hace, o búscala. Las reglas de listas muestran los botones Diario, Semanal, Mensual y Anual en la propia regla. Reglas nuevas: en la lista ahora o la última vez, Nueva entrada, Reentrada, Fuera del Ranking y Aspirantes (estar ahora, tiempo pasado ahí, mejor puesto)."],
   "A countdown to the next Dank 100":
-    ["Una cuenta atrás para la próxima Dank 100",
+    ["Una cuenta regresiva para la próxima Dank 100",
      "La página de The Dank 100 ahora cuenta los días, horas, minutos y segundos que faltan para el próximo ranking. Pulsa Avísame y te avisaremos cuando esté lista: un aviso mientras dankcharts esté abierto, y una línea en tus Notificaciones si has iniciado sesión."],
   "Games has its own page":
     ["Los juegos tienen su propia página",
@@ -1562,7 +1562,7 @@ window.DC_CHANGELOG_I18N['es'] = {
 
   "The streak window opens on a Today tab that shows what to save":
     ["La ventana de rachas se abre en una pestaña Hoy que muestra qué salvar",
-     "La ventana de Rachas Diarias ahora se abre en Hoy: las rachas que aún necesitan una escucha antes de medianoche, con una cuenta atrás en vivo y una barra de cuántas ya mantuviste hoy. Una canción puede mantener varias rachas a la vez (la canción, su álbum y cada artista), así que la ventana muestra las menos canciones que las salvan todas y cuántas salva cada una. Reproducir todo, Cola, Guardar playlist y Copiar lista usan esa lista corta, y cada fila en riesgo tiene su propio botón de reproducir. Las rachas que mantienes pasan a \"Salvadas hoy\" con la ventana abierta, y \"Perdidas ayer\" está en la misma pestaña. Las pestañas ahora son Hoy, En racha, Récords y Calendario."],
+     "La ventana de Rachas Diarias ahora se abre en Hoy: las rachas que aún necesitan una escucha antes de medianoche, con una cuenta regresiva en vivo y una barra de cuántas ya mantuviste hoy. Una canción puede mantener varias rachas a la vez (la canción, su álbum y cada artista), así que la ventana muestra las menos canciones que las salvan todas y cuántas salva cada una. Reproducir todo, Cola, Guardar playlist y Copiar lista usan esa lista corta, y cada fila en riesgo tiene su propio botón de reproducir. Las rachas que mantienes pasan a \"Salvadas hoy\" con la ventana abierta, y \"Perdidas ayer\" está en la misma pestaña. Las pestañas ahora son Hoy, En racha, Récords y Calendario."],
 
   "Streak details stay with a song on air, and can be hidden":
     ["Los detalles de la racha se quedan con una canción sonando y se pueden ocultar",
@@ -1822,7 +1822,7 @@ window.DC_CHANGELOG_I18N['es'] = {
 
   'YouTube plays no longer claim to be scrobbled when they were not saved':
     ['Las reproducciones de YouTube ya no dicen que se hizo scrobble cuando no se guardaron',
-     'Si reproducías una canción en el reproductor de YouTube sin el scrobbling de Last.fm ni una hoja de Google conectados, el reproductor decía "Scrobbled" aunque la reproducción nunca llegaba a tus listas. Ahora te avisa de que no se guardó, con un enlace para conectar Last.fm, y el anillo de cuenta atrás solo aparece cuando la reproducción se puede guardar de verdad.'],
+     'Si reproducías una canción en el reproductor de YouTube sin el scrobbling de Last.fm ni una hoja de Google conectados, el reproductor decía "Scrobbled" aunque la reproducción nunca llegaba a tus listas. Ahora te avisa de que no se guardó, con un enlace para conectar Last.fm, y el anillo de cuenta regresiva solo aparece cuando la reproducción se puede guardar de verdad.'],
 
   'Your week start day follows you to every device':
     ['Tu día de inicio de semana te sigue en todos tus dispositivos',
@@ -3288,7 +3288,7 @@ window.DC_CHANGELOG_I18N['es'] = {
 
   'Stat numbers in a scoreboard face':
     ['Números de estadísticas en una fuente de marcador',
-     'Ni la fuente de títulos ni la monoespaciada iban bien con los números grandes, así que se dibujaron seis candidatas reales para compararlas y se eligió una condensada en negrita, más cercana a una cuenta atrás de listas.'],
+     'Ni la fuente de títulos ni la monoespaciada iban bien con los números grandes, así que se dibujaron seis candidatas reales para compararlas y se eligió una condensada en negrita, más cercana a una cuenta regresiva de listas.'],
 
   'Stat numbers in the data font':
     ['Números de estadísticas en la fuente de datos',
