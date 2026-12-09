@@ -3603,7 +3603,7 @@
     for (let j = P.i + 1; j < P.slides.length; j++) {
       const s = P.slides[j].song; if (!s) continue;
       const v = _prev.get(songK(s));
-      if (typeof v === 'string' && v !== 'queued' && songK(s) !== M.cur && M.n.dataset.k !== songK(s)) {
+      if (typeof v === 'string' && v !== 'queued' && !stale(v) && songK(s) !== M.cur && M.n.dataset.k !== songK(s)) {
         M.n.dataset.k = songK(s); M.n.src = v; M.n.load();
       }
       return;
@@ -3616,12 +3616,17 @@
   // backup is only looked up once the songs before it turned out to have no
   // working preview, so Apple's search isn't hit for songs that never play.
   const songsOf = sl => sl.song ? [sl.song, ...(sl.alts || [])] : [];
+  // Deezer preview links die 15 minutes after the search (dcPreviewExpired in
+  // app.js); the song currently playing is left alone, it already loaded
+  const stale = u => typeof dcPreviewExpired === 'function' && dcPreviewExpired(u, 20000);
   function musicWant() {
     const tryList = list => {
       for (const s of list) {
         const v = _prev.get(songK(s));
         if (v === undefined || v === 'queued') { musicLookup(s, true); return undefined; }   // this one first
         if (v instanceof Promise) return undefined;
+        // a Deezer link that ran out (15 min): look the song up again (2026-12-08)
+        if (v && stale(v)) { _prev.delete(songK(s)); _takes.delete(songK(s)); musicLookup(s, true); return undefined; }
         if (v) return { k: songK(s), url: v };
       }
       return null;
@@ -3632,7 +3637,7 @@
     // nothing of its own works: whatever an earlier screen played (no new lookups)
     for (let j = P.i - 1; j >= 0; j--) for (const s of songsOf(P.slides[j])) {
       const v = _prev.get(songK(s));
-      if (typeof v === 'string' && v !== 'queued') return { k: songK(s), url: v };
+      if (typeof v === 'string' && v !== 'queued' && !stale(v)) return { k: songK(s), url: v };
     }
     const t0 = P.D.topSongs[0];
     return tryList([[t0[0], t0[1], t0[3]]]);                // last resort: the #1; null = silence
@@ -3655,12 +3660,16 @@
   // phone won't play). Try the next take found for that song; none left → the
   // song counts as "no preview", so musicWant falls back to the song before it
   // instead of leaving the screen silent.
+  const _retried = new Set();   // songs already looked up again after every take failed
   function musicErr(e) { musicFail(e.target); }
   function musicFail(el) {
     const k = el.dataset.k;
     if (!k || !/^https?:/.test(el.src || '')) return;   // the silent unlock sound or a cleared player: nothing to fix
-    const rest = _takes.get(k) || [];
-    _prev.set(k, rest.shift() || null);
+    const rest = _takes.get(k) || [], next = rest.shift();
+    // none left: look the song up once more before calling it silent — its
+    // links may simply have run out (Deezer, 15 min) since an earlier lookup
+    if (!next && !_retried.has(k)) { _retried.add(k); _prev.delete(k); _takes.delete(k); }
+    else _prev.set(k, next || null);
     el.dataset.k = '';
     if (M.cur === k) M.cur = null;   // musicTick picks again on the next frame
   }

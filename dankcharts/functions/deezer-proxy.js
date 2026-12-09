@@ -7,12 +7,18 @@ export async function onRequest(context) {
   }
 
   const deezerUrl = 'https://api.deezer.com/' + deezerPath;
+  // How long an answer may be kept. Song preview links inside an answer stop
+  // working 15 minutes after Deezer hands them out (…mp3?hdnea=exp=…), so an
+  // answer that carries any is kept only 5 minutes (2026-12-08: an hour-old
+  // search gave a slideshow only dead links and the song never played).
+  // Everything else (pictures, ids) keeps the hour.
+  let maxAge = 3600;
   const reply = (body, status, contentType, cacheable) => new Response(body, {
     status,
     headers: {
       'Content-Type': contentType || 'application/json',
       'Access-Control-Allow-Origin': '*',
-      'Cache-Control': cacheable ? 'public, max-age=3600' : 'no-store',
+      'Cache-Control': cacheable ? 'public, max-age=' + maxAge : 'no-store',
     },
   });
 
@@ -25,7 +31,15 @@ export async function onRequest(context) {
   const cache = caches.default;
   const cacheKey = new Request(deezerUrl);
   const hit = await cache.match(cacheKey);
-  if (hit) return reply(await hit.arrayBuffer(), 200, hit.headers.get('Content-Type'), true);
+  if (hit) {
+    const buf = await hit.arrayBuffer();
+    // stored before the 5-minute rule: never hand out dead preview links
+    const ex = /hdnea=exp=(\d+)/.exec(new TextDecoder().decode(buf));
+    if (!ex || +ex[1] * 1000 > Date.now() + 120000) {
+      if (ex) maxAge = 300;
+      return reply(buf, 200, hit.headers.get('Content-Type'), true);
+    }
+  }
 
   const response = await fetch(deezerUrl);
   const body = await response.arrayBuffer();
@@ -34,8 +48,9 @@ export async function onRequest(context) {
   const ok = response.ok && !/^\s*\{\s*"error"/.test(head);
 
   if (ok) {
+    if (new TextDecoder().decode(body).includes('hdnea=exp=')) maxAge = 300;
     context.waitUntil(cache.put(cacheKey, new Response(body.slice(0), {
-      headers: { 'Content-Type': contentType || 'application/json', 'Cache-Control': 'public, max-age=3600' },
+      headers: { 'Content-Type': contentType || 'application/json', 'Cache-Control': 'public, max-age=' + maxAge },
     })));
   }
   return reply(body, response.status, contentType, ok);

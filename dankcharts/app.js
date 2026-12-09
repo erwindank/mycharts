@@ -7199,6 +7199,17 @@ async function deezerFetch(endpoint) {
         /"error"\s*:\s*\{[^}]*"code"\s*:\s*(4|700)\b/.test(body);
     } catch (e) { busy = true; }
     if (!busy) {
+      // Song preview links in the answer die 15 minutes after Deezer handed
+      // them out (hdnea=exp=<unix time>), but the proxy and the browser keep
+      // answers longer, so a cached search could carry only dead links: a
+      // Top 10 Show place then played the screen before's song (2026-12-08).
+      // Ask once more past both caches: an unknown extra parameter makes it a
+      // new address to every cache, and Deezer ignores it. The value changes
+      // every 5 minutes, so a still-cached fresh answer is shared meanwhile.
+      const ex = /hdnea=exp=(\d+)/.exec(body);
+      if (ex && +ex[1] * 1000 < Date.now() + 120000 && !/[?&]_fresh=/.test(endpoint)) {
+        return deezerFetch(endpoint + (endpoint.includes('?') ? '&' : '?') + '_fresh=' + Math.floor(Date.now() / 300000));
+      }
       return new Response(body, { status: r.status, headers: { 'Content-Type': 'application/json' } });
     }
     if (attempt >= DEEZER_RETRY_WAITS.length) {
@@ -62217,12 +62228,23 @@ async function _cerSearchTakes(term, artist, name, type, wantAlbum) {
    nothing at all from iTunes, while "Kesha JOYRIDE" finds the record. Dropping
    the qualifier, then the featured credits, gets the base recording of the right
    song, which the scorer ranks below an exact take but well above silence. */
+// true when a preview link carries an end time (Deezer's hdnea=exp=) that is
+// past or less than `margin` ms away. Apple's links have none and never expire.
+function dcPreviewExpired(url, margin = 60000) {
+  const m = /[?&~]hdnea=exp=(\d+)/.exec(url || '') || /[?&]exp=(\d+)/.exec(url || '');
+  return !!m && +m[1] * 1000 < Date.now() + margin;
+}
+
 async function _ceremonyPreviewTakes(item, type) {
   const artist = item.artist || '';
   const name   = type === 'album' ? (item.album || '') : type === 'artist' ? '' : (item.title || '');
   const albumName = type === 'artist' ? '' : (item.album || '');
   const key    = `${type}:${artist.toLowerCase()}|||${name.toLowerCase()}|||${albumName.toLowerCase()}`;
-  if (key in _ceremonyPreviewCache) return _ceremonyPreviewCache[key];
+  // Deezer preview links stop working 15 minutes after the search hands them
+  // out (…?hdnea=exp=<unix time>…). A cached list with a link past (or within a
+  // minute of) its end is searched again, or the song goes silent (2026-12-08:
+  // a Top 10 Show place played the screen before's song instead of its own).
+  if (key in _ceremonyPreviewCache && !_ceremonyPreviewCache[key].some(t => dcPreviewExpired(t.url))) return _ceremonyPreviewCache[key];
 
   const plain = _cerPlainTitle(name);
   // Lead artist only — a store often files "Tate McRae, Wreckno" under just the
