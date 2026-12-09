@@ -2546,6 +2546,23 @@
     }
     if (!list.length) return null;
     list.sort((a, b) => a.r - b.r); left.sort((a, b) => a.lastRank - b.lastRank);
+    // each song's album, the one it was played from most (2026-12-08: a place
+    // screen played a backup song). The preview lookup needs the album to fall
+    // back to the album's tracklist when a plain song search finds nothing.
+    try {
+      const want = new Map();
+      [...list, ...left].forEach(x => want.set((x.title + '|' + x.artist).toLowerCase(), new Map()));
+      for (const p of allPlays) {
+        if (!p.album || p.album === '—') continue;
+        const m = want.get((p.title + '|' + p.artist).toLowerCase());
+        if (m) m.set(p.album, (m.get(p.album) || 0) + 1);
+      }
+      [...list, ...left].forEach(x => {
+        const m = want.get((x.title + '|' + x.artist).toLowerCase());
+        let best = '', n = 0; if (m) for (const [a, c] of m) if (c > n) { best = a; n = c; }
+        x.album = best;
+      });
+    } catch (e) {}
 
     // the week's honours (#1 is left out of the climb: its own screen tells that)
     const climber = list.filter(x => typeof x.mv === 'number' && x.mv >= 2 && x.r > 1).sort((a, b) => b.mv - a.mv || a.r - b.r)[0] || null;
@@ -2597,7 +2614,7 @@
       // what the player reads: the music's fallback song and the covers to fetch
       // last place first: the player's last-resort song and its preload
       // (musicWant / loadStart read topSongs[0]) must never give #1 away
-      topSongs: list.slice().reverse().map(x => [x.title, x.artist, x.plays, '']), allSongs: list.map(x => ({ title: x.title, artist: x.artist, album: '' })),
+      topSongs: list.slice().reverse().map(x => [x.title, x.artist, x.plays, x.album || '']), allSongs: list.map(x => ({ title: x.title, artist: x.artist, album: x.album || '' })),
       film: { title: '' }, label: '',
     };
     return cdWords(D);
