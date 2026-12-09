@@ -35823,7 +35823,7 @@ body.sf-open { overflow: hidden; }
 .sf-link-stop { color: #ff8a8a; }
 .sf-link-note { margin: 0; color: #ffbb33; font-weight: 600; }
 /* A friend watching a shared link: no Share panel, no playlist buttons */
-.sf-story.sf-viewer [data-sf="share"], .sf-story.sf-viewer [data-sf="act"] { display: none; }
+.sf-story.sf-viewer [data-sf="share"], .sf-story.sf-viewer [data-sf="act"], .sf-story.sf-viewer [data-sf="cdopt"] { display: none; }
 /* the copy loading, or a link that no longer works */
 .sf-wait { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; color: #fff; background: #07090f; font-size: 1rem; }
 .sf-wait p { margin: 0; max-width: 32ch; }
@@ -35877,9 +35877,10 @@ body.sf-open { overflow: hidden; }
 .sf-pl-go { justify-self: stretch; padding: 12px 18px; font-size: 0.95rem; }
 .sf-pl-go:disabled { opacity: 0.5; cursor: default; }
 /* Chart countdown (story.js CHART COUNTDOWN, 2026-12-04): its options sheet
-   looks like the top-songs sheet above; the show has no Share panel or speed
+   looks like the top-songs sheet above; the show has no speed
    button (its own Short / Normal / Long sets the pace) */
-.sf-story.sf-cd [data-sf="share"], .sf-story.sf-cd [data-sf="rate"] { display: none; }
+/* Top N Show: no speed button (it has its own time per place); Share is on since 2026-12-08 */
+.sf-story.sf-cd [data-sf="rate"] { display: none; }
 .sf-cdo { position: absolute; inset: 0; z-index: 6; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(3, 4, 8, 0.55); }
 .sf-cdo[hidden] { display: none; }
 .sf-cdo .sf-pl-card { max-height: calc(100% - 24px); overflow-y: auto; }

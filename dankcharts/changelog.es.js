@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Share your Top 10 Show as a video or a link":
+    ["Comparte tu Presentación del Top 10 como video o enlace",
+     "La Presentación del Top 10 ahora tiene un botón Compartir, igual que tus bandas sonoras. Haz un video para Instagram o TikTok, guarda las pantallas como imágenes o clips cortos, o crea un enlace para que tus amigos vean la presentación completa con su música. Tu Top 10 y los grandes momentos ya están elegidos para el video; agrega o mueve las pantallas que quieras."],
   "The countdown is now the Top 10 Show, with a new intro":
     ["La cuenta regresiva ahora es la Presentación del Top 10, con una nueva intro",
      "La cuenta regresiva de los rankings semanal y mensual ahora se llama como tu ranking: El Top 10 Semanal (o del tamaño que tenga tu ranking), y su botón dice Presentación. Ahora empieza con su propia intro: barras de colores suben desde todos los bordes de la pantalla, vuelan al centro y forman el logo de dankcharts.fm, que luego rebota como un ecualizador. La pantalla de inicio también tiene más vida: tus reproducciones suben contando, un pequeño gráfico de barras muestra las últimas 8 semanas o meses, y las nuevas, las que vuelven y las que se fueron aparecen con sus propios colores."],

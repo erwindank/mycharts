@@ -2801,11 +2801,15 @@
 
   // The screens, last place to first. Options come from cdOpts (the ⚙ sheet).
   function cdBuildSlides(D) {
-    const o = cdOpts(), per = D.per, list = D.list, S = [];
+    // a shared link's copy carries its maker's options (linkMake), so friends see the same show
+    const o = D.opts || cdOpts(), per = D.per, list = D.list, S = [];
     const top = cdTopFor(o, per, list.length) || list.length, secs = o.spd;
     // a word for this period type: key_week / key_month
     const w = (k, v) => t(k + '_' + per, v);
-    const add = (id, name, dur, song, draw, x = {}) => S.push({ id, name, dur, song: song || null, quiet: !!x.quiet,
+    // best: in the Share panel's Suggested set: every screen but the short
+    // breaks and the places below the Top 10 (those still go in by hand)
+    const isBest = id => !/^brk/.test(id) && !(/^p\d+$/.test(id) && +id.slice(1) > 10);
+    const add = (id, name, dur, song, draw, x = {}) => S.push({ id, name, dur, song: song || null, quiet: !!x.quiet, best: isBest(id),
       draw: (g, tt) => { draw(g, tt); vignette(g); grain(g, tt); if (!x.bare) stamp(g); } });
     const songOf = x => x ? [x.title, x.artist, x.album || ''] : null;
     const kick = (g, s, a) => T(g, String(s).toUpperCase(), 90, 250, { size: 30, w: 600, f: F.m, c: 'rgba(255,255,255,.78)', a, ls: '5px', maxW: 900, lines: 1 });
@@ -2880,7 +2884,7 @@
       const a0 = Math.atan2(b.d[1], b.d[0]); let da = h.ang - a0; da = Math.atan2(Math.sin(da), Math.cos(da));
       return { x, y, ang: a0 + da * e, u, e };
     };
-    add('cd_intro', t('sf_n_intro'), 4.8, introSong, (g, tt) => {
+    add('intro', t('sf_n_intro'), 4.8, introSong, (g, tt) => {
       const T0 = RM ? 9 : tt;
       g.fillStyle = '#07090f'; g.fillRect(0, 0, W, H);
       // the glow behind the logo grows as the pieces land
@@ -3296,8 +3300,10 @@
   function cdLines(D, x) {
     const per = D.per, w = (k, v) => t(k + '_' + per, v), L = [];
     const when = k => per === 'week' ? dayMonth(ymd(k)) : cap(monthLong(cdDate('month', k).getMonth()));
-    if (x === D.topNew) L.push(w('cd_l_topnew'));
-    if (x === D.climber) L.push(w('cd_l_climber'));
+    // compared by key, not object: a shared link's copy (JSON) has new objects
+    const same = y => !!y && y.k === x.k;
+    if (same(D.topNew)) L.push(w('cd_l_topnew'));
+    if (same(D.climber)) L.push(w('cd_l_climber'));
     if (x.fromBu) L.push(w('cd_l_from_bu', { n: x.fromBu }));
     if (x.mv === 'new') L.push(w('cd_l_first', { n: fmt(x.plays) }));
     else if (x.mv === 're') L.push(t(x.gap === 1 ? 'cd_l_back_one_' + per : 'cd_l_back_' + per, { g: fmt(x.gap), d: x.debutRank, m: when(x.debutKey), p: x.prevPeak }));
@@ -3309,7 +3315,7 @@
         : x.peakKey === x.debutKey ? w('cd_l_run_slip', { d: x.debutRank, date: when(x.debutKey) })
         : w('cd_l_run_peak', { d: x.debutRank, date: when(x.debutKey), p: x.peak, pdate: when(x.peakKey) }));
       if (x.at1 && x.r > 1) L.push(t(x.at1 === 1 ? 'cd_l_former1_one_' + per : 'cd_l_former1_' + per, { n: fmt(x.at1) }));
-      if (x === D.longest && x.woc > 2) L.push(w('cd_l_longest', { n: fmt(x.woc) }));
+      if (same(D.longest) && x.woc > 2) L.push(w('cd_l_longest', { n: fmt(x.woc) }));
       else if (x.lowest) L.push(t('cd_l_lowest'));
       if (x.mv === 0) L.push(w('cd_l_same', { n: fmt(x.woc) }));
     }
@@ -4125,10 +4131,11 @@
     P = { D, slides: (D.cd ? cdBuildSlides : sfBuildSlides)(D), i: 0, t: 0, playing: true, hold: false, last: 0, raf: 0, lastFocus: document.activeElement,
           lite: coarse(), q: 1, ms: 0, n: 0, viewer: !!viewer };
     ov.classList.toggle('sf-viewer', !!viewer);
-    // the chart countdown: its options button; no Share or speed button (CSS .sf-cd)
+    // the chart countdown: its options button (not for a friend's link); no speed
+    // button (CSS .sf-cd). Share is on since 2026-12-08 (the user's ask)
     ov.classList.toggle('sf-cd', !!D.cd);
     const cdb = ov.querySelector('[data-sf="cdopt"]');
-    cdb.hidden = !D.cd; cdb.innerHTML = ICO.opts; cdb.setAttribute('aria-label', t('cd_opt_title'));
+    cdb.hidden = !D.cd || !!viewer; cdb.innerHTML = ICO.opts; cdb.setAttribute('aria-label', t('cd_opt_title'));
     const cdo = ov.querySelector('.sf-cdo'); if (cdo) cdo.hidden = true;
     ov.querySelector('.sf-end')?.remove();
     ov.querySelector('[data-sf="close"]').innerHTML = ICO.close;
@@ -4216,7 +4223,7 @@
     if (!P) return;
     // a shared copy: no plays to rebuild from, but its facts (D.raw) give the words again
     if (P.viewer) {
-      const i = P.i; sfWords(P.D); P.slides = sfBuildSlides(P.D); P.i = Math.min(i, P.slides.length - 1); sync(); syncPaused();
+      const i = P.i, cd = P.D.cd; (cd ? cdWords : sfWords)(P.D); P.slides = (cd ? cdBuildSlides : sfBuildSlides)(P.D); P.i = Math.min(i, P.slides.length - 1); sync(); syncPaused();
       document.title = `${P.D.film.title} · ${P.D.label} · dankcharts.fm`;
       if (document.querySelector('#sfStory .sf-end')) sfViewerEnd();   // the end screen shows the name too
       return;
@@ -4251,7 +4258,7 @@
     g.fillStyle = rg; g.fillRect(0, 0, W, H);
     drawLogo(g, 540 - 0.672 * 300 / 2, 600, 300, tt, { eq: RM ? 0 : 1 });
     drawWordmark(g, 540, 1080, 96, ap(tt, 0.1));
-    T(g, t('sf_end_line'), 540, 1220, { size: 50, w: 500, f: F.s, align: 'center', a: ap(tt, 0.3), c: 'rgba(255,255,255,.8)', maxW: 900 });
+    T(g, t(P && P.D && P.D.cd ? 'cd_end_line' : 'sf_end_line'), 540, 1220, { size: 50, w: 500, f: F.s, align: 'center', a: ap(tt, 0.3), c: 'rgba(255,255,255,.8)', maxW: 900 });
     // the year so far: the full version comes in January
     if (P && P.D && P.D.soFar) T(g, sfSoFarLine(P.D).toUpperCase(), 540, 1330, { size: 30, w: 600, f: F.m, ls: '5px', align: 'center', a: ap(tt, 0.45), c: '#ffbb33', maxW: 960, lines: 1 });
     grain(g, tt);
@@ -4269,8 +4276,9 @@
     if (S.clipFiles) { S.clipFiles = null; const cb = document.querySelector('#sfStory [data-sh="clips"]'); if (cb) cb.textContent = t('sf_save_vids'); }
     try { localStorage.setItem(pickKeyLS(), JSON.stringify(S.picks)); localStorage.setItem('dc_sf_speed', S.speed); } catch (e) {} }
   const slideById = id => P.slides.find(s => s.id === id);
-  const secOf = id => PER[S.speed] * (id === 'credits' ? CREDITS_X : 1);
-  const totalLen = () => INTRO_S + S.picks.reduce((a, id) => a + secOf(id), 0) + END_S;
+  // the Top N Show: #1 gets twice as long, the wrap-up (a list) as long as the credits
+  const secOf = id => PER[S.speed] * (id === 'credits' || (P && P.D.cd && id === 'wrap') ? CREDITS_X : P && P.D.cd && id === 'no1' ? 2 : 1);
+  const totalLen = () => (P && P.D.cd ? 3.2 : INTRO_S) + S.picks.reduce((a, id) => a + secOf(id), 0) + END_S;
   // long videos get a lower bitrate so a 3-minute file stays around 70 MB
   // (slides are mostly still pictures, and Instagram re-encodes anyway)
   const vidRate = () => S.clipRate ? S.clipRate : totalLen() > STORY_S ? Math.max(3e6, 8e6 * STORY_S / totalLen()) : 8e6;
@@ -4448,22 +4456,24 @@
     loadPicks();
     S.file = null; S.slideFile = null; S.imgFiles = null; S.clipFile = null; S.clipFiles = null;
     const p = panel(), D = P.D, cur = P.slides[P.i];
-    const song = D.topSongs[0];
+    // the music to add: the Top N Show's opening song (never #1: no spoilers)
+    const song = D.cd ? (P.slides[0].song || D.topSongs[0]) : D.topSongs[0];
     p.innerHTML = `
       <div class="sf-sh-in">
         <div class="sf-sh-head">
-          <h2 class="sf-sh-title">${esc(t('sf_share_title'))}</h2>
+          <h2 class="sf-sh-title">${esc(t(D.cd ? 'cd_share_title' : 'sf_share_title'))}</h2>
           <button type="button" class="sf-ib" data-sh="close" aria-label="${esc(t('set_close'))}">${ICO.close}</button>
         </div>
-        <p class="sf-sh-hint">${esc(t('sf_share_hint'))}</p>
-        <div class="sf-sh-title-row">
+        <p class="sf-sh-hint">${esc(t(D.cd ? 'cd_share_hint' : 'sf_share_hint'))}</p>
+        <!-- name choices: soundtracks only (the Top N Show has its own fixed name) -->
+        ${D.cd ? '' : `<div class="sf-sh-title-row">
           <span class="sf-sh-lbl">${esc(t('sf_title_label'))}</span>
           <div class="sf-chips" role="group" aria-label="${esc(t('sf_title_label'))}">
             ${D.titles.map(x => `<button type="button" class="sf-chip" data-sh="title" data-k="${x.k}">${esc(x.text)}</button>`).join('')}
             <button type="button" class="sf-chip" data-sh="title" data-k="custom">${esc(t('sf_title_own'))}</button>
           </div>
           <input type="text" class="sf-title-in" maxlength="60" placeholder="${esc(t('sf_title_own_ph'))}" value="${esc(D.titleCustom)}" aria-label="${esc(t('sf_title_own'))}" hidden>
-        </div>
+        </div>`}
         <!-- Send it to friends (2026-12-02): a link that plays this slideshow,
              with its music, for anyone (linkRender / linkMake) -->
         <section class="sf-link">
@@ -4554,8 +4564,10 @@
     p.querySelector('[data-sh="close"]').focus();
     drawThumbs(); syncLen(); syncTitle(); linkRender();
     const tin = p.querySelector('.sf-title-in');
-    tin.addEventListener('input', () => setTitle('custom', tin.value));
-    tin.addEventListener('keydown', e => e.stopPropagation());   // typing never moves the story
+    if (tin) {
+      tin.addEventListener('input', () => setTitle('custom', tin.value));
+      tin.addEventListener('keydown', e => e.stopPropagation());   // typing never moves the story
+    }
     prepSlide(cur);
     // redraw the thumbnails as the pictures come in
     let tries = 0; const iv = setInterval(() => { tries++; if (!P || p.hidden || tries > 20) { clearInterval(iv); return; } drawThumbs(); if (!_busy && !_queue.length) clearInterval(iv); }, 800);
@@ -4682,7 +4694,7 @@
       const url = linkUrl(linkId()), done = () => { b.textContent = t('sf_copied'); setTimeout(() => { b.textContent = t('sf_copy'); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => {});
     }
-    else if (k === 'linkshare') navigator.share({ title: P.D.film.title, text: t('sf_link_share_text'), url: linkUrl(linkId()) }).catch(() => {});
+    else if (k === 'linkshare') navigator.share({ title: P.D.film.title, text: P.D.cd ? t('cd_link_share_text_' + P.D.per, { n: fmt(P.D.size || P.D.list.length) }) : t('sf_link_share_text'), url: linkUrl(linkId()) }).catch(() => {});
     else if (k === 'linkstop') linkStop();
     else if (k === 'cliplen') {
       if (S.job && S.job.clipBtn) return;   // not while clips are being made
@@ -4754,6 +4766,9 @@
       // allSongs (every song of the period) only feeds the music picks and the
       // playlist button, which a friend doesn't get: the top 500 is plenty
       D.allSongs = (D.allSongs || []).slice(0, 500);
+      // the Top N Show: its options (how many places, time per place, the
+      // extra screens) go with it, so friends see the show as it was made
+      if (D.cd) D.opts = cdOpts();
       let data = JSON.stringify(D);
       if (data.length > 850000) { D.allSongs = D.allSongs.slice(0, 100); data = JSON.stringify(D); }
       id = await dcShareSoundtrack(linkId() || null, { v: 1, data, lang: loc(), title: (D.film && D.film.title) || '', label: D.label || '', name: D.name || '' });
@@ -4795,7 +4810,7 @@
       return;
     }
     w.remove();
-    sfWords(D);   // the friend's language, not the maker's
+    (D.cd ? cdWords : sfWords)(D);   // the friend's language, not the maker's (the Top N Show has its own words)
     document.title = `${D.film.title} · ${D.label} · dankcharts.fm`;
     sfStart(D, true);
   }
@@ -4811,7 +4826,7 @@
         <h2>${esc(D.film.title)}</h2>
         ${D.name ? `<p class="sf-end-by">${esc(t('sf_view_by', { n: D.name }))}</p>` : ''}
         <button type="button" class="sf-btn sf-btn-main" data-end="again">${esc(t('sf_view_again'))}</button>
-        <a class="sf-btn" href="${esc(location.pathname)}">${esc(t('sf_view_own'))}</a>
+        <a class="sf-btn" href="${esc(location.pathname)}">${esc(t(D.cd ? 'cd_view_own' : 'sf_view_own'))}</a>
       </div>`;
     end.querySelector('[data-end="again"]').addEventListener('click', () => {
       end.remove();
@@ -4896,7 +4911,8 @@
 
   // ── the video ──
   function sequence() {
-    const seq = [{ s: P.slides[0], d: INTRO_S, k: 1.25 }];
+    // the Top N Show's intro (bars → logo) runs 4.8 s: a bit longer, a bit faster, so it finishes
+    const seq = [P.D.cd ? { s: P.slides[0], d: 3.2, k: 1.5 } : { s: P.slides[0], d: INTRO_S, k: 1.25 }];
     S.picks.forEach(id => {
       const s = slideById(id); if (!s) return;
       const d = secOf(id);

@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 576;
+const DC_CL_I18N_V = 577;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -523,6 +523,9 @@ const DC_CL_HIGHLIGHTS = [
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
 
+  { d: '2026-12-08', t: 'feature', a: 'charts',
+    title: "Share your Top 10 Show as a video or a link",
+    detail: "The Top 10 Show now has a Share button, just like your soundtracks. Make a video for Instagram or TikTok, save the screens as pictures or short clips, or make a link friends can open to watch the whole show with its music. Your Top 10 and the big moments are picked for the video already; add or move any screen you like." },
   { d: '2026-12-08', t: 'change', a: 'charts',
     title: "The countdown is now the Top 10 Show, with a new intro",
     detail: "The Weekly and Monthly chart countdown is now called after your chart: The Weekly Top 10 (or whatever size your chart is), and its button reads Top 10 Show. It now opens with its own intro, where colourful bars rise from every edge of the screen, fly in and build the dankcharts.fm logo, which then bounces like an equalizer. The opening screen got livelier too: your plays count up, a small bar chart shows the last 8 weeks or months, and the new, back and dropped-off numbers pop in in their own colours." },
