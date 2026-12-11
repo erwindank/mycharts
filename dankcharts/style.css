@@ -1432,6 +1432,9 @@
       z-index: -1;
       background: linear-gradient(180deg, color-mix(in srgb, var(--bg2) 25%, transparent) 0%, color-mix(in srgb, var(--bg2) 70%, transparent) 55%, var(--bg2) 100%);
     }
+    /* inner wrapper: invisible on phones; on wide screens it is the part that
+       scrolls, so the blurred backdrop and fade above stay put behind it */
+    .dp-hero-in { display: contents; }
     .dp-head { display: flex; align-items: flex-end; gap: var(--sp-5); }
     .dp-head .modal-thumb-wrap { flex-shrink: 0; }
     .dp-head .modal-thumb-wrap .thumb,
@@ -4086,19 +4089,28 @@
         top: 0;
         height: calc(var(--dp-h) - 2px);
         box-sizing: border-box;
+        padding: 0;
+        /* the panel itself no longer scrolls — when it did, the backdrop and
+           fade (sized to the visible box) scrolled away with the content and
+           left a hard cut halfway down on long album/song/artist panels */
+        overflow: hidden;
+        border-right: 1px solid color-mix(in srgb, var(--dp-ac) 14%, var(--border));
+      }
+      .dp-overlay:not(.dp-lite) .dp-hero-in {
         display: flex;
         flex-direction: column;
+        height: 100%;
+        box-sizing: border-box;
         padding: var(--sp-6);
         overflow: hidden auto;
         scrollbar-width: none;
-        border-right: 1px solid color-mix(in srgb, var(--dp-ac) 14%, var(--border));
       }
       /* Centred with auto margins, not justify-content: center — that pushed
          the top of a long title (cover, kicker) above the scroll start where
          it couldn't be reached. Auto margins centre short content and fall
          back to top-aligned + scrollable when it's taller than the panel. */
-      .dp-overlay:not(.dp-lite) .dp-hero > .dp-head { margin-top: auto; }
-      .dp-overlay:not(.dp-lite) .dp-hero > .dp-actions { margin-bottom: auto; }
+      .dp-overlay:not(.dp-lite) .dp-hero-in > .dp-head { margin-top: auto; }
+      .dp-overlay:not(.dp-lite) .dp-hero-in > .dp-actions { margin-bottom: auto; }
       .dp-overlay:not(.dp-lite) .dp-titles::before {
         content: attr(data-kicker);
         display: block;
