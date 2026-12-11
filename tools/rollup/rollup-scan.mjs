@@ -38,7 +38,10 @@ export const OWN_PLAYS = {
   'app.js:_ruBuild': 'the helper itself: works out which releases each play also counts for',
   'app.js:deluxeSuggestMain': 'finds which album a release looks like a deluxe of, from the songs each release really has',
   'app.js:_dxMainsByCredit': 'Find my deluxes album picker: orders the artist albums by their own plays, a menu order, not a count anyone reads',
-  'app.js:dxRenameSave': 'Fix the name: picks the plays carrying one raw album name to rename them, not a count',
+  // Top N Show (2026-12-08): ranks/plays come from _crFull, which follows the
+  // helper; this only finds the album name for each song's audio preview
+  'story.js:cdBuildData': 'Top N Show: picks the album each song was played from most, only to look up its audio preview; chart numbers come from the charts',
+  'app.js:dxRenameSave':'Fix the name: picks the plays carrying one raw album name to rename them, not a count',
   'app.js:dxFindCandidates': 'Find my deluxes: the same song test as deluxeSuggestMain for every release at once, from the songs each release really has',
   'app.js:_dxIndex': 'the deluxe move ("Only its new songs"): needs the real songs of the main album before anything is renamed',
   'app.js:_soIndex': 'switch 14 "a single counts only its own song": decides where a single\'s other songs move from the songs each release really has, before keys are built',
