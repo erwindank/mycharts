@@ -27,7 +27,7 @@
   <!-- html2canvas, SheetJS (xlsx) and JSZip are intentionally NOT loaded here — they
        total ~1.2 MB and are only needed for image exports and Excel/ZIP imports.
        app.js pulls them from the CDN on first use (see ensureLazyLib). -->
-  <link rel="stylesheet" href="style.css?v=1211">
+  <link rel="stylesheet" href="style.css?v=1212">
   <!-- The Charts Guide's lessons (guide.js, GUIDE-PLAN.md) -->
   <link rel="stylesheet" href="guide.css?v=8">
   <!-- All scripts are deferred so the page paints without waiting on them.
@@ -5125,7 +5125,7 @@
        the whole start. app.js reads this tag's content and loads the file once
        the page has finished loading, or straight away when What's New opens
        (dcClEnsureData). Bump ?v= here exactly as before. -->
-  <meta id="dcChangelogSrc" name="dc-changelog-src" content="changelog.js?v=673">
+  <meta id="dcChangelogSrc" name="dc-changelog-src" content="changelog.js?v=674">
   <!-- Community board tab (suggestions / bugs / discussion). Loaded before
        app.js so window.dcBoard exists when app.js opens a #t=board/<id> link. -->
   <!-- Glow kit: the drawn, glowing icons for titles, Records headings, Guide cards and stat tiles -->
@@ -5139,7 +5139,7 @@
        app.js so dcIco() is there when app.js draws a window -->
   <script defer src="popups.js?v=14"></script>
   <script defer src="ru-studio.js?v=5"></script>
-  <script defer src="app.js?v=943"></script>
+  <script defer src="app.js?v=944"></script>
   <!-- Play your soundtrack: the Your Soundtrack story as a film (2026-11-30) -->
   <script defer src="story.js?v=86"></script>
   <!-- Song Chart tab in the artist / album windows; must load BEFORE panel.js (it wraps the open functions first) -->
@@ -5154,7 +5154,7 @@
   <!-- Automatic chart playlists: a finished period's chart → a playlist (SCHEDULED-PLAYLISTS-PLAN.md); reads app.js + daily.js -->
   <script defer src="autoplaylists.js?v=5"></script>
   <!-- Smart playlists: playlists built from saved rules (SMART-PLAYLISTS-PLAN.md); reads app.js -->
-  <script defer src="smartplaylists.js?v=37"></script>
+  <script defer src="smartplaylists.js?v=38"></script>
   <!-- Listening Scores: automatic scores from how you listen (AUTO-SCORE-PLAN.md) -->
   <script defer src="autoscore.js?v=14"></script>
   <!-- Rating fun (RATING-FUN-PLAN.md, 2026-11-19): Rate Rush, goals, badges, history… -->

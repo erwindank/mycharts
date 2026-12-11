@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Your playlists come first on phones":
+    ["Tus listas aparecen primero en el celular",
+     "En el celular, Listas de reproducción abría con tres tarjetas grandes para crear una lista nueva, y había que bajar para llegar a las tuyas. Ahora son una fila de botones pequeños: Guarda tu cola, Lista vacía y Lista inteligente. Toca uno para abrir solo esa tarjeta, y tócalo otra vez para cerrarla."],
   "Greatest hits albums count only their own plays again":
     ["Los álbumes de grandes éxitos vuelven a contar solo sus propias reproducciones",
      "Con Los álbumes comparten entre sí en Todos los álbumes, un álbum de grandes éxitos se quedaba con cada reproducción de sus canciones en los álbumes de estudio del artista, incluso de años antes de salir, y les pasaba las suyas. Ahora los grandes éxitos quedan fuera de ese reparto, como los cuenta Billboard: solo lo que escuchaste de ellos, más los sencillos desde su fecha de lanzamiento."],

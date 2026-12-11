@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Your playlists come first on phones":
+    ["As tuas playlists aparecem primeiro no telemóvel",
+     "No telemóvel, Playlists abria com três cartões grandes para criar uma playlist nova, e tinhas de deslizar para chegar às tuas. Agora são uma fila de botões pequenos: Guarda a tua fila, Playlist vazia e Playlist inteligente. Toca num para abrir só esse cartão, e toca outra vez para o fechar."],
   "Greatest hits albums count only their own plays again":
     ["Coletâneas de êxitos voltam a contar só as suas próprias reproduções",
      "Com Os álbuns partilham entre si em Todos os álbuns, uma coletânea de êxitos ficava com cada reprodução das suas músicas nos álbuns de estúdio do artista, até de anos antes de sair, e passava-lhes as suas. Agora as coletâneas de êxitos ficam fora dessa partilha, como a Billboard as conta: só o que ouviste delas, mais os singles a partir da data de lançamento."],

@@ -2792,7 +2792,9 @@ function _spBSaveAs(name, def) {
 
 // The library grid's "New smart playlist" card, next to "Save your queue"
 function spNewCardHtml() {
-  return `<div class="plx-new plx-new-smart">` +
+  // is-open: opened from the phone button row (app.js dcPlMakeToggle)
+  const open = typeof dcPlMakeCls === 'function' ? dcPlMakeCls('smart') : '';
+  return `<div class="plx-new plx-new-smart${open}">` +
     `<div class="plx-new-ico" aria-hidden="true">✨</div>` +
     `<div class="plx-new-title">${esc(t('sp_b_card_title'))}</div>` +
     `<div class="plx-new-sub">${esc(t(spSignedIn() ? 'sp_b_card_sub' : 'sp_signin_card'))}</div>` +

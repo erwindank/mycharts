@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 578;
+const DC_CL_I18N_V = 579;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -523,6 +523,9 @@ const DC_CL_HIGHLIGHTS = [
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
 
+  { d: '2026-12-11', t: 'change', a: 'player',
+    title: "Your playlists come first on phones",
+    detail: "On a phone, Playlists opened with three big cards for making a new playlist, so you had to scroll to reach your own. They're now one small row of buttons: Save your queue, Empty playlist and Smart playlist. Tap one to open just that card, and tap it again to close it." },
   { d: '2026-12-11', t: 'fix', a: 'charts',
     title: "Greatest hits albums count only their own plays again",
     detail: "With Albums share with each other set to All albums, a greatest hits album took every play of its songs from the artist's studio albums, even from years before it came out, and passed its own plays on to them. Greatest hits now stay out of that sharing, the way Billboard counts them: only what you played from them, plus singles from their release date on." },

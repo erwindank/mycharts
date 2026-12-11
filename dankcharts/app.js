@@ -46411,6 +46411,29 @@ function _dcPlTopArtists(tracks) {
   return [...c.entries()].sort((x, y) => y[1] - x[1]).map(e => e[0]);
 }
 
+// Which "make a playlist" card is open in the phone button row
+// ('queue' | 'empty' | 'smart' | null). Only phones use it: wider screens
+// always show all three cards.
+let _dcPlMakeOpen = null;
+
+// ' is-open' for the card that's open in the phone button row
+function dcPlMakeCls(kind) {
+  return _dcPlMakeOpen === kind ? ' is-open' : '';
+}
+
+// A button in the phone row: opens its card (closing any other), or closes
+// it again on a second tap. Typing cards get the cursor in their name box.
+function dcPlMakeToggle(kind) {
+  _dcPlMakeOpen = _dcPlMakeOpen === kind ? null : kind;
+  dcRenderPlaylistsView();
+  if (!_dcPlMakeOpen) return;
+  const card = document.querySelector('#dcPlMain .plx-new.is-open');
+  if (!card) return;
+  const box = card.querySelector('input');
+  if (box) box.focus({ preventScroll: true });
+  card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 function dcPlSetSort(s) {
   if (!DC_PL_SORTS.includes(s) || s === _dcPlSort) return;
   _dcPlSort = s;
@@ -46499,10 +46522,27 @@ function _dcPlLibraryHtml() {
       `</div></div></div>`;
   }
 
+  // Phones: the three "make a playlist" cards fold into one small row of
+  // buttons, so the playlists themselves are the first thing you see.
+  // Tapping a button opens just that card (dcPlMakeToggle). Wider screens
+  // hide this row and keep the cards as they were. With no playlists yet the
+  // cards stay open, since making one is the only thing to do.
+  const fold = names.length > 0;
+  if (fold) {
+    const chip = (kind, ico, label) =>
+      `<button type="button" class="plx-make-chip" aria-pressed="${_dcPlMakeOpen === kind}" onclick="dcPlMakeToggle('${kind}')">` +
+      `<span class="plx-make-ico" aria-hidden="true">${ico}</span><span>${esc(label)}</span></button>`;
+    html += `<div class="plx-make" role="group">` +
+      chip('queue', _DC_PL_SVG.queue, t('pl_x_new_title')) +
+      chip('empty', _DC_PL_SVG.save, t('pl_new_empty_title')) +
+      (typeof spNewCardHtml === 'function' ? chip('smart', '✨', t('sp_b_card_title')) : '') +
+      `</div>`;
+  }
+
   // The grid: the "save the queue" card first, then one card per playlist
   const queueN = (_ytCurrentTrack && _ytCurrentTrack.title ? 1 : 0) + _ytQueue.length;
-  html += `<div class="plx-grid">` +
-    `<div class="plx-new">` +
+  html += `<div class="plx-grid${fold ? ' plx-grid-fold' : ''}">` +
+    `<div class="plx-new${dcPlMakeCls('queue')}">` +
     `<div class="plx-new-ico" aria-hidden="true">${_DC_PL_SVG.save}</div>` +
     `<div class="plx-new-title">${esc(t('pl_x_new_title'))}</div>` +
     `<div class="plx-new-sub">${esc(queueN ? t('pl_x_new_sub', { songs: tCount('songs', queueN) }) : t('pl_view_nothing_playing'))}</div>` +
@@ -46515,7 +46555,7 @@ function _dcPlLibraryHtml() {
     `</div>` +
     // An empty playlist to fill by hand: search the library or take an idea
     // (dcPlCreateEmpty, asked for 2026-11-18)
-    `<div class="plx-new plx-new-empty">` +
+    `<div class="plx-new plx-new-empty${dcPlMakeCls('empty')}">` +
     `<div class="plx-new-ico" aria-hidden="true">${_DC_PL_SVG.save}</div>` +
     `<div class="plx-new-title">${esc(t('pl_new_empty_title'))}</div>` +
     `<div class="plx-new-sub">${esc(t('pl_new_empty_sub'))}</div>` +

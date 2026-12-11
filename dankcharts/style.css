@@ -49851,7 +49851,61 @@ html.lsx-open { overflow: hidden; }
   .plx-sort > button { flex: 1 1 0; }
   .plx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-2); }
   .plx-new { grid-column: 1 / -1; }
+  /* The "make a playlist" cards fold into the button row above the grid;
+     only the one picked there shows (app.js dcPlMakeToggle) */
+  .plx-grid-fold > .plx-new:not(.is-open) { display: none; }
+  .plx-grid-fold > .plx-new.is-open { padding: var(--sp-3); }
+  .plx-grid-fold > .plx-new.is-open .plx-new-ico,
+  .plx-grid-fold > .plx-new.is-open .plx-new-title { display: none; }
 }
+
+/* ── Phone button row: Save your queue / Empty playlist / Smart playlist ──
+   Hidden on wider screens, where the three cards show in the grid */
+.plx-make {
+  display: flex;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+@media (min-width: 641px) { .plx-make { display: none; } }
+.plx-make-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--sp-2) 4px;
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  color: var(--text2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.plx-make-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 14px;
+}
+.plx-make-ico svg { width: 15px; height: 15px; }
+/* the open one is solid, so it reads as "this card is showing below" */
+.plx-make-chip[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
+}
+.plx-make-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 560px) {
   /* the old rule puts the buttons on their own line under the song */
   .dc-pl-track.plx-track { grid-template-columns: 26px 42px minmax(0, 1fr); row-gap: 4px; }
