@@ -2958,10 +2958,13 @@
     .dp-body .ls-read-song:hover { text-decoration: underline; text-underline-offset: 3px; }
 
     /* Milestones: a timeline down the left, newest milestone lit */
-    .dp-body .ls-miles { position: relative; display: flex; flex-direction: column; }
+    /* One shared grid for every row (rows use subgrid), so the label column is as wide
+       as the longest label — Spanish "Primera escucha" / "Escucha n.º 100" used to
+       spill out of a fixed 96px column into the day/time next to it. */
+    .dp-body .ls-miles { position: relative; display: grid; grid-template-columns: 24px max-content minmax(0, 1fr) auto; column-gap: var(--sp-3); }
     .dp-body .ls-miles::before { content: ''; position: absolute; left: 11px; top: 14px; bottom: 14px; width: 2px; background: color-mix(in srgb, var(--dp-ac) 25%, var(--border)); border-radius: 2px; }
     .dp-body .ls-ms {
-      position: relative; display: grid; grid-template-columns: 24px 96px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+      position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; gap: var(--sp-3);
       padding: 8px var(--sp-2) 8px 0;
       font: inherit; text-align: left; color: var(--text); background: none; border: 0; border-radius: var(--r-md); cursor: pointer;
       animation: lsRise 0.4s var(--ease) both; animation-delay: calc(var(--i) * 40ms);
@@ -3002,6 +3005,8 @@
       .dp-body .ls-charts { grid-template-columns: 1fr; }
       .dp-body .ls-bars { height: 90px; }
       .dp-body .ls-bars { gap: 2px; }
+      /* phones: rows stack label over song, so drop the shared desktop grid */
+      .dp-body .ls-miles { display: flex; flex-direction: column; }
       .dp-body .ls-ms { grid-template-columns: 24px minmax(0, 1fr) auto; }
       .dp-body .ls-ms-n { grid-column: 2; grid-row: 1; }
       .dp-body .ls-ms-song { grid-column: 2 / -1; grid-row: 2; }
