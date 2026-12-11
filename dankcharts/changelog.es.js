@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Greatest hits albums count only their own plays again":
+    ["Los álbumes de grandes éxitos vuelven a contar solo sus propias reproducciones",
+     "Con Los álbumes comparten entre sí en Todos los álbumes, un álbum de grandes éxitos se quedaba con cada reproducción de sus canciones en los álbumes de estudio del artista, incluso de años antes de salir, y les pasaba las suyas. Ahora los grandes éxitos quedan fuera de ese reparto, como los cuenta Billboard: solo lo que escuchaste de ellos, más los sencillos desde su fecha de lanzamiento."],
   "Share your Top 10 Show as a video or a link":
     ["Comparte tu Presentación del Top 10 como video o enlace",
      "La Presentación del Top 10 ahora tiene un botón Compartir, igual que tus bandas sonoras. Haz un video para Instagram o TikTok, guarda las pantallas como imágenes o clips cortos, o crea un enlace para que tus amigos vean la presentación completa con su música. Tu Top 10 y los grandes momentos ya están elegidos para el video; agrega o mueve las pantallas que quieras."],

@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Greatest hits albums count only their own plays again":
+    ["Coletâneas de êxitos voltam a contar só as suas próprias reproduções",
+     "Com Os álbuns partilham entre si em Todos os álbuns, uma coletânea de êxitos ficava com cada reprodução das suas músicas nos álbuns de estúdio do artista, até de anos antes de sair, e passava-lhes as suas. Agora as coletâneas de êxitos ficam fora dessa partilha, como a Billboard as conta: só o que ouviste delas, mais os singles a partir da data de lançamento."],
   "Share your Top 10 Show as a video or a link":
     ["Partilha a tua Apresentação do Top 10 como vídeo ou link",
      "A Apresentação do Top 10 tem agora um botão Partilhar, tal como as tuas bandas sonoras. Faz um vídeo para o Instagram ou TikTok, guarda os ecrãs como imagens ou clipes curtos, ou cria um link para os teus amigos verem a apresentação inteira com a música. O teu Top 10 e os grandes momentos já estão escolhidos para o vídeo; adiciona ou move os ecrãs que quiseres."],

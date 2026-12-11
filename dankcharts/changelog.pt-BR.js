@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Greatest hits albums count only their own plays again":
+    ["Coletâneas de sucessos voltam a contar só os próprios plays",
+     "Com Os álbuns dividem entre si em Todos os álbuns, uma coletânea de sucessos pegava cada play das músicas dela nos álbuns de estúdio do artista, até de anos antes de sair, e passava os próprios plays para eles. Agora as coletâneas de sucessos ficam fora dessa divisão, como a Billboard conta: só o que você ouviu delas, mais os singles a partir da data de lançamento."],
   "Share your Top 10 Show as a video or a link":
     ["Compartilhe sua Apresentação do Top 10 como vídeo ou link",
      "A Apresentação do Top 10 agora tem um botão Compartilhar, igual às suas trilhas sonoras. Faça um vídeo para o Instagram ou TikTok, salve as telas como imagens ou clipes curtos, ou crie um link para seus amigos assistirem à apresentação inteira com a música. Seu Top 10 e os grandes momentos já estão escolhidos para o vídeo; adicione ou mova as telas que quiser."],

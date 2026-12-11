@@ -3591,14 +3591,20 @@ function _ruBuild() {
         }
       }
     }
-    // Albums share with each other (switch 11): own plays only, one step
-    if (share11 !== 'off' && (k === 'album' || ((k === 'best' || k === 'comp') && best !== 'off'))) {
+    /* Albums share with each other (switch 11): own plays only, one step.
+       Best-ofs never take part, either way (user, 2026-12-11): Kudai's
+       "Revuelo" has the same song titles as the studio albums, so under
+       "All albums" it took every Vuelo/Sobrevive play back to 2017 (32 real
+       plays → 596) and passed its own on. Billboard counts a greatest hits
+       album only on its own plays; singles still reach it through switch 7,
+       from its release date. */
+    if (share11 !== 'off' && (k === 'album' || (k === 'comp' && best !== 'off'))) {
       const cr = credit(src);
       for (const sk of relSongs.get(src)) {
         for (const ak of songAlbums.get(sk).keys()) {
           if (ak === src) continue;
           const tk = kind(ak);
-          if (!(tk === 'album' || ((tk === 'best' || tk === 'comp') && best !== 'off'))) continue;
+          if (!(tk === 'album' || (tk === 'comp' && best !== 'off'))) continue;
           if (share11 === 'duets' && credit(ak) === cr) continue;
           add(src, sk, ak, 'charts', start(ak), 0, Infinity, 'album');
         }
