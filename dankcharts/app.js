@@ -7201,7 +7201,9 @@ async function deezerFetch(endpoint) {
     try {
       r = await fetch(url, attempt ? { cache: 'reload' } : undefined);
       body = await r.text();
-      busy = r.status === 429 || r.status >= 500 ||
+      // 403 too: Deezer now and then refuses the proxy for a moment
+      // (2026-12-11 — the same search answered fine seconds later)
+      busy = r.status === 403 || r.status === 429 || r.status >= 500 ||
         /"error"\s*:\s*\{[^}]*"code"\s*:\s*(4|700)\b/.test(body);
     } catch (e) { busy = true; }
     if (!busy) {
@@ -7512,7 +7514,7 @@ async function itunesImageCandidates(type, name, artist, album) {
     } else {
       endpoint = `https://itunes.apple.com/search?term=${encodeURIComponent(artist + ' ' + name)}&entity=musicTrack&limit=8`;
     }
-    const r = await fetch(endpoint);
+    const r = await itunesFetch(endpoint);
     const d = await r.json();
     const size = type === 'album' ? '600x600bb' : '300x300bb';
     const urls = [];
@@ -7579,7 +7581,7 @@ function _imgLookup(k, run) {
 // origin it doesn't serve — it 403s off dankcharts.fm) and caches as a miss;
 // a 429/5xx or a dropped connection is a failure and is asked again later.
 async function _imgJson(url) {
-  const r = await fetch(url);
+  const r = url.startsWith('https://itunes.apple.com/') ? await itunesFetch(url) : await fetch(url);
   if (r.status === 429 || r.status >= 500) throw new Error('busy ' + r.status);
   if (!r.ok) return null;
   return r.json();
@@ -7597,17 +7599,55 @@ async function _imgJson(url) {
    line here. When the line is already long the lookup counts as a failure
    (not cached), so a page with many misses fills in over a few visits
    instead of holding up the image loader. */
-let _mbArtQueue = Promise.resolve();
+/* One line for every MusicBrainz request on the page (2026-12-11). mbFetch
+   used to "wait 1.1s" on its own, so ten lookups started together all waited
+   the same 1.1s and then went out at once, on top of the picture line below:
+   MusicBrainz answered 503 to most of them and the console filled with red.
+   Now each request waits for the one before it plus 1.1s. After a 503/429
+   MusicBrainz is left alone for a minute: requests in that time fail at once
+   without going out (callers already treat a throw as "didn't answer", not
+   as "nothing found"), so they are asked again later. */
+let _mbLine = Promise.resolve();
+let _mbPausedUntil = 0;
+function _mbSend(endpoint) {
+  let sent = false;
+  const run = _mbLine.then(async () => {
+    if (Date.now() < _mbPausedUntil) throw new Error('mb paused');
+    sent = true;
+    const res = await fetch('https://musicbrainz.org/ws/2/' + endpoint, { headers: { 'User-Agent': MB_USER_AGENT } });
+    if (res.status === 429 || res.status === 503) _mbPausedUntil = Date.now() + 60000;
+    return res;
+  });
+  // the gap only follows a request that really went out
+  _mbLine = run.catch(() => {}).then(() => sent ? new Promise(r => setTimeout(r, 1100)) : null);
+  return run;
+}
+
+/* iTunes blocks an address that searches too much: every search then gets a
+   403 for a while (seen 2026-12-11, even from curl). Each blocked search is one
+   more red line in the console, so after a 403/429 iTunes is skipped for ten
+   minutes. A skipped search answers 503 with no results without going out:
+   the image loader reads that as "failed, ask again later" (not cached as
+   "iTunes has no picture") and the callers that read results just find none. */
+let _itunesOffUntil = 0;
+async function itunesFetch(url) {
+  if (Date.now() < _itunesOffUntil) {
+    return new Response('{"results":[]}', { status: 503, headers: { 'Content-Type': 'application/json' } });
+  }
+  const r = await fetch(url);
+  if (r.status === 403 || r.status === 429) _itunesOffUntil = Date.now() + 10 * 60000;
+  return r;
+}
+
 let _mbArtWaiting = 0;
 function _mbArtFetch(endpoint) {
   if (_mbArtWaiting >= 6) return Promise.reject(new Error('mb queue full'));
   _mbArtWaiting++;
-  const run = _mbArtQueue.then(() => new Promise(r => setTimeout(r, 1100))).then(async () => {
-    const res = await fetch('https://musicbrainz.org/ws/2/' + endpoint, { headers: { 'User-Agent': MB_USER_AGENT } });
-    if (res.status === 429 || res.status === 503 || res.status >= 500) throw new Error('mb busy ' + res.status);
+  const run = _mbSend(endpoint).then(res => {
+    if (res.status === 429 || res.status >= 500) throw new Error('mb busy ' + res.status);
     return res.ok ? res.json() : null;
   });
-  _mbArtQueue = run.catch(() => {}).then(() => { _mbArtWaiting--; });
+  run.catch(() => {}).then(() => { _mbArtWaiting--; });
   return run;
 }
 // Loose name match: case, accents and punctuation don't count
@@ -36940,12 +36980,9 @@ try { localStorage.removeItem('mbUpcomingCache'); localStorage.removeItem('mbRec
 // User-Agent is required by their rate-limiting policy.
 const MB_USER_AGENT = 'dankcharts.fm/1.0 (personal music charts)';
 
-// Rate-limited sequential fetch — 1.1s between requests (MusicBrainz limit)
+// Rate-limited sequential fetch — waits its turn in _mbSend's one line
 async function mbFetch(endpoint) {
-  await new Promise(r => setTimeout(r, 1100));
-  const res = await fetch('https://musicbrainz.org/ws/2/' + endpoint, {
-    headers: { 'User-Agent': MB_USER_AGENT }
-  });
+  const res = await _mbSend(endpoint);
   if (!res.ok) throw new Error('MB ' + res.status);
   return res.json();
 }
@@ -37060,7 +37097,7 @@ async function _tryReleaseImgAsync(card, artist, title, sources, imgClass = 'upc
     try {
       if (source === 'itunes') {
         const q = encodeURIComponent(artist + ' ' + title);
-        const res = await fetch(`https://itunes.apple.com/search?term=${q}&media=music&entity=album&limit=5`);
+        const res = await itunesFetch(`https://itunes.apple.com/search?term=${q}&media=music&entity=album&limit=5`);
         const data = await res.json();
         const match = (data.results || []).find(r => r.artistName?.toLowerCase() === artist.toLowerCase()) || data.results?.[0];
         if (match?.artworkUrl100) url = match.artworkUrl100.replace('100x100bb', '600x600bb');
@@ -39504,7 +39541,9 @@ async function fetchBirthdayTADB(name) {
   if (_tadbCache[name] !== undefined) return _tadbCache[name];
   await new Promise(r => setTimeout(r, 500));
   try {
-    const res = await fetch(`https://www.theaudiodb.com/api/v1/json/2/search.php?s=${encodeURIComponent(name)}`);
+    // "123" is TheAudioDB's free key now; the old "2" answers 404 to everything
+    // (found 2026-12-11), so every birthday lookup here had been failing.
+    const res = await fetch(`https://www.theaudiodb.com/api/v1/json/123/search.php?s=${encodeURIComponent(name)}`);
     if (!res.ok) { _tadbCache[name] = null; return null; }
     const d = await res.json();
     const born = d?.artists?.[0]?.strBornDT || null;
@@ -54832,7 +54871,7 @@ async function _awardsGetAlbumYear(album, artist) {
   // 1. iTunes
   try {
     const q = encodeURIComponent(searchArtist + ' ' + album);
-    const r = await fetch(`https://itunes.apple.com/search?term=${q}&entity=album&limit=10`);
+    const r = await itunesFetch(`https://itunes.apple.com/search?term=${q}&entity=album&limit=10`);
     const d = await r.json();
     const results = d?.results || [];
     const match = results.find(x =>
@@ -62240,7 +62279,7 @@ async function _cerSearchTakes(term, artist, name, type, wantAlbum) {
 
   // A wide net, because the right recording is regularly several rows down.
   try {
-    const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=25`);
+    const r = await itunesFetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=25`);
     const d = await r.json();
     (d?.results || []).forEach((x, i) => {
       if (x.previewUrl) add(x.previewUrl, x.trackName || '', x.artistName || '', x.collectionName || '', i);
@@ -62384,11 +62423,11 @@ async function _cerAlbumTakes(artist, albumName, songName, type) {
   };
 
   try {
-    const r = await fetch(`https://itunes.apple.com/search?term=${q}&entity=album&limit=10`);
+    const r = await itunesFetch(`https://itunes.apple.com/search?term=${q}&entity=album&limit=10`);
     const d = await r.json();
     const albums = bestTwo((d?.results || []).map(x => ({ id: x.collectionId, artist: x.artistName || '', title: x.collectionName || '' })));
     for (const al of albums) {
-      const tr = await fetch(`https://itunes.apple.com/lookup?id=${al.id}&entity=song&limit=200`);
+      const tr = await itunesFetch(`https://itunes.apple.com/lookup?id=${al.id}&entity=song&limit=200`);
       const td = await tr.json();
       (td?.results || []).filter(x => x.wrapperType === 'track')
         .forEach((x, i) => addTrack(al, x.previewUrl, x.trackName || '', x.artistName || '', 100 + i));
