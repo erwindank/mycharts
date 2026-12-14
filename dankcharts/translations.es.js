@@ -7842,7 +7842,7 @@ TRANSLATIONS['es'] = Object.assign({
     rf_still_rerate: "Volver a puntuar",
     rf_still_later: "Ahora no",
     rf_still_kept: "Mantenida. Te volveremos a preguntar en un año.",
-    nt_rt_nudge_no1: "{{title}} de {{artist}} es el #1 de tu ranking esta semana. ¿La puntúas ya?",
+    nt_rt_nudge_no1: "{{title}} de {{artist}} fue el #1 de tu ranking la semana pasada. ¿La puntúas ya?",
     nt_rt_nudge_thrice: "Has escuchado {{title}} entero {{n}} veces esta semana. ¿Lo puntúas ya?",
     rf_rep_title: "Tu semana puntuando",
     rf_rep_none: "Nada puntuado esa semana",

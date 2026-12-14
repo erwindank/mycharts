@@ -1763,7 +1763,7 @@ window.rfStillRerate = rfStillRerate;
 
 // ── Well-timed nudges (20) ───────────────────────────────────────────────
 /* Ask at the right moment, at most once a day (fun.told.nudge):
-     1. a song you haven't scored is #1 on your weekly chart this week
+     1. a song you haven't scored was #1 on your last finished weekly chart
      2. else, an album you haven't scored was played through 3 times or more
         in the last 7 days (plays ≥ 3 × the tracks you play from it, 4
         tracks or more)
@@ -1776,12 +1776,14 @@ let _rfNudgeTried = 0;
 
 function _rfNudgeFind() {
   const f = _rfFun(), seen = new Set(f.told.nudged || []);
-  // 1. This week's #1
+  // 1. Last week's #1 — the finished week, not the one still running.
+  //    Early in a week the "current #1" is just whatever got played on
+  //    Monday and is rarely still #1 by the end, so it's a bad reason to ask.
   try {
     const run = typeof _crFull === 'function' ? _crFull('week') : null;
     const songs = run && run.result && run.result.songs;
     if (songs) {
-      const wk = playWeekKey(new Date());
+      const wk = playWeekKey(new Date(Date.now() - 7 * RF_DAY_MS));
       for (const [k, d] of Object.entries(songs)) {
         const cur = d.entries && d.entries.find(e => e.periodKey === wk);
         if (!cur || cur.rank !== 1 || seen.has('s:' + k) || ratingSongScore(k) != null) continue;

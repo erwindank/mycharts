@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "The rating reminder waits for the week to finish":
+    ["El aviso para puntuar espera a que termine la semana",
+     "El aviso para puntuar tu canción #1 usaba la semana en curso, así que un lunes elegía lo que hubieras escuchado esa mañana, que casi nunca seguía siendo #1 el fin de semana. Ahora pregunta por el #1 de la semana pasada, cuando ese ranking ya es definitivo."],
   "Your playlists come first on phones":
     ["Tus listas aparecen primero en el celular",
      "En el celular, Listas de reproducción abría con tres tarjetas grandes para crear una lista nueva, y había que bajar para llegar a las tuyas. Ahora son una fila de botones pequeños: Guarda tu cola, Lista vacía y Lista inteligente. Toca uno para abrir solo esa tarjeta, y tócalo otra vez para cerrarla."],

@@ -8665,7 +8665,7 @@ const TRANSLATIONS = {
     rf_still_later: "Not now",
     rf_still_kept: "Kept. We'll ask again in a year.",
     // Step 13: well-timed nudges
-    nt_rt_nudge_no1: "{{title}} by {{artist}} is #1 on your chart this week. Ready to rate it?",
+    nt_rt_nudge_no1: "{{title}} by {{artist}} was #1 on your chart last week. Ready to rate it?",
     nt_rt_nudge_thrice: "You've played {{title}} through {{n}} times this week. Ready to rate it?",
     // Step 14: weekly critic's report
     rf_rep_title: "Your week in ratings",

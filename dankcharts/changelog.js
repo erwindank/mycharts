@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 579;
+const DC_CL_I18N_V = 580;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -523,6 +523,9 @@ const DC_CL_HIGHLIGHTS = [
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
 
+  { d: '2026-12-14', t: 'fix', a: 'ratings',
+    title: "The rating reminder waits for the week to finish",
+    detail: "The reminder to rate your #1 song used the week still going, so on a Monday it picked whatever you'd played that morning, which was rarely still #1 by the weekend. It now asks about last week's #1, once that chart is final." },
   { d: '2026-12-11', t: 'change', a: 'player',
     title: "Your playlists come first on phones",
     detail: "On a phone, Playlists opened with three big cards for making a new playlist, so you had to scroll to reach your own. They're now one small row of buttons: Save your queue, Empty playlist and Smart playlist. Tap one to open just that card, and tap it again to close it." },
