@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Changing weeks and tabs is much faster on phones":
+    ["Mudar de semana ou de separador está muito mais rápido no telemóvel",
+     "Com uma biblioteca grande, cada mudança de semana, mês ou separador bloqueava o telemóvel durante vários segundos enquanto voltava a calcular todo o histórico dos teus rankings. Agora esse histórico é calculado uma vez e guardado, por isso a semana anterior ou a seguinte e voltar a um separador são quase instantâneos. As páginas também carregam mais depressa, e saíres de Recordes antes de acabar já não deixa o telemóvel ocupado nos outros separadores."],
   "The rating reminder waits for the week to finish":
     ["O lembrete para avaliar espera que a semana acabe",
      "O lembrete para avaliar a tua música #1 usava a semana ainda a decorrer, por isso numa segunda-feira escolhia o que tinhas ouvido de manhã, que quase nunca continuava #1 no fim de semana. Agora pergunta pelo #1 da semana passada, quando essa tabela já é final."],

@@ -12752,12 +12752,19 @@ function _recJobStep() {
     else recBuildAsync();
     return;
   }
-  if (!job.urgent) {
+  /* Urgent only while the Records tab is actually on screen. Someone who
+     opened Records and left before it finished used to keep the big urgent
+     slices (40 ms work / 8 ms gap ≈ 80% of a phone's CPU) running under
+     whatever tab they went to, so every tap there waited (2026-12-24). Once
+     they leave, it carries on at the background pace below; coming back to
+     Records makes it urgent again. */
+  const urgent = job.urgent && currentPeriod === 'records';
+  if (!urgent) {
     // A background build waits while the tab is hidden, and while someone is
     // clicking around the charts (a render in the last 3 s), like _crWarmStep
     if (document.hidden || performance.now() - _crLastRender < 3000) { _recJobSchedule(1000); return; }
   }
-  const end = performance.now() + (job.urgent ? REC_SLICE_URGENT_MS : REC_SLICE_MS);
+  const end = performance.now() + (urgent ? REC_SLICE_URGENT_MS : REC_SLICE_MS);
   let r;
   try {
     do { r = job.it.next(); } while (!r.done && performance.now() < end && _recJob === job);
@@ -12771,7 +12778,7 @@ function _recJobStep() {
   }
   if (_recJob !== job) return;   // finished or dropped elsewhere meanwhile
   if (r.done) { _recJobFinish(job, false); return; }
-  _recJobSchedule(job.urgent ? REC_GAP_URGENT_MS : REC_GAP_MS);
+  _recJobSchedule(urgent ? REC_GAP_URGENT_MS : REC_GAP_MS);
 }
 // Ends a build in steps: runs the rest of it now if asked, then its waiters
 function _recJobFinish(job, drain) {
@@ -22954,9 +22961,21 @@ function _crFillLazy(el) {
   if (!el) return;
   const rows = el.matches && el.matches('tr.cr-row') ? [el] : el.querySelectorAll ? el.querySelectorAll('tr.cr-row') : [];
   rows.forEach(row => {
-    const job = _crLazyRows.get(row.id);
     const panel = row.querySelector('.cr-panel');
-    if (!job || !panel || panel.childElementCount) return;
+    if (!panel || panel.childElementCount) return;
+    // Bubbling Under run panels (renderBubblingUnder) carry what they need
+    // on the panel itself: type, key and the chart size they sit under
+    if (panel.classList.contains('bu-cr-panel')) {
+      const keep = chartSize;
+      try {
+        chartSize = +panel.dataset.bucs || chartSize;
+        if (!buChartRunData) buildBuChartRun();
+        panel.innerHTML = buildBuCrPanelHTML(panel.dataset.bucrtype, panel.dataset.bucrkey);
+      } finally { chartSize = keep; }
+      return;
+    }
+    const job = _crLazyRows.get(row.id);
+    if (!job) return;
     panel.innerHTML = buildCrPanelHTML(job.type, job.key, job.f);
   });
 }
@@ -25802,9 +25821,86 @@ function navigateToCrChart(period, periodKey) {
 // Returns periods-on-chart counts, the previous period's chart, and
 // a set of items that ever charted before the current period.
 // Handles 'week', 'month' and 'year' — All-Time has no previous period.
-function buildPeriodStats(period) {
+/* ── Speed (2026-12-24): phones froze for 5–10 s on every week / month / tab
+   change at 160k plays because buildPeriodStats and buildPeriodPeaks each
+   re-counted the whole library and re-sorted every period's full chart on
+   every render. Now:
+   - _periodTally(period) counts the library by period ONCE per data/settings
+     generation and both functions read it (they used to build identical
+     tallies of their own). The entries are scratch objects of these two
+     functions only: each one re-assigns chartStatus / prevRank on a period's
+     entries right before sorting that period, so sharing them is safe. Nothing
+     else may read or write them.
+   - Each period's sort keeps only the top (chart + Bubbling Under) entries
+     (_crTopSorted), which are the only ranks either function looks at.
+   - A period's ranking never depends on which period is on screen (only on
+     the periods before it), so every period's ranking is worked out once
+     (_psHistory / _ppHistory) and a view just walks those short lists up to
+     its own key. A week never seen before is then a few ms, not seconds.
+   - The finished result is remembered per viewed period (_psMemo / _ppMemo),
+     so going back to a week, or Week → Month → Week, costs nothing.
+   Output is the same as before (checked by an A/B of the rendered tables). */
+let _ptCache = {};      // period -> { map: { periodKey: { songs, artists, albums } }, keys: sorted keys }
+let _ptGen = null;
+function _ptGenKey() {
+  return _crGeneration() + '|' + allPlays.length + '|' + rollupOn(RU_PERIOD) + '|' + singleRollup + '|' + _ruCfgGen;
+}
+function _periodTally(period) {
+  const gen = _ptGenKey();
+  if (gen !== _ptGen) { _ptCache = {}; _ptGen = gen; _psMemo.clear(); _ppMemo.clear(); _psHist.clear(); _ppHist.clear(); }
+  if (_ptCache[period]) return _ptCache[period];
+  const roll = rollupOn(RU_PERIOD);
+  const map = {};
+  for (const p of allPlays) {
+    // All three branches read a cached stamp; none needs a Date object built.
+    const mk = period === 'week' ? playWeekKeyOf(p) : period === 'year' ? yearKeyOf(p) : monthKeyOf(p);
+    const mm = map[mk] || (map[mk] = { songs: {}, artists: {}, albums: {} });
+    const sk = songKey(p);
+    // _title / _artist: the first play's own spelling, which the BU run shows
+    (mm.songs[sk] || (mm.songs[sk] = { count: 0, firstAchieved: p.date, _title: p.title, _artist: p.artist })).count++;
+    for (const a of p.artists) (mm.artists[a] || (mm.artists[a] = { count: 0, firstAchieved: p.date })).count++;
+    // Same double-credit, and the same no-album skip, as the chart itself
+    tallyAlbumPlay(mm.albums, p, roll, () => ({ count: 0, firstAchieved: p.date }));
+  }
+  // Keys are fixed-width dates (YYYY-MM-DD / YYYY-MM / YYYY): plain sort = date order
+  return (_ptCache[period] = { map, keys: Object.keys(map).sort() });
+}
+// The key of the period on screen, the way both functions below work it out
+function _psCurKey(period) {
+  if (period === 'week') return currentViewWeekKey();
   const now = tzNow();
-  const _bpRoll = rollupOn(RU_PERIOD);
+  if (period === 'year') return String(now.getFullYear() - currentOffset);
+  const d = new Date(now.getFullYear(), now.getMonth() - currentOffset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+// Everything the per-period rankings depend on besides the play data
+function _psSetKey(period) {
+  return period + '|' + chartSizeSongs + ',' + chartSizeArtists + ',' + chartSizeAlbums + ',' + chartSize
+    + '|' + albumsChartFilter + '|' + albumsFilterBucket() + '|' + albumsViewIsMixed() + '|' + albumBucketsOn() + '|' + _aroundSizesSig();
+}
+// … and the results also depend on which period is on screen
+function _psMemoKey(period) {
+  return _psSetKey(period) + '|' + _psCurKey(period);
+}
+const _psMemo = new Map(), _ppMemo = new Map();   // results per viewed period
+const _psHist = new Map(), _ppHist = new Map();   // every period's ranking, per settings (_psHistory / _ppHistory)
+const PS_MEMO_MAX = 24;   // remembered periods per function (oldest dropped first)
+function _psRemember(memo, key, val) {
+  memo.set(key, val);
+  if (memo.size > PS_MEMO_MAX) memo.delete(memo.keys().next().value);
+  return val;
+}
+
+// Callers only read the result (checked by grep 2026-12-24), so the remembered
+// object itself is handed out.
+function buildPeriodStats(period) {
+  _periodTally(period);   // retires the memos when the data or settings changed
+  const key = _psMemoKey(period);
+  return _psMemo.get(key) || _psRemember(_psMemo, key, _buildPeriodStatsRaw(period));
+}
+
+function _buildPeriodStatsRaw(period) {
+  const now = tzNow();
   let curKey, prevKey;
 
   if (period === 'week') {
@@ -25826,43 +25922,16 @@ function buildPeriodStats(period) {
     prevKey = `${prevD.getFullYear()}-${String(prevD.getMonth() + 1).padStart(2, '0')}`;
   }
 
-  // Group all plays by period key
-  const periodMap = {};
-  for (const p of allPlays) {
-    // All three branches read a cached stamp; none needs a Date object built.
-    const mk = period === 'week' ? playWeekKeyOf(p) : period === 'year' ? yearKeyOf(p) : monthKeyOf(p);
-    if (mk > curKey) continue; // ignore future periods
-    if (!periodMap[mk]) periodMap[mk] = { songs: {}, artists: {}, albums: {} };
-    const mm = periodMap[mk];
-    const sk = songKey(p);
-    if (!mm.songs[sk]) mm.songs[sk] = { count: 0, firstAchieved: p.date };
-    mm.songs[sk].count++;
-    for (const a of p.artists) {
-      if (!mm.artists[a]) mm.artists[a] = { count: 0, firstAchieved: p.date };
-      mm.artists[a].count++;
-    }
-    // Same double-credit, and the same no-album skip, as the chart itself, so
-    // last week's chart and this week's movement arrows describe the numbers
-    // on screen. (No-album plays used to take chart slots here and nowhere
-    // else, pushing real albums down last week's chart.)
-    tallyAlbumPlay(mm.albums, p, _bpRoll, () => ({ count: 0, firstAchieved: p.date }));
-  }
-
-  /* Everything below — previous chart, ever-charted, Bubbling Under, peak
-     ranks, chart streaks and the movement arrows they feed — is computed from
-     these maps. Filtering here rather than at each consumer means the whole
-     weekly view describes one chart: while the singles bucket is on show,
-     "last week" means last week's singles chart. */
-  if (albumsFilterBucket()) {
-    for (const mk in periodMap) periodMap[mk].albums = applyAlbumsFilterByKey(periodMap[mk].albums);
-  }
+  /* Each period's chart + Bubbling Under ranking, oldest first (cached —
+     _psHistory). A period's ranking only depends on the periods before it,
+     never on which period is on screen, so it is worked out once and every
+     week / month / year view just walks the stored lists up to its own key. */
+  const hist = _psHistory(period);
 
   const periodsOnChart = { songs: {}, artists: {}, albums: {} };
   const everChartedBefore = { songs: new Set(), artists: new Set(), albums: new Set() };
   const prevChart = { songs: {}, artists: {}, albums: {} };
-  // Must track prev/ever sets in order to assign chartStatus for rankSortWithStatus,
-  // so ties are broken by seniority — matching buildChartRun and the render functions exactly.
-  const bpsEver = { songs: new Set(), artists: new Set(), albums: new Set() };
+  // Last period's chart (key -> rank), for the streak resets and "came from the chart"
   const bpsPrev = { songs: new Map(), artists: new Map(), albums: new Map() };
 
   // Bubbling Under tracking: how many total weeks each entry has appeared in the BU zone,
@@ -25878,6 +25947,8 @@ function buildPeriodStats(period) {
   // full absence of both chart and BU).
   const bubblingUnderEntryFromChart = { songs: {}, artists: {}, albums: {} };
   const prevBubblingUnder = { songs: {}, artists: {}, albums: {} };
+  // Last period's BU keys: the only entries that can still have a streak running
+  const buPrevKeys = { songs: [], artists: [], albums: [] };
 
   // Peak rank tracking: best (lowest) rank each entry ever achieved before the current period
   const peakRank = { songs: {}, artists: {}, albums: {} };
@@ -25889,29 +25960,30 @@ function buildPeriodStats(period) {
   const chartStreak = { songs: {}, artists: {}, albums: {} };
   const chartStreakAtPrev = { songs: {}, artists: {}, albums: {} };
 
-  for (const [mk, mm] of Object.entries(periodMap).sort((a, b) => a[0].localeCompare(b[0]))) {
+  // Per-section chart size so each section's BU/prev-chart tracking matches
+  // what's rendered, and each list's own BU size (albums: the bucket on show)
+  const _bpsSizes = { songs: chartSizeSongs, artists: chartSizeArtists, albums: chartSizeAlbums };
+  const _bpsBuSizes = { songs: buSizeOf('songs'), artists: buSizeOf('artists'), albums: buSizeOf('albums') };
+  for (const row of hist) {
+    const mk = row.mk;
+    if (mk > curKey) break; // ignore future periods (oldest first)
     for (const type of ['songs', 'artists', 'albums']) {
-      // Use per-section chart size so each section's BU/prev-chart tracking matches what's rendered
-      const _typeChartSize = type === 'songs' ? chartSizeSongs : type === 'artists' ? chartSizeArtists : chartSizeAlbums;
-      const _bpsBuSize = buSizeOf(type);   // each list's own BU size (albums: the bucket on show)
-      for (const [k, data] of Object.entries(mm[type])) {
-        const prevRk = bpsPrev[type].get(k);
-        data.chartStatus = prevRk !== undefined ? 0 : bpsEver[type].has(k) ? 1 : 2;
-        data.prevRank = prevRk !== undefined ? prevRk : Infinity;
-      }
-      // Sort once — reused for both chart entries and BU zone entries
-      const _bpsAllSorted = Object.entries(mm[type]).sort(([, a], [, b]) => rankSortWithStatus(a, b));
+      const list = row[type];   // [key, plays] in rank order: the chart, then the BU zone
+      const _typeChartSize = _bpsSizes[type];
+      const _bpsBuSize = _bpsBuSizes[type];
       const newPrev = new Map();
-      _bpsAllSorted.slice(0, _typeChartSize).forEach(([k, data], i) => {
-        newPrev.set(k, i + 1); bpsEver[type].add(k);
+      const chartEnd = Math.min(_typeChartSize, list.length);
+      for (let i = 0; i < chartEnd; i++) {
+        const k = list[i][0];
+        newPrev.set(k, i + 1);
         periodsOnChart[type][k] = (periodsOnChart[type][k] || 0) + 1;
         chartStreak[type][k] = (chartStreak[type][k] || 0) + 1;
         if (mk < curKey) {
           everChartedBefore[type].add(k);
           if ((peakRank[type][k] ?? Infinity) > i + 1) peakRank[type][k] = i + 1;
         }
-        if (mk === prevKey) prevChart[type][k] = { rank: i + 1, count: data.count };
-      });
+        if (mk === prevKey) prevChart[type][k] = { rank: i + 1, count: list[i][1] };
+      }
       // Reset the streak for anyone who was charting last period but dropped this
       // period, then snapshot at prevKey — the moment right before "now".
       for (const k of bpsPrev[type].keys()) {
@@ -25920,7 +25992,9 @@ function buildPeriodStats(period) {
       if (mk === prevKey) chartStreakAtPrev[type] = Object.assign({}, chartStreak[type]);
       // Track BU zone entries (ranks _typeChartSize+1 through _typeChartSize+buSize)
       const _buKeysThisPeriod = new Set();
-      _bpsAllSorted.slice(_typeChartSize, _typeChartSize + _bpsBuSize).forEach(([k, data]) => {
+      const buEnd = Math.min(_typeChartSize + _bpsBuSize, list.length);
+      for (let i = _typeChartSize; i < buEnd; i++) {
+        const k = list[i][0];
         bubblingUnderWeeks[type][k] = (bubblingUnderWeeks[type][k] || 0) + 1;
         // New BU stint: streak was 0 (or never set) → increment the runs counter and
         // record whether entry came from a chart position (bpsPrev still holds last period's chart)
@@ -25930,17 +26004,69 @@ function buildPeriodStats(period) {
         }
         bubblingUnderStreak[type][k] = (bubblingUnderStreak[type][k] || 0) + 1;
         _buKeysThisPeriod.add(k);
-        if (mk === prevKey) prevBubblingUnder[type][k] = { count: data.count };
-      });
-      // Reset streak for entries that had a streak but are no longer in the BU zone
-      for (const k of Object.keys(bubblingUnderStreak[type])) {
+        if (mk === prevKey) prevBubblingUnder[type][k] = { count: list[i][1] };
+      }
+      // Reset streak for entries that had a streak but are no longer in the BU
+      // zone. Only last period's BU entries can have one (it is reset the first
+      // period an entry is missing), so only those are checked — same result
+      // as checking every key ever seen, without the growing loop.
+      for (const k of buPrevKeys[type]) {
         if (!_buKeysThisPeriod.has(k)) bubblingUnderStreak[type][k] = 0;
       }
+      buPrevKeys[type] = [..._buKeysThisPeriod];
       bpsPrev[type] = newPrev;
     }
   }
 
   return { periodsOnChart, prevChart, everChartedBefore, bubblingUnderWeeks, bubblingUnderStreak, bubblingUnderRuns, bubblingUnderEntryFromChart, prevBubblingUnder, peakRank, chartStreakAtPrev };
+}
+
+/* The weekly / monthly / yearly chart + Bubbling Under ranking of EVERY
+   period, oldest first: [{ mk, songs: [[key, plays], …], artists, albums }],
+   each list cut to chart size + BU size. Ranked exactly as before: ties broken
+   by seniority (rankSortWithStatus with the prev / ever-charted status from
+   the periods before), albums filtered to the bucket on show, so while the
+   singles bucket is on show "last week" means last week's singles chart.
+   Cached per settings (_psSetKey) until the data changes (_periodTally). */
+function _psHistory(period) {
+  const tally = _periodTally(period);
+  const setKey = _psSetKey(period);
+  const have = _psHist.get(setKey);
+  if (have) return have;
+  const filt = !!albumsFilterBucket();
+  const sizes = { songs: chartSizeSongs, artists: chartSizeArtists, albums: chartSizeAlbums };
+  const buSz = { songs: buSizeOf('songs'), artists: buSizeOf('artists'), albums: buSizeOf('albums') };
+  const ever = { songs: new Set(), artists: new Set(), albums: new Set() };
+  const prev = { songs: new Map(), artists: new Map(), albums: new Map() };
+  const cmp = ([, a], [, b]) => rankSortWithStatus(a, b);
+  const cnt = e => e[1].count;
+  const hist = [];
+  for (const mk of tally.keys) {
+    const src = tally.map[mk];
+    // The filter makes a new object, so the shared tally itself is never changed
+    const mm = filt ? { songs: src.songs, artists: src.artists, albums: applyAlbumsFilterByKey(src.albums) } : src;
+    const row = { mk };
+    for (const type of ['songs', 'artists', 'albums']) {
+      const entries = Object.entries(mm[type]);
+      for (const [k, data] of entries) {
+        const prevRk = prev[type].get(k);
+        data.chartStatus = prevRk !== undefined ? 0 : ever[type].has(k) ? 1 : 2;
+        data.prevRank = prevRk !== undefined ? prevRk : Infinity;
+      }
+      // Only the chart + BU ranks are ever read, so only those are put in order
+      const n = sizes[type] + buSz[type];
+      const sorted = _crTopSorted(entries, n, cmp, cnt);
+      const top = sorted.length > n ? sorted.slice(0, n) : sorted;
+      const newPrev = new Map();
+      const chartEnd = Math.min(sizes[type], top.length);
+      for (let i = 0; i < chartEnd; i++) { newPrev.set(top[i][0], i + 1); ever[type].add(top[i][0]); }
+      prev[type] = newPrev;
+      row[type] = top.map(([k, d]) => [k, d.count]);
+    }
+    hist.push(row);
+  }
+  _psHist.set(setKey, hist);
+  return hist;
 }
 
 // Play-bar tint for a movement-aware row: debut / re-entry / climbed / fell.
@@ -26056,91 +26182,110 @@ function buildAllTimePeaks(forView) {
 // For weekly charts: best rank ever achieved in any week up to and
 // including the currently viewed week (no future weeks bleed in).
 // Same logic applies to monthly and yearly.
+/* Remembered per viewed period like buildPeriodStats (see _periodTally). The
+   renders write the current period's ranks INTO the maps they get
+   (renderSongs / renderArtists / renderAlbums), so each call hands out fresh
+   copies and the remembered maps stay clean. */
 function buildPeriodPeaks(period) {
-  const now = tzNow();
+  _periodTally(period);   // retires the memos when the data or settings changed
+  const key = _psMemoKey(period);
+  const m = _ppMemo.get(key) || _psRemember(_ppMemo, key, _buildPeriodPeaksRaw(period));
+  return { songPeakMap: { ...m.songPeakMap }, artistPeakMap: { ...m.artistPeakMap }, albumPeakMap: { ...m.albumPeakMap } };
+}
 
-  // Compute the key for the currently viewed period so we can ignore later ones
-  let curKey;
-  if (period === 'week') {
-    curKey = currentViewWeekKey();
-  } else if (period === 'month') {
-    const d = new Date(now.getFullYear(), now.getMonth() - currentOffset, 1);
-    curKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  } else {
-    curKey = String(now.getFullYear() - currentOffset);
-  }
+function _buildPeriodPeaksRaw(period) {
+  // The key for the currently viewed period so we can ignore later ones
+  const curKey = _psCurKey(period);
 
-  const periodMap = {};
-  const _ppRoll = rollupOn(RU_PERIOD);
+  // Every period's chart ranks, oldest first (cached — _ppHistory)
+  const hist = _ppHistory(period);
 
-  for (const p of allPlays) {
-    // All three branches read a cached stamp; none needs a Date object built.
-    const key = period === 'week' ? playWeekKeyOf(p)
-              : period === 'month' ? monthKeyOf(p)
-              : yearKeyOf(p);
-
-    if (key > curKey) continue; // ignore periods after the currently viewed one
-
-    if (!periodMap[key]) periodMap[key] = { songs: {}, artists: {}, albums: {} };
-    const pm = periodMap[key];
-
-    const sk = songKey(p);
-    if (!pm.songs[sk]) pm.songs[sk] = { count: 0, firstAchieved: p.date };
-    pm.songs[sk].count++;
-
-    for (const a of p.artists) {
-      if (!pm.artists[a]) pm.artists[a] = { count: 0, firstAchieved: p.date };
-      pm.artists[a].count++;
+  const peak = { songs: {}, artists: {}, albums: {} };
+  for (const row of hist) {
+    if (row.mk >= curKey) break; // later periods ignored; current one handled by render reconciliation
+    for (const type of ['songs', 'artists', 'albums']) {
+      const m = peak[type], r = row[type];   // r = key, rank, key, rank, …
+      for (let i = 0; i < r.length; i += 2) {
+        const k = r[i], rank = r[i + 1];
+        if (!m[k] || rank < m[k]) m[k] = rank;
+      }
     }
-
-    // Counted the way the albums chart counts, or PEAK badges disagree with it.
-    tallyAlbumPlay(pm.albums, p, _ppRoll, () => ({ count: 0, firstAchieved: p.date }));
   }
+  return { songPeakMap: peak.songs, artistPeakMap: peak.artists, albumPeakMap: peak.albums };
+}
 
-  const songPeakMap = {};
-  const artistPeakMap = {};
-  const albumPeakMap = {};
-
-  // Must use rankSortWithStatus with proper prev/ever tracking so tie-breaking matches
-  // what the render functions display — otherwise a seniority-based #2 could be recorded as #1.
+/* Every period's chart ranks for the PEAK badges, oldest first:
+   [{ mk, songs: [key, rank, key, rank, …], artists, albums }].
+   Must use rankSortWithStatus with proper prev/ever tracking so tie-breaking
+   matches what the render functions display — otherwise a seniority-based #2
+   could be recorded as #1. Cached per settings until the data changes. */
+function _ppHistory(period) {
+  // All plays grouped by period (shared, cached). Albums are counted the way
+  // the albums chart counts, or PEAK badges would disagree with it.
+  const tally = _periodTally(period);
+  const setKey = _psSetKey(period);
+  const have = _ppHist.get(setKey);
+  if (have) return have;
   const ppEver = { songs: new Set(), artists: new Set(), albums: new Set() };
   const ppPrev = { songs: new Map(), artists: new Map(), albums: new Map() };
-
-  for (const [pKey, pm] of Object.entries(periodMap).sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (pKey === curKey) continue; // current period handled by render reconciliation
+  const cmp = ([, a], [, b]) => rankSortWithStatus(a, b);
+  const cnt = e => e[1].count;
+  /* Each bucket is its own chart and so its own peak: a single that led
+     the singles chart peaked at #1 there even while an album sat above it
+     on the mixed one. This is the same split _buildChartRunFull() makes,
+     which is what the badge was contradicting — the row said PEAK #2 and
+     the chart run under it said #1. Accumulated into one map and one
+     prev-rank map, or the second bucket would wipe the first's. */
+  /* On the combined "All" view the chart on screen is one mixed chart, so
+     the badge is the peak on that chart — the same one the chart run
+     beside it now shows (see crRunType). */
+  const split = albumBucketsOn() && !albumsViewIsMixed();
+  /* Shortcut (2026-12-24): when a type's chart size is the same as chartSize
+     and its albums aren't split into buckets, this ranking is exactly the one
+     _psHistory already made (same tally, same order, same prev / ever
+     tracking), so its first chartSize entries are copied instead of ranking
+     every period a second time. That is the usual case; it saves a big part
+     of the first page load. */
+  const sizes = { songs: chartSizeSongs, artists: chartSizeArtists, albums: chartSizeAlbums };
+  const reuse = {};
+  for (const type of ['songs', 'artists', 'albums']) reuse[type] = sizes[type] === chartSize && (type !== 'albums' || !albumBucketsOn());
+  const ps = (reuse.songs || reuse.artists || reuse.albums) ? _psHistory(period) : null;
+  const hist = [];
+  let pi = 0;
+  for (const pKey of tally.keys) {
+    const pm = tally.map[pKey];
+    const row = { mk: pKey };
+    const psRow = ps ? ps[pi++] : null;   // same keys in the same order
     for (const type of ['songs', 'artists', 'albums']) {
+      if (psRow && reuse[type]) {
+        const list = psRow[type], ranks = [];
+        const end = Math.min(chartSize, list.length);
+        for (let i = 0; i < end; i++) ranks.push(list[i][0], i + 1);
+        row[type] = ranks;
+        continue;
+      }
       for (const [k, data] of Object.entries(pm[type])) {
         const prevRk = ppPrev[type].get(k);
         data.chartStatus = prevRk !== undefined ? 0 : ppEver[type].has(k) ? 1 : 2;
         data.prevRank = prevRk !== undefined ? prevRk : Infinity;
       }
-      /* Each bucket is its own chart and so its own peak: a single that led
-         the singles chart peaked at #1 there even while an album sat above it
-         on the mixed one. This is the same split _buildChartRunFull() makes,
-         which is what the badge was contradicting — the row said PEAK #2 and
-         the chart run under it said #1. Accumulated into one map and one
-         prev-rank map, or the second bucket would wipe the first's. */
-      /* On the combined "All" view the chart on screen is one mixed chart, so
-         the badge is the peak on that chart — the same one the chart run
-         beside it now shows (see crRunType). */
-      const groups = (type === 'albums' && albumBucketsOn() && !albumsViewIsMixed())
-        ? _crBucketAlbums(pm.albums)
-        : [Object.entries(pm[type])];
+      const groups = (type === 'albums' && split) ? _crBucketAlbums(pm.albums) : [Object.entries(pm[type])];
       const newPrev = new Map();
+      const ranks = [];
       for (const groupEntries of groups) {
-        groupEntries.sort(([, a], [, b]) => rankSortWithStatus(a, b)).slice(0, chartSize).forEach(([k], i) => {
+        // only the chart's own ranks matter here, so only those are put in order
+        _crTopSorted(groupEntries, chartSize, cmp, cnt).slice(0, chartSize).forEach(([k], i) => {
           newPrev.set(k, i + 1); ppEver[type].add(k);
-          const rank = i + 1;
-          if (type === 'songs') { if (!songPeakMap[k] || rank < songPeakMap[k]) songPeakMap[k] = rank; }
-          if (type === 'artists') { if (!artistPeakMap[k] || rank < artistPeakMap[k]) artistPeakMap[k] = rank; }
-          if (type === 'albums') { if (!albumPeakMap[k] || rank < albumPeakMap[k]) albumPeakMap[k] = rank; }
+          ranks.push(k, i + 1);
         });
       }
       ppPrev[type] = newPrev;
+      row[type] = ranks;
     }
+    hist.push(row);
   }
-
-  return { songPeakMap, artistPeakMap, albumPeakMap };
+  _ppHist.set(setKey, hist);
+  return hist;
 }
 
 // Small badge shown on the play count when a period play count equals the all-time per-period peak.
@@ -26156,11 +26301,34 @@ function playsPeakBadge(inTable) {
 }
 
 // Cumulative plays per song/album up to endDate (for period cert badges).
+/* Speed (2026-12-24): this was a full pass over the library on every render.
+   Results are now remembered (_cumMemo), and any end date past the newest
+   play means "every play", so the current week / month / year and the
+   lifetime figures (_crLifeMaps) all share one copy. Callers only read the
+   maps (checked by grep), so sharing is safe. */
+const _cumMemo = new Map();   // sig + '|' + end -> maps (a few, newest last)
+let _cumLatest = { sig: null, ms: 0 };   // the newest play's time, per sig
 function buildCumulativeMapsForPeriod(endDate) {
+  const sig = _playsVersion + '|' + _stampEpoch + '|' + _releaseEpoch + '|' + allPlays.length + '|' + rollupOn(RU_CERT) + '|' + singleRollup + '|' + _ruCfgGen;
+  if (_cumLatest.sig !== sig) {
+    // A full scan, not allPlays[0]: edits can leave the list out of date order
+    let ms = -Infinity;
+    for (const p of allPlays) { const v = +p.date; if (v > ms) ms = v; }
+    _cumLatest = { sig, ms };
+  }
+  const endMs = +endDate;
+  const key = sig + '|' + (endMs >= _cumLatest.ms ? 'all' : endMs);
+  const have = _cumMemo.get(key);
+  if (have) { _cumMemo.delete(key); _cumMemo.set(key, have); return have; }   // newest last
+  const maps = _buildCumulativeMaps(endDate);
+  _cumMemo.set(key, maps);
+  if (_cumMemo.size > 6) _cumMemo.delete(_cumMemo.keys().next().value);
+  return maps;
+}
+function _buildCumulativeMaps(endDate) {
   const songs = {};
   const albums = {};
   const artists = {};   // every credited artist, as the Artists chart counts them
-  const songAlbumCounts = {}; // songKey → { albumKey → count }
   /* A certification is a running total, so while singles count toward their
      album on the charts, the album's badge counts every play of its single —
      early ones too (full), the same figure the album page, the All-Time chart
@@ -26175,17 +26343,6 @@ function buildCumulativeMapsForPeriod(endDate) {
     const ak = albumKeyOf(p);
     albums[ak] = (albums[ak] || 0) + 1;
     if (roll) for (const par of rollupTargets(p, RU_CERT)) albums[par] = (albums[par] || 0) + 1;
-    if (!songAlbumCounts[sk]) songAlbumCounts[sk] = {};
-    songAlbumCounts[sk][ak] = (songAlbumCounts[sk][ak] || 0) + 1;
-  }
-  // Best album key per song: mirrors bestAlbum — prefer non-self-titled (i.e. album name ≠ song title),
-  // then pick the most-played. This keeps the album cert badge consistent with the displayed album name.
-  const songAlbumKey = {};
-  for (const [sk, ac] of Object.entries(songAlbumCounts)) {
-    const entries = Object.entries(ac).sort((a, b) => b[1] - a[1]);
-    const songTitle = sk.split('|||')[0];
-    const nonSingle = entries.filter(([ak]) => ak.split('|||')[0].toLowerCase().trim() !== songTitle);
-    songAlbumKey[sk] = (nonSingle.length > 0 ? nonSingle[0][0] : entries[0][0]);
   }
   // Album plays keyed by album name only — used as fallback for songs with no prior history
   // (e.g. NEW entries that have no songAlbumKey yet).
@@ -26194,15 +26351,87 @@ function buildCumulativeMapsForPeriod(endDate) {
     const name = ak.split('|||')[0];
     albumsByName[name] = (albumsByName[name] || 0) + count;
   }
-  return { songs, albums, artists, songAlbumKey, albumsByName };
+  const maps = { songs, albums, artists, albumsByName };
+  /* Best album key per song: mirrors bestAlbum — prefer non-self-titled (i.e.
+     album name ≠ song title), then pick the most-played. Nothing reads it at
+     the moment (grep, 2026-12-24), and it was a sort per song on every
+     render, so it is only worked out if something asks for it. */
+  let sak = null;
+  Object.defineProperty(maps, 'songAlbumKey', { enumerable: true, get() {
+    if (sak) return sak;
+    const songAlbumCounts = {}; // songKey → { albumKey → count }
+    for (const p of allPlays) {
+      if (p.date > endDate) continue;
+      const sk = songKey(p), ak = albumKeyOf(p);
+      const ac = songAlbumCounts[sk] || (songAlbumCounts[sk] = {});
+      ac[ak] = (ac[ak] || 0) + 1;
+    }
+    sak = {};
+    for (const [sk, ac] of Object.entries(songAlbumCounts)) {
+      const entries = Object.entries(ac).sort((a, b) => b[1] - a[1]);
+      const songTitle = sk.split('|||')[0];
+      const nonSingle = entries.filter(([ak]) => ak.split('|||')[0].toLowerCase().trim() !== songTitle);
+      sak[sk] = (nonSingle.length > 0 ? nonSingle[0][0] : entries[0][0]);
+    }
+    return sak;
+  } });
+  return maps;
 }
 
 // Historical max per-period play counts, excluding the currently viewed period.
 // Used to decide whether the current period is a plays-peak for a song/artist/album.
+/* Speed (2026-12-24): was a walk over every period's every item on each
+   render. Now an index is built once per chart run (_ppkIndex: per item, its
+   periods in date order with the running best), and the maps handed out
+   look an item up only when a row asks for it (_ppkView). The renders only
+   ever read single keys (playsPeakMaps.songs[k]); nothing iterates them. */
+const _ppkCache = {};   // period -> { full, songs, artists, albums }
 function buildPlaysPeakMaps(period) {
+  const curKey = _crCurKey(period);
+  const full = _crFull(period);
+  let idx = _ppkCache[period];
+  if (!idx || idx.full !== full) idx = _ppkCache[period] = _ppkIndex(full);
+  return { songs: _ppkView(idx.songs, curKey), artists: _ppkView(idx.artists, curKey), albums: _ppkView(idx.albums, curKey) };
+}
+// key -> flat [periodKey, best so far, periodKey, best so far, …], oldest first
+function _ppkIndex(full) {
   // The chart run already grouped the whole history into exactly these
   // per-period, per-item counts and cached it, so read that instead of
-  // walking allPlays a second time. Read-only: nothing here writes to it.
+  // walking allPlays again. Read-only: nothing here writes to it.
+  const periodMap = full.periodMap;
+  const idx = { full, songs: new Map(), artists: new Map(), albums: new Map() };
+  for (const pKey of Object.keys(periodMap).sort()) {
+    const pm = periodMap[pKey];
+    for (const type of ['songs', 'artists', 'albums']) {
+      const m = idx[type], src = pm[type];
+      for (const k in src) {
+        let a = m.get(k);
+        if (!a) m.set(k, a = []);
+        const best = a.length ? a[a.length - 1] : 0, c = src[k].count;
+        a.push(pKey, c > best ? c : best);
+      }
+    }
+  }
+  return idx;
+}
+// Reads like the old plain map: m[key] = the best count in a period before
+// curKey, or undefined when the item had none
+function _ppkView(m, curKey) {
+  return new Proxy(Object.create(null), { get(memo, k) {
+    if (typeof k !== 'string') return undefined;
+    if (k in memo) return memo[k];
+    const a = m.get(k);
+    let v;
+    if (a) {
+      let lo = 0, hi = a.length >> 1;   // first period at or after curKey
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (a[mid * 2] < curKey) lo = mid + 1; else hi = mid; }
+      if (lo > 0) v = a[lo * 2 - 1];
+    }
+    return (memo[k] = v);
+  } });
+}
+// The old full walk, kept for reference / A-B checks
+function _buildPlaysPeakMapsSlow(period) {
   const curKey = _crCurKey(period);
   const periodMap = _crFull(period).periodMap;
 
@@ -26561,24 +26790,13 @@ function _buildBuChartRunFull() {
     return d._album ? albumBucketOf(d._album, d._artist) : albumBucketOfKey(k);
   };
 
-  // Collect weekly play counts for all entries
-  const periodMap = {};
-  const _buRoll = rollupOn(RU_PERIOD);
-  for (const p of allPlays) {
-    const pk = playWeekKeyOf(p);
-    if (!periodMap[pk]) periodMap[pk] = { songs: {}, artists: {}, albums: {} };
-    const pm = periodMap[pk];
-    const sk = songKey(p);
-    if (!pm.songs[sk]) pm.songs[sk] = { count: 0, firstAchieved: p.date, _title: p.title, _artist: p.artist };
-    pm.songs[sk].count++;
-    for (const a of p.artists) {
-      if (!pm.artists[a]) pm.artists[a] = { count: 0, firstAchieved: p.date };
-      pm.artists[a].count++;
-    }
-    // Counted exactly as the albums chart counts (roll-up credit, no-album skip)
-    // so a week's BU zone is the tail of that week's real chart.
-    tallyAlbumPlay(pm.albums, p, _buRoll, () => ({ count: 0, firstAchieved: p.date }));
-  }
+  /* Weekly play counts for all entries: the shared weekly tally
+     (_periodTally), counted exactly as the albums chart counts (roll-up
+     credit, no-album skip) so a week's BU zone is the tail of that week's real
+     chart. It used to count the whole library again here. Like the other
+     users of the tally, chartStatus / prevRank are written on a period's
+     entries right before that period is sorted. */
+  const { map: periodMap, keys: periodKeys } = _periodTally('week');
 
   /* Same split as _buildChartRunFull(): with a type separated, 'albums' holds
      each type's own BU zone (a single's BU run is its run below the singles
@@ -26593,7 +26811,7 @@ function _buildBuChartRunFull() {
   const prevChartKeys = { songs: new Map(), artists: new Map(), albums: new Map(), albumsMixed: new Map() };
   const everChartedKeys = { songs: new Set(), artists: new Set(), albums: new Set(), albumsMixed: new Set() };
 
-  for (const pk of Object.keys(periodMap).sort()) {
+  for (const pk of periodKeys) {
     const pm = periodMap[pk];
     const lbl = crPeriodLabel('week', pk);
     for (const type of runTypes) {
@@ -26617,7 +26835,9 @@ function _buildBuChartRunFull() {
         const size = chartOf(type);
         const buSize = type === 'songs' || type === 'artists' ? buSizeOf(type)
           : buSizeOf('albums', type === 'albums' && _sepRun ? groupBucket(groupEntries) : null);
-        const allSorted = groupEntries.sort(([, a], [, b]) => rankSortWithStatus(a, b));
+        // Only the chart and the BU zone under it are read, so only those
+        // ranks are put in order (2026-12-24; was a sort of the whole week)
+        const allSorted = _crTopSorted(groupEntries, size + buSize, ([, a], [, b]) => rankSortWithStatus(a, b), e => e[1].count);
         // Update chart-zone prev/ever sets for the next period
         allSorted.slice(0, size).forEach(([k], i) => { newPrev.set(k, i + 1); everChartedKeys[type].add(k); });
         // Record BU zone entries (buRank 1 = just below the chart, highest possible position in BU)
@@ -26955,6 +27175,7 @@ function toggleBuCr(btn, rowId) {
   const row = document.getElementById(rowId);
   if (!row) return;
   const open = !row.classList.contains('open');
+  if (open) _crFillLazy(row);   // the panel is built on first open
   row.classList.toggle('open', open);
   btn.classList.toggle('active', open);
 }
@@ -26969,6 +27190,7 @@ function _buRowClick(e, tr, rowId) {
   const row = document.getElementById(rowId);
   if (!row) return;
   const open = !row.classList.contains('open');
+  if (open) _crFillLazy(row);   // the panel is built on first open
   row.classList.toggle('open', open);
   if (btn) btn.classList.toggle('active', open);
 }
@@ -27222,8 +27444,10 @@ function renderBubblingUnder(type, normalizedPool, ms, lowestChartCount) {
   if (bodyEl)  bodyEl.style.display = _buOpen[type] ? '' : 'none';
   if (iconEl)  iconEl.textContent = _buOpen[type] ? '▲' : '▼';
 
-  // Build BU chart run history once for this render cycle (cached in buChartRunData)
-  if (!buChartRunData) buildBuChartRun();
+  /* The BU chart run history (buChartRunData) is NOT built here any more: only
+     the row panels read it, and they are built on first open (_crFillLazy),
+     which builds it then. Building it here was a whole-history pass on every
+     page load (~0.3 s on a PC, over 1 s on a phone; 2026-12-24). */
 
   // Idea 17: find the top week-over-week gainer among entries that were also in BU last week
   let surgingKey = null;
@@ -27351,7 +27575,13 @@ function renderBubblingUnder(type, normalizedPool, ms, lowestChartCount) {
       </td>
       <td class="cr-cell">${ytBtn}<button class="cr-toggle-btn bu-cr-btn" title="${esc(t('bucr_btn_title'))}" onclick="event.stopPropagation();toggleBuCr(this,'${buCrRowId}')">${CR_ICON}</button></td>
     </tr>`;
-    const expandRow = `<tr class="bu-cr-row cr-row" id="${buCrRowId}"><td colspan="5"><div class="cr-panel bu-cr-panel" data-bucrtype="${type}" data-bucrkey="${esc(key)}">${buildBuCrPanelHTML(type, key)}</div></td></tr>`;
+    /* The panel is left empty and built on first open (_crFillLazy, called by
+       toggleBuCr / _buRowClick / the language re-open). Built up front, the
+       20 hidden panels per list were ~40,000 page elements on the Weekly tab
+       and a big part of every week change on phones (2026-12-24).
+       data-bucs = the chart size this list sits under, which the panel's
+       wording needs and the global chartSize no longer holds by then. */
+    const expandRow = `<tr class="bu-cr-row cr-row" id="${buCrRowId}"><td colspan="5"><div class="cr-panel bu-cr-panel" data-bucrtype="${type}" data-bucrkey="${esc(key)}" data-bucs="${chartSize}"></div></td></tr>`;
     return [mainRow, expandRow];
   });
 

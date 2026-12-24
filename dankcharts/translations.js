@@ -8941,6 +8941,8 @@ function setLanguage(lang) {
         .find(p => p.dataset.bucrkey === key);
       const crRow = panel && panel.closest('.bu-cr-row');
       if (!crRow) return;
+      // BU panels are built on first open too (app.js, _crFillLazy)
+      if (typeof _crFillLazy === 'function') _crFillLazy(crRow);
       crRow.classList.add('open');
       const btn = crRow.previousElementSibling && crRow.previousElementSibling.querySelector('.bu-cr-btn');
       if (btn) btn.classList.add('active');

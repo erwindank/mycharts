@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 580;
+const DC_CL_I18N_V = 581;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -523,6 +523,9 @@ const DC_CL_HIGHLIGHTS = [
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
 
+  { d: '2026-12-24', t: 'fix', a: 'charts',
+    title: "Changing weeks and tabs is much faster on phones",
+    detail: "With a big library, every change of week, month or tab made a phone freeze for several seconds while it worked out your whole chart history again. That history is now worked out once and kept, so the previous or next week and going back to a tab are close to instant. Pages also load faster, and leaving Records before it finished no longer keeps the phone busy on the other tabs." },
   { d: '2026-12-14', t: 'fix', a: 'ratings',
     title: "The rating reminder waits for the week to finish",
     detail: "The reminder to rate your #1 song used the week still going, so on a Monday it picked whatever you'd played that morning, which was rarely still #1 by the weekend. It now asks about last week's #1, once that chart is final." },

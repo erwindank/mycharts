@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Changing weeks and tabs is much faster on phones":
+    ["Cambiar de semana o de pestaña es mucho más rápido en el celular",
+     "Con una biblioteca grande, cada cambio de semana, mes o pestaña congelaba el celular varios segundos mientras volvía a calcular todo el historial de tus rankings. Ahora ese historial se calcula una vez y se guarda, así que la semana anterior o siguiente y volver a una pestaña son casi instantáneos. Las páginas también cargan más rápido, y salir de Récords antes de que termine ya no deja el celular ocupado en las demás pestañas."],
   "The rating reminder waits for the week to finish":
     ["El aviso para puntuar espera a que termine la semana",
      "El aviso para puntuar tu canción #1 usaba la semana en curso, así que un lunes elegía lo que hubieras escuchado esa mañana, que casi nunca seguía siendo #1 el fin de semana. Ahora pregunta por el #1 de la semana pasada, cuando ese ranking ya es definitivo."],
