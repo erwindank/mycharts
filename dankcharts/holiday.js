@@ -52,6 +52,35 @@ function holSeason() {
   return { y: sy, ny: sy + 1, tab: (m === 11 && d >= 26) || m === 0 ? 'ny' : 'xmas', eve: m === 11 && d === 31, jan: m === 0, m, d };
 }
 
+// ─── YOUR OWN PICKS ───────────────────────────────────────────────────────
+/* Songs you added by hand (＋ Add songs) or took out (✕ "Not a Christmas
+   song"), by song key (songKey: lower-case title|||artist). Kept for every
+   year in localStorage dc_hol_picks = { a: [keys], r: [keys] }, which
+   firebase.js AUTO_SAVE_KEYS sends to the account, so every device has
+   them. They also count for the Awards' Best Holiday Season Song/Album
+   (_awardsHolidayPlay, app.js). */
+const HOL_PICKS_KEY = 'dc_hol_picks';
+let _holPicksRaw = null, _holPicksObj = { a: new Set(), r: new Set() };
+function _holPicks() {
+  let raw = null;
+  try { raw = localStorage.getItem(HOL_PICKS_KEY); } catch (e) {}
+  if (raw !== _holPicksRaw) {
+    _holPicksRaw = raw;
+    let o = {};
+    try { o = JSON.parse(raw || '{}') || {}; } catch (e) {}
+    _holPicksObj = { a: new Set(Array.isArray(o.a) ? o.a : []), r: new Set(Array.isArray(o.r) ? o.r : []) };
+  }
+  return _holPicksObj;
+}
+function _holPicksSave(pk) {
+  try { localStorage.setItem(HOL_PICKS_KEY, JSON.stringify({ a: [...pk.a], r: [...pk.r] })); } catch (e) {}
+}
+// 1 = added by you, -1 = taken out by you, 0 = left to the automatic check
+function holPick(sk) {
+  const pk = _holPicks();
+  return pk.a.has(sk) ? 1 : pk.r.has(sk) ? -1 : 0;
+}
+
 // ─── THE DATA ─────────────────────────────────────────────────────────────
 /* What counts as a Christmas song (2026-12-31, second pass): its title has
    a Christmas word (_isHolidayTitled), OR it was played from a Christmas
@@ -90,7 +119,8 @@ function _holAlbumGenreSaysXmas(p) {
 let _holCache = null, _holCacheGen = '';
 function _holData() {
   const gen = (typeof _playsVersion !== 'undefined' ? _playsVersion : 0) + '|' + (typeof _stampEpoch !== 'undefined' ? _stampEpoch : 0) +
-    '|' + (typeof _genreEditCount !== 'undefined' ? _genreEditCount : 0) + '|' + (typeof _mbGenreStore !== 'undefined' ? Object.keys(_mbGenreStore).length : 0);
+    '|' + (typeof _genreEditCount !== 'undefined' ? _genreEditCount : 0) + '|' + (typeof _mbGenreStore !== 'undefined' ? Object.keys(_mbGenreStore).length : 0) +
+    '|' + (_holPicks(), _holPicksRaw || '');
   if (_holCache && _holCacheGen === gen) return _holCache;
   const plays = (typeof allPlays !== 'undefined' && allPlays) || [];
 
@@ -116,6 +146,11 @@ function _holData() {
     const isXmas = a.named || x >= 3 || (x >= 2 && x * 3 >= a.songs.size) || _holAlbumGenreSaysXmas(a.p);
     if (isXmas) for (const sk of a.songs) xmasSongs.add(sk);
   }
+  // Your own picks win over the automatic check
+  const auto = new Set(xmasSongs);
+  const pk = _holPicks();
+  for (const sk of pk.a) xmasSongs.add(sk);
+  for (const sk of pk.r) xmasSongs.delete(sk);
 
   // ── Pass 2: the counts ──
   const seasons = new Map(), decs = new Map(), totals = new Map(), firsts = new Map();
@@ -136,7 +171,7 @@ function _holData() {
     if (e) { e.n++; if (ms < e.first) e.first = ms; }
     else mp.set(sk, { k: sk, n: 1, first: ms, title: p.title, artist: p.artist, album: p.album || '' });
   }
-  _holCache = { seasons, decs, totals, firsts, charts: new Map(), weeks: null };
+  _holCache = { seasons, decs, totals, firsts, auto, charts: new Map(), weeks: null };
   _holCacheGen = gen;
   return _holCache;
 }
@@ -283,14 +318,27 @@ function _holActs(what, mainLabel) {
   return `<div class="hol-acts">` +
     `<button type="button" class="hol-btn main" onclick="holPlay('${what}')">▶ ${esc(mainLabel || t('hol_play'))}</button>` +
     `<button type="button" class="hol-btn" onclick="holSave('${what}')">＋ ${esc(t('hol_save'))}</button>` +
-    `<button type="button" class="hol-btn" onclick="holShare('${what}')">${esc(t('hol_share'))}</button></div>`;
+    `<button type="button" class="hol-btn" onclick="holShare('${what}')">${esc(t('hol_share'))}</button>` +
+    (what === 'chart' || what === 'classics' ? _holAddBtn(true) : '') + `</div>`;
+}
+// ＋ Add songs (the Christmas lists): opens the picker
+function _holAddBtn(inRow) {
+  const b = `<button type="button" class="hol-btn" onclick="holPickOpen()">＋ ${esc(t('hol_add_songs'))}</button>`;
+  return inRow ? b : `<div class="hol-acts">${b}</div>`;
 }
 
 // One song row: rank, chip or cover, title/artist, right-hand note
-function _holRow(rank, left, tr, right) {
-  return `<div class="hol-row"><span class="hol-rk">${rank}</span>${left}` +
-    `<div class="hol-tx"><div class="hol-t">${esc(tr.title)}</div><div class="hol-a">${esc(tr.artist)}${tr.sub ? ' · ' + esc(tr.sub) : ''}</div></div>` +
-    `<span class="hol-p">${right}</span></div>`;
+function _holRow(rank, left, tr, right, k) {
+  // Christmas lists (k given): an "added by you" tag that undoes the add,
+  // and a ✕ that takes the song out ("Not a Christmas song")
+  const mine = k && holPick(k) === 1 && !_holData().auto.has(k);
+  const kj = k ? esc(JSON.stringify(k)) : '';
+  return `<div class="hol-row${k ? ' has-x' : ''}"><span class="hol-rk">${rank}</span>${left}` +
+    `<div class="hol-tx"><div class="hol-t">${esc(tr.title)}</div><div class="hol-a">${esc(tr.artist)}${tr.sub ? ' · ' + esc(tr.sub) : ''}</div>` +
+    // the tag on its own line, so a long artist name can't cut it off
+    (mine ? `<button type="button" class="hol-mine" onclick="holPickUndo(${kj})" title="${esc(t('hol_mine_tip'))}">${esc(t('hol_mine'))}</button>` : '') + `</div>` +
+    `<span class="hol-p">${right}</span>` +
+    (k ? `<button type="button" class="hol-x-row" onclick="holPickOut(${kj})" title="${esc(t('hol_not_xmas'))}" aria-label="${esc(t('hol_not_xmas'))}">✕</button>` : '') + `</div>`;
 }
 
 function _holEmpty(msg) { return `<p class="hol-empty">${esc(msg)}</p>`; }
@@ -298,19 +346,19 @@ function _holEmpty(msg) { return `<p class="hol-empty">${esc(msg)}</p>`; }
 function _holXmasBody(S) {
   if (_holSub.xmas === 'classics') {
     const C = holClassics(S.y);
-    if (!C.songs.length) return _holEmpty(t('hol_classics_empty'));
+    if (!C.songs.length) return _holEmpty(t('hol_classics_empty')) + _holAddBtn();
     return _holActs('classics') +
       `<p class="hol-hint">${esc(t('hol_classics_hint', { from: C.years[0], to: C.years[C.years.length - 1] }))}</p>` +
       `<div class="hol-rows">${C.songs.map((s, i) => _holRow(i + 1, dcPlArtHtml(s, 'hol-art'),
         { title: s.title, artist: s.artist, sub: t('hol_alltime', { plays: tCount('plays', s.total) }) },
-        `<span class="hol-yrs" title="${esc(t('hol_decs_of', { n: s.decs, of: C.years.length }))}">${s.marks.map((on, j) => `<i class="${on ? 'on' : ''}" title="${C.years[j]}"></i>`).join('')}</span>${esc(t('hol_decs', { n: s.decs }))}`)).join('')}</div>`;
+        `<span class="hol-yrs" title="${esc(t('hol_decs_of', { n: s.decs, of: C.years.length }))}">${s.marks.map((on, j) => `<i class="${on ? 'on' : ''}" title="${C.years[j]}"></i>`).join('')}</span>${esc(t('hol_decs', { n: s.decs }))}`, s.k)).join('')}</div>`;
   }
   const rows = holChristmasChart(S.y);
-  if (!rows.length) return _holEmpty(t('hol_chart_empty'));
+  if (!rows.length) return _holEmpty(t('hol_chart_empty')) + _holAddBtn();
   const list = _holAll ? rows : rows.slice(0, 10);
   return _holActs('chart') +
     `<p class="hol-hint">${esc(t('hol_chart_hint'))}</p>` +
-    `<div class="hol-rows">${list.map(r => _holRow(r.rank, _holMv(r.mv), r, esc(tCount('plays', r.n)))).join('')}</div>` +
+    `<div class="hol-rows">${list.map(r => _holRow(r.rank, _holMv(r.mv), r, tCountHtml('plays', r.n), r.k)).join('')}</div>` +
     (rows.length > 10 ? `<button type="button" class="hol-more" onclick="holToggleAll()">${esc(_holAll ? t('hol_fewer') : t('hol_see_all', { n: rows.length }))}</button>` : '');
 }
 
@@ -343,7 +391,7 @@ function _holNyBody(S) {
     `<button type="button" class="hol-btn" onclick="holSave('count')">＋ ${esc(t('hol_save'))}</button>` +
     `<button type="button" class="hol-btn" onclick="holShare('count')">${esc(t('hol_share'))}</button></div>` +
     `<p class="hol-hint">${esc(t(S.eve ? 'hol_count_hint_eve' : 'hol_count_hint', { y: S.y, n: top.length }))}</p>` +
-    `<div class="hol-rows">${top.map((s, i) => [i + 1, s]).reverse().map(([r, s]) => _holRow(r, dcPlArtHtml(s, 'hol-art'), s, r === 1 ? '🥇' : esc(tCount('plays', s.count || 0)))).join('')}</div>`;
+    `<div class="hol-rows">${top.map((s, i) => [i + 1, s]).reverse().map(([r, s]) => _holRow(r, dcPlArtHtml(s, 'hol-art'), s, r === 1 ? '🥇' : tCountHtml('plays', s.count || 0))).join('')}</div>`;
 }
 
 /* The whole card, put on the Playlists page by _dcPlLibraryHtml (app.js),
@@ -670,6 +718,124 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.stopPropagation(); holShowClose(); }
   else if (e.key === 'ArrowRight' && _holShow.idx > 0) { _holShow.idx--; _holScreen(); }
   else if (e.key === 'ArrowLeft' && _holShow.idx > 0 && _holShow.idx < _holShow.top.length) { _holShow.idx++; _holScreen(); }
+}, true);
+
+// ─── ADD / TAKE OUT SONGS BY HAND ─────────────────────────────────────────
+/* ✕ on a Christmas row: an automatic song is remembered as taken out; one
+   you added is simply un-added. Either way it can be put back from the
+   picker's "Taken out by you" list (or the "added by you" tag). */
+function holPickOut(sk) {
+  const pk = _holPicks();
+  if (pk.a.has(sk)) pk.a.delete(sk); else pk.r.add(sk);
+  _holPicksSave(pk);
+  _holRedraw();
+  dcPlToast(t('hol_out_toast'));
+}
+// The "added by you" tag: undo the add
+function holPickUndo(sk) {
+  const pk = _holPicks();
+  pk.a.delete(sk);
+  _holPicksSave(pk);
+  _holRedraw();
+  if (document.getElementById('holPick')?.classList.contains('open')) _holPickRender();
+}
+// ＋ in the picker
+function holPickAdd(sk) {
+  const pk = _holPicks();
+  pk.r.delete(sk);
+  if (!_holData().auto.has(sk)) pk.a.add(sk);
+  _holPicksSave(pk);
+  _holPickRender();
+  _holRedraw();
+}
+// ↩ Put back (a song you took out)
+function holPickBack(sk) {
+  const pk = _holPicks();
+  pk.r.delete(sk);
+  _holPicksSave(pk);
+  _holPickRender();
+  _holRedraw();
+}
+
+/* The picker: every song played this season (Nov 1 – Jan 6), most played
+   first, that isn't counted as a Christmas song yet, with a search box;
+   then the ones you took out. A site window (.modal-overlay / .dc-modal),
+   not a festive one. */
+let _holPickQ = '', _holPickSongs = null;
+function _holPickData() {
+  const S = holSeason();
+  const by = new Map();
+  for (const p of allPlays) {
+    const td = tzDateOf(p), m = td.getMonth(), yr = td.getFullYear();
+    const sy = m === 10 || m === 11 ? yr : (m === 0 && td.getDate() <= 6) ? yr - 1 : null;
+    if (sy !== S.y) continue;
+    const sk = songKey(p);
+    const e = by.get(sk);
+    if (e) e.n++; else by.set(sk, { k: sk, title: p.title, artist: p.artist, album: p.album || '', n: 1 });
+  }
+  return [...by.values()].sort((a, b) => b.n - a.n);
+}
+function holPickOpen() {
+  if (!holSeason()) return;
+  let el = document.getElementById('holPick');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'holPick';
+    el.className = 'modal-overlay hol-pk';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'holPickTitle');
+    el.addEventListener('click', e => { if (e.target === el) holPickClose(); });
+    document.body.appendChild(el);
+  }
+  _holPickQ = '';
+  _holPickSongs = _holPickData();
+  el.innerHTML = `<div class="dc-modal dc-frame hol-pk-box">` +
+    `<div class="dc-frame-head"><span class="hol-pk-ico" aria-hidden="true">🎄</span><div class="dc-frame-titles">` +
+    `<h3 class="dc-frame-title" id="holPickTitle">${esc(t('hol_pick_title'))}</h3><p class="dc-frame-sub">${esc(t('hol_pick_sub'))}</p></div>` +
+    `<button type="button" class="dc-btn dc-btn-plain dc-btn-icon dc-modal-close" onclick="holPickClose()" aria-label="${esc(t('hol_close'))}">✕</button></div>` +
+    `<div class="dc-frame-body"><label class="hol-pk-search"><input type="search" class="dc-input" id="holPickQ" placeholder="${esc(t('hol_pick_search'))}" aria-label="${esc(t('hol_pick_search'))}"></label>` +
+    `<div class="hol-pk-body" id="holPickBody"></div></div></div>`;
+  el.querySelector('#holPickQ').addEventListener('input', e => { _holPickQ = e.target.value; _holPickRender(); });
+  _holPickRender();
+  el.classList.add('open');
+  setTimeout(() => el.querySelector('#holPickQ')?.focus(), 50);
+}
+const HOL_PICK_SHOW = 60;   // rows shown at once (search to find the rest)
+function _holPickRender() {
+  const body = document.getElementById('holPickBody');
+  if (!body || !_holPickSongs) return;
+  const D = _holData(), pk = _holPicks();
+  const q = _holPickQ.trim().toLowerCase();
+  const fits = s => !q || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q);
+  const kj = k => esc(JSON.stringify(k));
+  // Songs not counted (or added just now, so the ✓ stays where it was tapped)
+  const list = _holPickSongs.filter(s => fits(s) && !(D.auto.has(s.k) && !pk.r.has(s.k)) && !pk.r.has(s.k));
+  const row = (s, btn) => `<div class="hol-pk-row">${dcPlArtHtml(s, 'hol-pk-art')}<div class="hol-tx"><div class="hol-pk-t">${esc(s.title)}</div>` +
+    `<div class="hol-pk-a">${esc(s.artist)} · ${esc(tCount('plays', s.n))}</div></div>${btn}</div>`;
+  let html = list.length
+    ? list.slice(0, HOL_PICK_SHOW).map(s => row(s, pk.a.has(s.k)
+        ? `<button type="button" class="dc-btn dc-btn-sm hol-pk-on" onclick="holPickUndo(${kj(s.k)})" aria-pressed="true">✓ ${esc(t('hol_pick_added'))}</button>`
+        : `<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="holPickAdd(${kj(s.k)})">＋ ${esc(t('hol_pick_add'))}</button>`)).join('') +
+      (list.length > HOL_PICK_SHOW ? `<p class="hol-pk-note">${esc(t('hol_pick_more', { n: (list.length - HOL_PICK_SHOW).toLocaleString() }))}</p>` : '')
+    : `<p class="hol-pk-note">${esc(t(q ? 'hol_pick_none_q' : 'hol_pick_none'))}</p>`;
+  // Taken out by you (any season), with ↩ Put back
+  const outs = [...pk.r].map(k => _holPickSongs.find(s => s.k === k) || (() => { const [ti, ar] = k.split('|||'); return { k, title: ti, artist: ar, n: 0 }; })()).filter(fits);
+  if (outs.length) {
+    html += `<h4 class="hol-pk-h">${esc(t('hol_pick_out'))}</h4>` + outs.map(s => row(s,
+      `<button type="button" class="dc-btn dc-btn-normal dc-btn-sm" onclick="holPickBack(${kj(s.k)})">↩ ${esc(t('hol_pick_back'))}</button>`)).join('');
+  }
+  body.innerHTML = html;
+  if (typeof dcPlLoadArt === 'function') dcPlLoadArt(body);
+}
+function holPickClose() {
+  const el = document.getElementById('holPick');
+  if (el) el.classList.remove('open');
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const el = document.getElementById('holPick');
+  if (el && el.classList.contains('open')) { e.stopPropagation(); holPickClose(); }
 }, true);
 
 // ─── TOP BAR BUTTON ───────────────────────────────────────────────────────

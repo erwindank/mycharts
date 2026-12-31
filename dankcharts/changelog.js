@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 582;
+const DC_CL_I18N_V = 583;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -523,6 +523,9 @@ const DC_CL_HIGHLIGHTS = [
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
 
+  { d: '2026-12-31', t: 'feature', a: 'player',
+    title: "Add or take out songs on your Christmas chart",
+    detail: "Songs that don't have Christmas in the name can now be added by hand: tap \uff0b Add songs on the Christmas Chart to see what you played this season and add any of them. A \u2715 on each row takes out a song that isn't a Christmas song. Your picks are saved to your account, count every year, and also count for the holiday awards." },
   { d: '2026-12-31', t: 'feature', a: 'player',
     title: "Holiday playlists for Christmas and New Year",
     detail: "From mid-November to January 6, Playlists has a festive card. The Christmas side has your Christmas chart for the season (with moves against last year) and the Christmas classics you come back to every December. The New Year side has a countdown of your year's Top 10 (it can even time #1 for midnight), every weekly #1 of the year, and your first song of the new year. Play, save or share any of them. A button in the top bar, a Stats tile and a few notifications point you there." },

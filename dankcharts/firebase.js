@@ -29,6 +29,7 @@ const AUTO_SAVE_KEYS = [
   'dc_edit_dest',          // Edit play: save to Sheet / Last.fm
   'dc_cert_plaque',        // Certifications plaque wall options
   'dc_sxCmp',              // Stats → Compare: the current picks
+  'dc_hol_picks',          // holiday card: songs added / taken out by hand (holiday.js HOL_PICKS_KEY)
   // the site language (translations.js setLanguage). The account had 'dc_lang'
   // in SYNC_KEYS, a key nothing writes, so each browser kept its own
   // language: English in one, Spanish in another (fixed 2026-12-02)

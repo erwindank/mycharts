@@ -8585,6 +8585,21 @@ TRANSLATIONS['pt-BR'] = Object.assign({
     nt_hol_eve: "Véspera de Natal: {{n}} músicas de Natal que você volta a ouvir todo dezembro",
     nt_hol_ny: "Sua contagem regressiva de {{y}} está pronta. Comece antes da meia-noite!",
     nt_hol_first: "Sua primeira música de {{y}}: “{{title}}” de {{artist}}",
+    hol_add_songs: "Adicionar músicas",
+    hol_mine: "adicionada por você",
+    hol_mine_tip: "Você adicionou esta. Toque para tirar de novo.",
+    hol_not_xmas: "Não é música de Natal",
+    hol_out_toast: "Removida. Você pode colocá-la de volta em ＋ Adicionar músicas.",
+    hol_pick_title: "Adicionar músicas de Natal",
+    hol_pick_sub: "Músicas que você ouviu nesta temporada e que ainda não contam. Toque em ＋ para adicionar; ela conta todo ano.",
+    hol_pick_search: "Busque músicas ou artistas",
+    hol_pick_add: "Adicionar",
+    hol_pick_added: "Adicionada",
+    hol_pick_more: "Mais {{n}}: busque para encontrá-las",
+    hol_pick_none: "Todas as músicas que você ouviu nesta temporada já contam.",
+    hol_pick_none_q: "Nenhuma música corresponde a essa busca.",
+    hol_pick_out: "Removidas por você",
+    hol_pick_back: "Colocar de volta",
     // ── end holiday season ──
 }, TRANSLATIONS['pt-BR']);
 DC_I18N_LOADED['pt-BR'] = true;

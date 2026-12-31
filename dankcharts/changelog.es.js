@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Add or take out songs on your Christmas chart":
+    ["Agrega o quita canciones de tu ranking navideño",
+     "Ahora puedes agregar a mano canciones que no dicen Navidad en el nombre: toca ＋ Agregar canciones en el Ranking navideño para ver lo que escuchaste esta temporada y agregar cualquiera. La ✕ de cada fila quita una canción que no es navideña. Lo que elijas se guarda en tu cuenta, cuenta todos los años y también para los premios de fiestas."],
   "Holiday playlists for Christmas and New Year":
     ["Playlists de fiestas para Navidad y Año Nuevo",
      "De mediados de noviembre al 6 de enero, Playlists tiene una tarjeta festiva. El lado de Navidad trae tu ranking navideño de la temporada (con los cambios frente al año pasado) y los clásicos navideños a los que vuelves cada diciembre. El lado de Año Nuevo trae una cuenta regresiva de tu Top 10 del año (hasta puede hacer que el #1 suene a medianoche), cada #1 semanal del año y tu primera canción del año nuevo. Reproduce, guarda o comparte cualquiera. Un botón en la barra superior, una tarjeta en Estadísticas y algunas notificaciones te llevan ahí."],

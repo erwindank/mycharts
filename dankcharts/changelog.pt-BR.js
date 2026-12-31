@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Add or take out songs on your Christmas chart":
+    ["Adicione ou tire músicas do seu ranking de Natal",
+     "Agora dá para adicionar à mão músicas que não têm Natal no nome: toque em ＋ Adicionar músicas no Ranking de Natal para ver o que você ouviu nesta temporada e adicionar qualquer uma. O ✕ de cada linha tira uma música que não é de Natal. Suas escolhas ficam salvas na sua conta, contam todo ano e também valem para os prêmios de fim de ano."],
   "Holiday playlists for Christmas and New Year":
     ["Playlists de fim de ano para o Natal e o Ano-Novo",
      "De meados de novembro até 6 de janeiro, Playlists ganha um cartão festivo. O lado do Natal traz seu ranking de Natal da temporada (com as mudanças em relação ao ano passado) e os clássicos de Natal que você volta a ouvir todo dezembro. O lado do Ano-Novo traz uma contagem regressiva do seu Top 10 do ano (dá até para o #1 tocar à meia-noite), cada #1 semanal do ano e sua primeira música do ano novo. Toque, salve ou compartilhe qualquer um. Um botão na barra de cima, um bloco em Estatísticas e algumas notificações levam você até lá."],

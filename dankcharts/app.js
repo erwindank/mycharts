@@ -55917,7 +55917,12 @@ function _awardsInHolidaySeason(p) {
 }
 // Does this play count toward a song's holiday score?
 function _awardsHolidayPlay(p) {
-  return _isHolidayTitled(p) || _awardsInHolidaySeason(p);
+  // Songs you added or took out on the holiday card (holiday.js holPick):
+  // added = a Christmas song all year; taken out = no longer one by its
+  // title (its plays in the season still count, like any song's)
+  const pick = typeof holPick === 'function' ? holPick(songKey(p)) : 0;
+  if (pick === 1) return true;
+  return (pick !== -1 && _isHolidayTitled(p)) || _awardsInHolidaySeason(p);
 }
 
 // Night runs 10pm – 4am, morning 5am – 11am
