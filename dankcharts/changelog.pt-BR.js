@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "Song covers on the holiday lists and a sharper share picture":
+    ["Capas nas listas de fim de ano e uma imagem para compartilhar mais nítida",
+     "O Ranking de Natal, o Ranking do Réveillon, Músicas de Ano-Novo e Auld Lang Syne agora mostram a capa de cada música. Compartilhar gera uma imagem bem mais nítida, também com as capas e o #1 em destaque no topo, e você vê a imagem antes de compartilhar ou baixar."],
   "A New Year's Eve chart and New Year songs":
     ["Um ranking do Réveillon e músicas de Ano-Novo",
      "O lado do Ano-Novo do cartão de fim de ano ganhou duas listas. O Ranking do Réveillon ordena o que você ouve das 18h de 31 de dezembro até as 6h de 1º de janeiro, compara com a festa do ano passado e mostra a música que tocava na virada. Músicas de Ano-Novo reúne músicas como Auld Lang Syne, que agora têm sua própria lista em vez de ficar no ranking de Natal, e lá você também pode adicionar ou tirar músicas."],
@@ -5081,6 +5084,14 @@ window.DC_CHANGELOG_I18N['pt-BR'] = {
 /* Highlight cards (DC_CL_HIGHLIGHTS in changelog.js), keyed by id. */
 window.DC_CL_HIGHLIGHTS_I18N = window.DC_CL_HIGHLIGHTS_I18N || {};
 window.DC_CL_HIGHLIGHTS_I18N["pt-BR"] = {
+  "holiday-season": {
+    title: "Rankings e playlists de fim de ano",
+    intro: "Até 6 de janeiro, Playlists tem um cartão festivo para o Natal e o Ano-Novo.",
+    points: [
+      "Seu ranking de Natal e os clássicos que você ouve todo dezembro.",
+      "Uma contagem regressiva do seu Top 10 do ano, seu ranking do Réveillon e sua primeira música do ano.",
+      "Toque, salve ou compartilhe qualquer um como imagem."
+    ] },
   "soundtrack-film": {
     title: "Reproduza seu ano como a trilha sonora da sua vida",
     intro: "Reproduzir seu ano em Sua Trilha Sonora agora percorre seu ano, seu mês ou toda a sua história como a trilha sonora da sua vida, faixa por faixa.",

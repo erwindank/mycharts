@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Song covers on the holiday lists and a sharper share picture":
+    ["Portadas en las listas de fiestas y una imagen para compartir más nítida",
+     "El Ranking navideño, el Ranking de Nochevieja, Canciones de Año Nuevo y Auld Lang Syne ahora muestran la portada de cada canción. Compartir crea una imagen mucho más nítida, también con las portadas y el #1 en grande arriba, y la ves antes de compartirla o descargarla."],
   "A New Year's Eve chart and New Year songs":
     ["Un ranking de Nochevieja y canciones de Año Nuevo",
      "El lado de Año Nuevo de la tarjeta de fiestas tiene dos listas nuevas. El Ranking de Nochevieja ordena lo que escuchas desde las 6 p. m. del 31 de diciembre hasta las 6 a. m. del 1 de enero, lo compara con la fiesta del año pasado y muestra la canción que sonaba al empezar el año. Canciones de Año Nuevo reúne canciones como Auld Lang Syne, que ahora tienen su propia lista en vez de estar en el ranking navideño, y ahí también puedes agregar o quitar canciones."],
@@ -5085,6 +5088,14 @@ window.DC_CHANGELOG_I18N['es'] = {
 /* Highlight cards (DC_CL_HIGHLIGHTS in changelog.js), keyed by id. */
 window.DC_CL_HIGHLIGHTS_I18N = window.DC_CL_HIGHLIGHTS_I18N || {};
 window.DC_CL_HIGHLIGHTS_I18N["es"] = {
+  "holiday-season": {
+    title: "Rankings y playlists de fiestas",
+    intro: "Hasta el 6 de enero, Playlists tiene una tarjeta festiva para Navidad y Año Nuevo.",
+    points: [
+      "Tu ranking navideño y los clásicos que escuchas cada diciembre.",
+      "Una cuenta regresiva de tu Top 10 del año, tu ranking de Nochevieja y tu primera canción del año.",
+      "Reprodúcelos, guárdalos o compártelos como imagen."
+    ] },
   "soundtrack-film": {
     title: "Reproduce tu año como la banda sonora de tu vida",
     intro: "Reproduce tu año en Tu Banda Sonora ahora recorre tu año, tu mes o toda tu historia como la banda sonora de tu vida, pista a pista.",

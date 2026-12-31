@@ -56058,3 +56058,18 @@ body.hol-show-lock { overflow: hidden; }
 /* New Year's Eve Chart: your song at midnight (holiday.js) */
 .hol-mid { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: rgba(251, 183, 56, 0.14); border: 1px solid rgba(251, 183, 56, 0.45); font-size: 0.875rem; line-height: 1.4; }
 .hol-mid span { color: rgba(255, 255, 255, 0.78); }
+/* Holiday card rows with covers (2026-12-31): the ▲▼ / NEW chip sits under
+   the rank, so every list has the cover in the same column */
+.hol-rk { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; }
+.hol-rk-mv { display: block; font-family: var(--font-sans); }
+.hol-rk-mv .hol-mv { display: inline-block; min-width: 30px; padding: 2px 4px; font-size: 0.625rem; }
+.hol-run { grid-template-columns: 84px 44px minmax(0, 1fr) auto; }
+@media (max-width: 600px) { .hol-run { grid-template-columns: 64px 36px minmax(0, 1fr) auto; } .hol-rk-mv .hol-mv { min-width: 26px; } }
+
+/* Share window: the picture, then Share / Download */
+.hol-sh .hol-sh-box { max-width: 520px; }
+.hol-sh-pic { display: grid; place-items: center; min-height: 240px; border-radius: 12px; background: var(--bg3); overflow: hidden; }
+.hol-sh-pic img { display: block; width: 100%; height: auto; }
+.hol-sh-wait { color: var(--text3); font-size: 0.875rem; padding: 0 16px; text-align: center; }
+.hol-sh-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: var(--sp-3, 12px); }
+.hol-sh-acts:empty { display: none; }

@@ -377,14 +377,15 @@ function _holAddBtn(inRow, mode) {
 }
 
 // One song row: rank, chip or cover, title/artist, right-hand note
-function _holRow(rank, left, tr, right, k, mode = 'xmas') {
+function _holRow(rank, left, tr, right, k, mode = 'xmas', mv = '') {
   // Christmas / New Year song lists (k given): an "added by you" tag that
   // undoes the add, and a ✕ that takes the song out
   const D = _holData();
   const mine = k && _holPickSets(mode).add.has(k) && !(mode === 'ny' ? D.nyAuto : D.auto).has(k);
   const kj = k ? esc(JSON.stringify(k)) : '', mj = `'${mode === 'ny' ? 'ny' : 'xmas'}'`;
   const notTxt = t(mode === 'ny' ? 'hol_not_ny' : 'hol_not_xmas');
-  return `<div class="hol-row${k ? ' has-x' : ''}"><span class="hol-rk">${rank}</span>${left}` +
+  // mv: the ▲▼ / NEW chip, shown under the rank so the cover gets its own column
+  return `<div class="hol-row${k ? ' has-x' : ''}"><span class="hol-rk">${rank}${mv ? `<span class="hol-rk-mv">${mv}</span>` : ''}</span>${left}` +
     `<div class="hol-tx"><div class="hol-t">${esc(tr.title)}</div><div class="hol-a">${esc(tr.artist)}${tr.sub ? ' · ' + esc(tr.sub) : ''}</div>` +
     // the tag on its own line, so a long artist name can't cut it off
     (mine ? `<button type="button" class="hol-mine" onclick="holPickUndo(${kj},${mj})" title="${esc(t('hol_mine_tip'))}">${esc(t('hol_mine'))}</button>` : '') + `</div>` +
@@ -409,7 +410,7 @@ function _holXmasBody(S) {
   const list = _holAll ? rows : rows.slice(0, 10);
   return _holActs('chart') +
     `<p class="hol-hint">${esc(t('hol_chart_hint'))}</p>` +
-    `<div class="hol-rows">${list.map(r => _holRow(r.rank, _holMv(r.mv), r, tCountHtml('plays', r.n), r.k)).join('')}</div>` +
+    `<div class="hol-rows">${list.map(r => _holRow(r.rank, dcPlArtHtml(r, 'hol-art'), r, tCountHtml('plays', r.n), r.k, 'xmas', _holMv(r.mv))).join('')}</div>` +
     (rows.length > 10 ? `<button type="button" class="hol-more" onclick="holToggleAll()">${esc(_holAll ? t('hol_fewer') : t('hol_see_all', { n: rows.length }))}</button>` : '');
 }
 
@@ -429,14 +430,14 @@ function _holNyBody(S) {
     const list = _holAll ? rows : rows.slice(0, 10);
     return _holActs('party') + `<p class="hol-hint">${esc(t('hol_party_hint'))}</p>` +
       (S.jan ? midHtml(S.y, t('hol_mid_now', { ny: S.ny })) : '') +
-      `<div class="hol-rows">${list.map(r => _holRow(r.rank, _holMv(r.mv), r, tCountHtml('plays', r.n))).join('')}</div>` +
+      `<div class="hol-rows">${list.map(r => _holRow(r.rank, dcPlArtHtml(r, 'hol-art'), r, tCountHtml('plays', r.n), '', 'xmas', _holMv(r.mv))).join('')}</div>` +
       (rows.length > 10 ? `<button type="button" class="hol-more" onclick="holToggleAll()">${esc(_holAll ? t('hol_fewer') : t('hol_see_all', { n: rows.length }))}</button>` : '');
   }
   if (sub === 'nysongs') {
     const rows = holChartMoves(S.y, 'ny');
     if (!rows.length) return _holEmpty(t('hol_nysongs_empty')) + _holAddBtn(false, 'ny');
     return _holActs('nysongs') + `<p class="hol-hint">${esc(t('hol_nysongs_hint'))}</p>` +
-      `<div class="hol-rows">${rows.map(r => _holRow(r.rank, _holMv(r.mv), r, tCountHtml('plays', r.n), r.k, 'ny')).join('')}</div>`;
+      `<div class="hol-rows">${rows.map(r => _holRow(r.rank, dcPlArtHtml(r, 'hol-art'), r, tCountHtml('plays', r.n), r.k, 'ny', _holMv(r.mv))).join('')}</div>`;
   }
   if (sub === 'als') {
     const runs = holWeeklyOnes(S.y);
@@ -445,7 +446,7 @@ function _holNyBody(S) {
     return _holActs('als', t('hol_play_year')) +
       `<p class="hol-hint">${esc(t('hol_als_hint', { y: S.y, runs: runs.length, songs: new Set(runs.map(r => r.k)).size }))}</p>` +
       `<div class="hol-rows">${runs.map(r => `<div class="hol-run"><div class="hol-wk">${esc(r.weeks > 1 ? t('hol_weeks_range', { a: r.from, b: r.to }) : t('hol_week_n', { n: r.from }))}<div class="hol-bar" style="width:${(r.weeks / max * 100).toFixed(1)}%"></div></div>` +
-        `<div class="hol-tx"><div class="hol-t">${esc(r.title)}</div><div class="hol-a">${esc(r.artist)}</div></div><span class="hol-p">${esc(t(r.weeks === 1 ? 'hol_wks_one' : 'hol_wks_other', { n: r.weeks }))}</span></div>`).join('')}</div>`;
+        dcPlArtHtml(r, 'hol-art') + `<div class="hol-tx"><div class="hol-t">${esc(r.title)}</div><div class="hol-a">${esc(r.artist)}</div></div><span class="hol-p">${esc(t(r.weeks === 1 ? 'hol_wks_one' : 'hol_wks_other', { n: r.weeks }))}</span></div>`).join('')}</div>`;
   }
   if (sub === 'first') {
     const past = holPastFirsts(S.ny);
@@ -569,74 +570,232 @@ function holSave(what) {
   dcPlToast(t('hol_saved', { name }));
 }
 
-/* Share: a 1080×1350 picture of the list (or the first-song card), drawn on
-   a canvas like the Stats Overview's picture. Phones get the share sheet,
-   computers a download. */
-async function holShare(what) {
+/* Share (redone 2026-12-31 after the user found the first one blurry and
+   bare): a 1080×1350 design drawn at 2× (2160×2700 pixels) with the song
+   covers: the #1 big with its cover, #2–10 as rows with a small cover, and
+   each list's own number on the right (plays, Decembers, weeks at #1). The
+   first-song card gets its cover too.
+
+   Covers come through the share cards' own lookup (_igFetchArtWithFallback:
+   your picked picture first, then the image sources, hi-res) and are turned
+   into data URLs (_igToDataUrl) so the canvas can still be saved. A song
+   without one gets a coloured tile with its initials.
+
+   Loading covers takes a moment, and a phone only lets a page open the share
+   sheet straight after a tap. So the picture opens in a small window first
+   (#holShareBox) with Share (phones) and Download, both a fresh tap. */
+const HOL_SH_W = 1080, HOL_SH_H = 1350, HOL_SH_SCALE = 2;
+
+// The rows of a list as the picture shows them (#1 first), with their note
+function _holShareRows(what) {
   const S = holSeason();
-  if (!S) return;
-  const W = 1080, H = 1350;
+  if (!S) return [];
+  const pl = n => tCount('plays', n);
+  if (what === 'chart') return holChristmasChart(S.y).map(r => ({ title: r.title, artist: r.artist, album: r.album, note: pl(r.n) }));
+  if (what === 'party') return holChartMoves(S.y, 'party').map(r => ({ title: r.title, artist: r.artist, album: r.album, note: pl(r.n) }));
+  if (what === 'nysongs') return holChartMoves(S.y, 'ny').map(r => ({ title: r.title, artist: r.artist, album: r.album, note: pl(r.n) }));
+  if (what === 'classics') return holClassics(S.y).songs.map(r => ({ title: r.title, artist: r.artist, album: r.album, note: t('hol_decs', { n: r.decs }) }));
+  if (what === 'count') return holTop10(S.y).map(r => ({ title: r.title, artist: r.artist, album: r.album || '', note: pl(r.count || 0) }));
+  if (what === 'als') return holWeeklyOnes(S.y).map(r => ({ title: r.title, artist: r.artist, album: '', note: t(r.weeks === 1 ? 'hol_wks_one' : 'hol_wks_other', { n: r.weeks }) }));
+  return [];
+}
+
+// A cover as an Image the canvas can save, or null (6 s at most)
+async function _holCoverImg(tr) {
+  try {
+    const find = (async () => {
+      let url = typeof _igFetchArtWithFallback === 'function'
+        ? await _igFetchArtWithFallback('songs', { title: tr.title, artist: tr.artist, album: tr.album || '' })
+        : await getArtAuto('song', tr.title, tr.artist);
+      if (!url) return null;
+      const data = typeof _igToDataUrl === 'function' ? await _igToDataUrl(url) : null;
+      if (!data) return null;
+      return await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = data; });
+    })();
+    return await Promise.race([find, new Promise(r => setTimeout(() => r(null), 6000))]);
+  } catch (e) { return null; }
+}
+
+// Rounded rectangle path
+function _holRR(x, X, Y, w, h, r) {
+  x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r);
+  x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath();
+}
+// A cover (or an initials tile) in a rounded square, cropped to fill it
+function _holDrawCover(x, im, X, Y, size, r, tr, i) {
+  x.save(); _holRR(x, X, Y, size, size, r); x.clip();
+  if (im) {
+    const s = Math.min(im.width, im.height);
+    x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, X, Y, size, size);
+  } else {
+    const cols = ['#e9444b', '#4da5eb', '#8252a4', '#fbb738', '#34d399', '#f6962c', '#ae3473', '#326a9f'];
+    x.fillStyle = cols[i % cols.length]; x.fillRect(X, Y, size, size);
+    x.fillStyle = '#fff'; x.font = `800 ${Math.round(size * 0.36)}px "Bricolage Grotesque", sans-serif`;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText((tr.title || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '♪', X + size / 2, Y + size / 2 + 2);
+    x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  }
+  x.restore();
+}
+// Text in `max` width: shrinks to `min` px first, then ends with …
+function _holFitText(x, txt, max, weight, size, min, fam) {
+  let sz = size;
+  x.font = `${weight} ${sz}px ${fam}`;
+  while (x.measureText(txt).width > max && sz > min) { sz -= 2; x.font = `${weight} ${sz}px ${fam}`; }
+  if (x.measureText(txt).width <= max) return txt;
+  let s = txt;
+  while (s.length > 1 && x.measureText(s + '…').width > max) s = s.slice(0, -1);
+  return s.trim() + '…';
+}
+
+async function _holDrawShare(what) {
+  const S = holSeason();
+  if (!S) return null;
+  const W = HOL_SH_W, H = HOL_SH_H;
   const c = document.createElement('canvas');
-  c.width = W; c.height = H;
+  c.width = W * HOL_SH_SCALE; c.height = H * HOL_SH_SCALE;
   const x = c.getContext('2d');
+  x.scale(HOL_SH_SCALE, HOL_SH_SCALE);
+  x.imageSmoothingQuality = 'high';
   const xmas = what === 'chart' || what === 'classics';
+  const disp = '"Bricolage Grotesque", sans-serif', body = '"IBM Plex Sans", sans-serif';
+  try { await Promise.all([document.fonts.load('800 96px "Bricolage Grotesque"'), document.fonts.load('700 40px "IBM Plex Sans"'), document.fonts.load('500 40px "IBM Plex Sans"')]); } catch (e) { }
+
+  // What goes on it, and the covers (all at once)
+  let rows = [], first = null;
+  if (what === 'first') { first = holFirstSong(S.ny); if (!first) return null; }
+  else { rows = _holShareRows(what).slice(0, 10); if (!rows.length) return null; }
+  const covers = await Promise.all((first ? [first] : rows).map(_holCoverImg));
+
+  // Background: the festive gradient, the #1's cover faint over it, snow / sparkles
   const g = x.createLinearGradient(0, 0, W, H);
   if (what === 'first') { g.addColorStop(0, '#fbb738'); g.addColorStop(0.55, '#e9444b'); g.addColorStop(1, '#643992'); }
   else if (xmas) { g.addColorStop(0, '#a3192a'); g.addColorStop(0.5, '#5c0d1a'); g.addColorStop(1, '#0f3a2a'); }
   else { g.addColorStop(0, '#3b2a07'); g.addColorStop(0.5, '#140f2b'); g.addColorStop(1, '#06070f'); }
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  try { await document.fonts.load('800 96px "Bricolage Grotesque"'); await document.fonts.load('600 40px "IBM Plex Sans"'); } catch (e) { }
-  const disp = '"Bricolage Grotesque", sans-serif', body = '"IBM Plex Sans", sans-serif';
-  // Snow or sparkles
+  if (covers[0]) {
+    // a big, very faint copy of the #1's cover behind the top. It is drawn on
+    // its own canvas and masked with a soft round fade, so it melts into the
+    // background with no hard edge on any side.
+    const im = covers[0], s = Math.min(im.width, im.height), D = 900 * HOL_SH_SCALE;
+    const bc = document.createElement('canvas'); bc.width = bc.height = D;
+    const bx = bc.getContext('2d');
+    bx.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, D, D);
+    const m = bx.createRadialGradient(D / 2, D / 2, D * 0.12, D / 2, D / 2, D / 2);
+    m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+    bx.globalCompositeOperation = 'destination-in'; bx.fillStyle = m; bx.fillRect(0, 0, D, D);
+    x.save(); x.globalAlpha = what === 'first' ? 0.14 : 0.2;
+    x.drawImage(bc, W - 760, -160, 900, 900);
+    x.restore();
+  }
   for (let i = 0; i < 70; i++) {
-    const px = (i * 157) % W, py = (i * 263) % (H - 200), r = 2 + (i % 4);
-    x.globalAlpha = 0.15 + (i % 5) * 0.08;
+    const px = (i * 157) % W, py = (i * 263) % (H - 200), r = 1.5 + (i % 4);
+    x.globalAlpha = 0.12 + (i % 5) * 0.07;
     x.fillStyle = xmas || what === 'first' ? '#fff' : '#fbb738';
     x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
   }
   x.globalAlpha = 1;
-  const fit = (txt, max) => { let s = txt; while (x.measureText(s).width > max && s.length > 2) s = s.slice(0, -2); return s === txt ? s : s.trim() + '…'; };
   x.fillStyle = '#fff';
-  if (what === 'first') {
-    const f = holFirstSong(S.ny);
-    if (!f) return;
-    x.font = `600 40px ${body}`; x.fillText(t('hol_first_of', { y: S.ny }).toUpperCase(), 80, 160);
-    x.font = `800 230px ${disp}`; x.fillText(f.time, 70, 560);
-    x.font = `800 84px ${disp}`; x.fillText(fit(f.title, W - 160), 80, 720);
-    x.font = `500 48px ${body}`; x.fillText(fit(f.artist, W - 160), 80, 800);
+  x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = 12;   // keeps white text clear over covers
+
+  if (first) {
+    x.font = `700 34px ${body}`; x.fillText(t('hol_first_of', { y: S.ny }).toUpperCase(), 80, 130);
+    _holDrawCover(x, covers[0], 80, 190, 440, 28, first, 0);
+    x.font = `800 200px ${disp}`; x.fillText(first.time, 72, 840);
+    x.fillText(_holFitText(x, first.title, W - 160, 800, 84, 48, disp), 80, 960);
+    x.fillText(_holFitText(x, first.artist, W - 160, 500, 46, 30, body), 80, 1030);
     const past = holPastFirsts(S.ny).slice(0, 3);
-    x.font = `500 34px ${body}`; x.globalAlpha = 0.85;
-    past.forEach((p, i) => x.fillText(fit(`${p.year} · ${p.title} — ${p.artist}`, W - 160), 80, 940 + i * 60));
+    x.globalAlpha = 0.88;
+    past.forEach((p, i) => x.fillText(_holFitText(x, `${p.year} · ${p.title} — ${p.artist}`, W - 160, 500, 32, 24, body), 80, 1110 + i * 50));
     x.globalAlpha = 1;
   } else {
-    const tracks = _holTracks(what);
-    if (!tracks.length) return;
-    x.font = `600 36px ${body}`; x.fillText(((xmas ? '🎄 ' : '🎆 ') + t(xmas ? 'hol_tile_title' : 'hol_ny')).toUpperCase(), 80, 140);   // no "until Jan 6" on a picture that's kept
-    x.font = `800 76px ${disp}`; x.fillText(fit(_holName(what), W - 160), 80, 235);
-    const rows = what === 'count' ? tracks.slice().reverse().slice(0, 10) : tracks.slice(0, 10);   // the countdown shows #1 on top
-    rows.forEach((tr, i) => {
-      const Y = 330 + i * 84;
-      x.globalAlpha = 0.16; x.fillStyle = '#000'; x.fillRect(70, Y - 54, W - 140, 74); x.globalAlpha = 1;
-      x.fillStyle = xmas ? '#fff' : '#fbb738'; x.font = `800 44px ${disp}`; x.textAlign = 'center';
-      x.fillText(String(i + 1), 130, Y); x.textAlign = 'left';
-      x.fillStyle = '#fff'; x.font = `700 36px ${body}`; x.fillText(fit(tr.title, W - 320), 190, Y - 8);
-      x.globalAlpha = 0.75; x.font = `500 26px ${body}`; x.fillText(fit(tr.artist, W - 320), 190, Y + 20); x.globalAlpha = 1;
+    // Header
+    x.font = `700 32px ${body}`;
+    x.fillText(((xmas ? '🎄 ' : '🎆 ') + t(xmas ? 'hol_tile_title' : 'hol_ny')).toUpperCase(), 80, 112);
+    x.fillText(_holFitText(x, _holName(what), W - 160, 800, 76, 48, disp), 80, 196);
+    // #1: big cover, the number, title, artist, note
+    const one = rows[0];
+    _holDrawCover(x, covers[0], 80, 250, 300, 24, one, 0);
+    const tx = 420, tw = W - tx - 80;
+    x.fillStyle = xmas ? '#fff' : '#fbb738';
+    x.font = `800 120px ${disp}`; x.fillText('#1', tx - 6, 370);
+    x.fillStyle = '#fff';
+    x.fillText(_holFitText(x, one.title, tw, 800, 54, 32, disp), tx, 446);
+    x.globalAlpha = 0.85; x.fillText(_holFitText(x, one.artist, tw, 500, 34, 24, body), tx, 494);
+    x.globalAlpha = 0.7; x.fillText(_holFitText(x, one.note, tw, 600, 28, 22, body), tx, 540);
+    x.globalAlpha = 1;
+    // #2 – #10
+    const top = 600, rowH = 72, gap = 8;
+    x.shadowBlur = 0;
+    rows.slice(1).forEach((tr, j) => {
+      const i = j + 1, Y = top + j * (rowH + gap);
+      x.fillStyle = 'rgba(0,0,0,0.24)'; _holRR(x, 70, Y, W - 140, rowH, 14); x.fill();
+      x.fillStyle = xmas ? '#fff' : '#fbb738'; x.font = `800 38px ${disp}`; x.textAlign = 'center';
+      x.fillText(String(i + 1), 126, Y + rowH / 2 + 13); x.textAlign = 'left';
+      _holDrawCover(x, covers[i], 170, Y + 8, rowH - 16, 10, tr, i);
+      const nx = W - 96;
+      x.font = `600 24px ${body}`; x.fillStyle = 'rgba(255,255,255,0.75)'; x.textAlign = 'right';
+      const noteW = x.measureText(tr.note).width;
+      x.fillText(tr.note, nx, Y + rowH / 2 + 8); x.textAlign = 'left';
+      const lx = 254, lw = nx - noteW - 30 - lx;
+      x.fillStyle = '#fff'; x.fillText(_holFitText(x, tr.title, lw, 700, 30, 22, body), lx, Y + 33);
+      x.fillStyle = 'rgba(255,255,255,0.72)'; x.fillText(_holFitText(x, tr.artist, lw, 500, 22, 18, body), lx, Y + 59);
     });
   }
+  x.shadowBlur = 0;
   x.textAlign = 'center';
-  if (typeof dcDrawBrand === 'function') dcDrawBrand(x, W / 2, H - 70, { size: 50, align: 'center', color: '#fff', accent: '#fbb738', light: false });
+  if (typeof dcDrawBrand === 'function') dcDrawBrand(x, W / 2, H - 56, { size: 46, align: 'center', color: '#fff', accent: '#fbb738', light: false });
+  return c;
+}
+
+// Share: the window, then the picture in it
+let _holShareFile = null;
+async function holShare(what) {
+  const S = holSeason();
+  if (!S) return;
+  let el = document.getElementById('holShareBox');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'holShareBox';
+    el.className = 'modal-overlay hol-sh';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.addEventListener('click', e => { if (e.target === el) holShareClose(); });
+    document.body.appendChild(el);
+  }
+  _holShareFile = null;
+  el.innerHTML = `<div class="dc-modal dc-frame hol-sh-box"><div class="dc-frame-head"><div class="dc-frame-titles"><h3 class="dc-frame-title">${esc(t('hol_share'))}</h3></div>` +
+    `<button type="button" class="dc-btn dc-btn-plain dc-btn-icon dc-modal-close" onclick="holShareClose()" aria-label="${esc(t('hol_close'))}">✕</button></div>` +
+    `<div class="dc-frame-body"><div class="hol-sh-pic" id="holSharePic"><p class="hol-sh-wait">${esc(t('hol_share_making'))}</p></div>` +
+    `<div class="hol-sh-acts" id="holShareActs"></div></div></div>`;
+  el.classList.add('open');
+  const c = await _holDrawShare(what);
+  if (!c || !el.classList.contains('open')) return;
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   if (!blob) return;
   const name = 'dankcharts-' + what + '-' + (what === 'first' ? S.ny : S.y) + '.png';
-  const file = new File([blob], name, { type: 'image/png' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-  }
-  const a = document.createElement('a');
-  a.download = name; a.href = URL.createObjectURL(blob); a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  dcPlToast(t('hol_share_saved'));
+  _holShareFile = new File([blob], name, { type: 'image/png' });
+  const url = URL.createObjectURL(blob);
+  document.getElementById('holSharePic').innerHTML = `<img src="${url}" alt="">`;
+  const canShare = navigator.canShare && navigator.canShare({ files: [_holShareFile] });
+  document.getElementById('holShareActs').innerHTML =
+    (canShare ? `<button type="button" class="dc-btn dc-btn-main" onclick="holShareSend()">${esc(t('hol_share'))}</button>` : '') +
+    `<a class="dc-btn ${canShare ? 'dc-btn-normal' : 'dc-btn-main'}" href="${url}" download="${esc(name)}" onclick="setTimeout(() => dcPlToast(t('hol_share_saved')), 300)">${esc(t('hol_download'))}</a>`;
 }
+// Share button: the phone's share sheet, straight from the tap
+async function holShareSend() {
+  if (!_holShareFile) return;
+  try { await navigator.share({ files: [_holShareFile] }); } catch (e) { }
+}
+function holShareClose() {
+  const el = document.getElementById('holShareBox');
+  if (el) el.classList.remove('open');
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const el = document.getElementById('holShareBox');
+  if (el && el.classList.contains('open')) { e.stopPropagation(); holShareClose(); }
+}, true);
 
 // ─── THE COUNTDOWN SHOW ───────────────────────────────────────────────────
 /* Full-screen show of the year's Top 10, #10 → #1, each place playing a 30-

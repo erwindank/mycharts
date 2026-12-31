@@ -8807,6 +8807,8 @@ const TRANSLATIONS = {
     hol_pick_title_ny: "Add New Year songs",
     hol_pl_party: "New Year's Eve Chart {{y}}",
     hol_pl_nysongs: "New Year Songs {{y}}",
+    hol_share_making: "Making your picture with the song covers…",
+    hol_download: "Download",
     // ── end holiday season ──
   },
 

@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Song covers on the holiday lists and a sharper share picture":
+    ["Capas nas listas das festas e uma imagem para partilhar mais nítida",
+     "A Tabela de Natal, a Tabela da Passagem de Ano, Músicas de Ano Novo e Auld Lang Syne mostram agora a capa de cada música. Partilhar cria uma imagem muito mais nítida, também com as capas e o #1 em destaque no topo, e vês a imagem antes de a partilhares ou descarregares."],
   "A New Year's Eve chart and New Year songs":
     ["Uma tabela da Passagem de Ano e músicas de Ano Novo",
      "O lado do Ano Novo do cartão das festas tem duas listas novas. A Tabela da Passagem de Ano ordena o que ouves das 18h de 31 de dezembro até às 6h de 1 de janeiro, compara com a festa do ano passado e mostra a música que tocava na entrada do ano. Músicas de Ano Novo junta músicas como Auld Lang Syne, que agora têm a sua própria lista em vez de estarem na tabela de Natal, e aí também podes adicionar ou tirar músicas."],
@@ -5081,6 +5084,14 @@ window.DC_CHANGELOG_I18N['pt-PT'] = {
 /* Highlight cards (DC_CL_HIGHLIGHTS in changelog.js), keyed by id. */
 window.DC_CL_HIGHLIGHTS_I18N = window.DC_CL_HIGHLIGHTS_I18N || {};
 window.DC_CL_HIGHLIGHTS_I18N["pt-PT"] = {
+  "holiday-season": {
+    title: "Tabelas e playlists das festas",
+    intro: "Até 6 de janeiro, Playlists tem um cartão festivo para o Natal e o Ano Novo.",
+    points: [
+      "A tua tabela de Natal e os clássicos que ouves todos os dezembros.",
+      "Uma contagem decrescente do teu Top 10 do ano, a tua tabela da Passagem de Ano e a tua primeira música do ano.",
+      "Toca, guarda ou partilha qualquer uma como imagem."
+    ] },
   "soundtrack-film": {
     title: "Reproduz o teu ano como a banda sonora da tua vida",
     intro: "Reproduzir o teu ano em Sua Trilha Sonora percorre agora o teu ano, o teu mês ou toda a tua história como a banda sonora da tua vida, faixa a faixa.",
