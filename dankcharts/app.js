@@ -12011,6 +12011,8 @@ function finalizeLoad() {
   if (window.dcDank100) window.dcDank100.autoSend();
   // The soundtrack season's banner, tab and dots (story.js)
   if (typeof sfSeasonRender === 'function') sfSeasonRender();
+  // The holiday season's top-bar button (holiday.js, Nov 15 – Jan 6)
+  if (typeof holRefresh === 'function') holRefresh();
   // Automatic chart playlists: make the ones for periods that finished since
   // the last run (autoplaylists.js decides what's due)
   if (typeof apRun === 'function') apRun();
@@ -46778,6 +46780,9 @@ function _dcPlLibraryHtml() {
       `<span class="plx-resume-go" aria-hidden="true">${_DC_PL_SVG.play}</span>` +
       `</button>`;
   }
+
+  // Holiday season card (holiday.js, 2026-12-31): Nov 15 – Jan 6 only, '' otherwise
+  if (typeof holCardHtml === 'function') html += holCardHtml();
 
   // Toolbar: totals on the left; search + sort on the right
   if (names.length) {

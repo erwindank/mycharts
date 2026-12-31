@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "Holiday playlists for Christmas and New Year":
+    ["Playlists das festas para o Natal e o Ano Novo",
+     "De meados de novembro até 6 de janeiro, Playlists tem um cartão festivo. O lado do Natal traz a tua tabela de Natal da época (com as subidas e descidas face ao ano passado) e os clássicos de Natal a que voltas todos os dezembros. O lado do Ano Novo traz uma contagem decrescente do teu Top 10 do ano (até pode pôr o #1 a tocar à meia-noite), cada #1 semanal do ano e a tua primeira música do ano novo. Toca, guarda ou partilha qualquer um. Um botão na barra de cima, um bloco nas Estatísticas e algumas notificações levam-te lá."],
   "Changing weeks and tabs is much faster on phones":
     ["Mudar de semana ou de separador está muito mais rápido no telemóvel",
      "Com uma biblioteca grande, cada mudança de semana, mês ou separador bloqueava o telemóvel durante vários segundos enquanto voltava a calcular todo o histórico dos teus rankings. Agora esse histórico é calculado uma vez e guardado, por isso a semana anterior ou a seguinte e voltar a um separador são quase instantâneos. As páginas também carregam mais depressa, e saíres de Recordes antes de acabar já não deixa o telemóvel ocupado nos outros separadores."],

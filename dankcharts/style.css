@@ -55841,3 +55841,185 @@ body.bd2-lock { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .bd2-live, .bd2-dim, .bd2-dlg { animation: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Holiday season (holiday.js, 2026-12-31) — built to the approved mockup.
+   The card on the Playlists page (.hol-card), the top-bar button
+   (#holTbBtn), the Stats tile (.hol-tile) and the countdown show
+   (#holShow). The card keeps its own festive colours in every theme
+   (deep red/green for Christmas, night + gold for New Year), so its text
+   is always white.
+   ═══════════════════════════════════════════════════════════════════════ */
+#topbar .hol-tb[hidden] { display: none !important; }
+#topbar .hol-tb {
+  font-size: var(--fs-sm);
+  gap: 6px;
+  padding: 0 10px;
+  font-weight: 600;
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, #e9444b 60%, transparent);
+  background: color-mix(in srgb, #e9444b 14%, transparent);
+  white-space: nowrap;
+}
+#topbar .hol-tb.is-ny {
+  border-color: color-mix(in srgb, #fbb738 70%, transparent);
+  background: color-mix(in srgb, #fbb738 14%, transparent);
+}
+#topbar .hol-tb:hover { background: color-mix(in srgb, #e9444b 24%, transparent); border-color: #e9444b; }
+#topbar .hol-tb.is-ny:hover { background: color-mix(in srgb, #fbb738 24%, transparent); border-color: #fbb738; }
+.hol-tb-ico { font-size: 1rem; line-height: 1; }
+/* a crowded top bar (dcFitTopbar's tb-tight) or a narrow one: just the emoji */
+#topbar.tb-tight .hol-tb .hol-tb-lbl { display: none; }
+#topbar.tb-tight .hol-tb { padding: 0 8px; }
+/* narrow top bars: just the emoji */
+@media (max-width: 1100px) { #topbar .hol-tb .hol-tb-lbl { display: none; } #topbar .hol-tb { padding: 0 8px; } }
+
+/* ── the card ── */
+.hol-card {
+  scroll-margin-top: 84px;   /* lands below the sticky top bar when opened from a button */
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0 0 var(--sp-5, 22px);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.hol-card.is-xmas { background: radial-gradient(120% 140% at 0% 0%, #a3192a 0%, #5c0d1a 45%, #0f3a2a 100%); }
+.hol-card.is-ny { background: radial-gradient(120% 140% at 100% 0%, #3b2a07 0%, #140f2b 50%, #06070f 100%); }
+.hol-snow, .hol-spark { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.hol-snow i {
+  position: absolute; top: -10px; width: 6px; height: 6px; border-radius: 50%;
+  background: #fff; transform: scale(var(--s, 1));
+  animation: hol-fall linear infinite;
+}
+.hol-spark i {
+  position: absolute; width: 4px; height: 4px; border-radius: 50%;
+  background: #fbb738; box-shadow: 0 0 8px 2px rgba(251, 183, 56, 0.7);
+  animation: hol-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes hol-fall { to { transform: translate(30px, 520px) scale(var(--s, 1)); } }
+@keyframes hol-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.3); } }
+.hol-top { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: flex-start; padding: 18px 20px 6px; }
+.hol-stk {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px;
+  padding: 3px 8px; border-radius: var(--r-xs, 5px);
+  border: 1px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.12);
+  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  transform: rotate(-3deg);
+}
+.hol-h { margin: 0; font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; line-height: 1.08; color: #fff; }
+.hol-sub { margin: 4px 0 0; color: rgba(255, 255, 255, 0.8); font-size: 0.95rem; max-width: 52ch; }
+.hol-tabs { display: flex; gap: 4px; background: rgba(0, 0, 0, 0.28); border-radius: 11px; padding: 4px; }
+.hol-tabs button {
+  border: 0; background: none; color: rgba(255, 255, 255, 0.82); cursor: pointer;
+  padding: 8px 13px; border-radius: 8px; font: 600 0.875rem var(--font-sans); min-height: 40px; white-space: nowrap;
+}
+.hol-tabs button[aria-pressed="true"] { background: #fff; color: #1b0f14; }
+.hol-subtabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 20px 0; }
+.hol-subtabs button {
+  border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.06); color: #fff; cursor: pointer;
+  border-radius: 999px; padding: 6px 13px; font: 500 0.875rem var(--font-sans); min-height: 38px;
+}
+.hol-subtabs button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.22); border-color: #fff; font-weight: 600; }
+.hol-card button:focus-visible, .hol-show button:focus-visible, .hol-tile:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hol-body { padding: 14px 20px 18px; }
+.hol-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.hol-btn {
+  border: 0; border-radius: 10px; padding: 9px 14px; min-height: 40px; cursor: pointer;
+  font: 600 0.875rem var(--font-sans); background: rgba(255, 255, 255, 0.14); color: #fff;
+}
+.hol-btn:hover { background: rgba(255, 255, 255, 0.24); }
+.hol-btn:disabled { opacity: 0.4; cursor: default; }
+.hol-btn.main { background: #fff; color: #1b0f14; }
+.is-ny .hol-btn.main, .hol-show .hol-btn.main { background: #fbb738; color: #241500; }
+.hol-hint { font-size: 0.8125rem; color: rgba(255, 255, 255, 0.75); margin: 0 0 10px; }
+.hol-empty { color: rgba(255, 255, 255, 0.85); margin: 6px 0; }
+.hol-rows { display: grid; gap: 2px; background: rgba(0, 0, 0, 0.22); border-radius: 12px; padding: 6px; }
+.hol-row { display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; }
+.hol-row:hover, .hol-run:hover { background: rgba(255, 255, 255, 0.07); }
+.hol-rk { font-family: var(--font-display); font-weight: 800; font-size: 1.25rem; text-align: center; }
+.hol-art { width: 44px; height: 44px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.12); }
+.hol-mv { font-size: 0.6875rem; font-weight: 800; text-align: center; border-radius: 5px; padding: 2px 0; }
+.hol-mv.up { color: #6ee7b7; } .hol-mv.dn { color: #fda4af; } .hol-mv.eq { color: rgba(255, 255, 255, 0.6); }
+.hol-mv.nw { background: #fbb738; color: #241500; } .hol-mv.re { background: #a5b4fc; color: #1e1b4b; }
+.hol-tx { min-width: 0; }
+.hol-t { font-weight: 600; font-size: 0.95rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hol-a { font-size: 0.8125rem; color: rgba(255, 255, 255, 0.72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hol-p { font-size: 0.8125rem; color: rgba(255, 255, 255, 0.78); text-align: right; white-space: nowrap; }
+.hol-yrs { display: flex; gap: 3px; justify-content: flex-end; margin-bottom: 2px; }
+.hol-yrs i { width: 9px; height: 14px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); }
+.hol-yrs i.on { background: #86efac; }
+.hol-more { display: block; margin: 8px auto 0; background: none; border: 0; color: rgba(255, 255, 255, 0.88); text-decoration: underline; font: 500 0.875rem var(--font-sans); min-height: 36px; cursor: pointer; }
+.hol-run { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; }
+.hol-wk { font-size: 0.75rem; color: rgba(255, 255, 255, 0.72); line-height: 1.3; }
+.hol-bar { height: 6px; border-radius: 3px; background: #fbb738; margin-top: 4px; min-width: 6px; }
+.hol-first { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.hol-fcard {
+  border-radius: 14px; padding: 18px; min-height: 230px; color: #fff;
+  background: linear-gradient(160deg, #fbb738, #e9444b 55%, #643992);
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+.hol-fstk { align-self: flex-start; margin-bottom: auto; padding: 3px 8px; border: 1px solid #fff; border-radius: 5px; background: rgba(0, 0, 0, 0.2); font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; transform: rotate(-3deg); }
+.hol-ftm { font-family: var(--font-display); font-size: 2.75rem; font-weight: 800; line-height: 1; }
+.hol-fttl { font-family: var(--font-display); font-size: 1.375rem; font-weight: 700; margin-top: 8px; line-height: 1.1; }
+.hol-past { background: rgba(0, 0, 0, 0.22); border-radius: 14px; padding: 12px; margin-top: 14px; text-align: left; }
+.hol-first .hol-past { margin-top: 0; }
+.hol-past div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); font-size: 0.875rem; }
+.hol-past div:last-child { border: 0; }
+.hol-past span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hol-locked { text-align: center; padding: 22px 6px; color: rgba(255, 255, 255, 0.86); }
+.hol-locked > b { display: block; font-family: var(--font-display); font-size: 1.375rem; margin-bottom: 6px; color: #fff; }
+@media (max-width: 600px) {
+  .hol-top { padding: 16px 14px 4px; }
+  .hol-subtabs { padding: 8px 14px 0; }
+  .hol-body { padding: 12px 10px 14px; }
+  .hol-row { grid-template-columns: 28px 36px minmax(0, 1fr) auto; gap: 7px; padding: 6px 4px; }
+  .hol-art { width: 36px; height: 36px; }
+  .hol-yrs i { width: 6px; }
+  .hol-run { grid-template-columns: 70px minmax(0, 1fr) auto; }
+}
+
+/* ── Stats → Overview tile ── */
+.hol-tile {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  width: 100%; margin-top: var(--sp-3, 12px); padding: 16px; border: 0; border-radius: 14px;
+  background: linear-gradient(90deg, #7d1424, #0f3a2a); color: #fff; text-align: left; cursor: pointer;
+  font-family: var(--font-sans);
+}
+.hol-tile.is-ny { background: linear-gradient(90deg, #3b2a07, #140f2b); }
+.hol-tile-big { font-size: 2.1rem; line-height: 1; }
+.hol-tile b { display: block; font-family: var(--font-display); font-size: 1.2rem; }
+.hol-tile small { color: rgba(255, 255, 255, 0.82); font-size: 0.8125rem; }
+.hol-tile-go { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); font-weight: 600; font-size: 0.875rem; white-space: nowrap; }
+@media (max-width: 600px) { .hol-tile { grid-template-columns: auto minmax(0, 1fr); } .hol-tile-go { display: none; } }
+
+/* ── the countdown show ── */
+body.hol-show-lock { overflow: hidden; }
+.hol-show {
+  position: fixed; inset: 0; z-index: 10050; display: none;
+  flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 24px; overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #2a1d05, #05060c 70%); color: #fff;
+}
+.hol-show.open { display: flex; }
+.hol-show .hol-cover { width: min(180px, 40vw); aspect-ratio: 1; margin-bottom: 10px; }
+.hol-show-art { width: 100%; height: 100%; border-radius: 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6); background-color: rgba(255, 255, 255, 0.08); }
+.hol-num { font-family: var(--font-display); font-size: clamp(72px, 15vw, 140px); font-weight: 800; line-height: 0.9; color: #fbb738; text-shadow: 0 0 40px rgba(251, 183, 56, 0.5); }
+.hol-st { font-family: var(--font-display); font-size: clamp(1.375rem, 3.4vw, 2.1rem); font-weight: 700; margin-top: 10px; max-width: 90vw; }
+.hol-ar { color: rgba(255, 255, 255, 0.75); }
+.hol-clock { font-family: var(--font-display); font-size: clamp(64px, 14vw, 120px); font-weight: 800; color: #fbb738; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.hol-clk { position: absolute; top: 16px; left: 16px; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.72); text-align: left; }
+.hol-clk b { display: block; font-size: 1.25rem; color: #fff; }
+.hol-x, .hol-mute { position: absolute; top: 12px; width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 1.1rem; cursor: pointer; }
+.hol-x { right: 12px; } .hol-mute { right: 64px; }
+.hol-ctl { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; justify-content: center; }
+.hol-hny { font-family: var(--font-display); font-size: clamp(2.1rem, 6vw, 3.75rem); font-weight: 800; color: #fbb738; margin-bottom: 8px; }
+.hol-conf { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hol-conf i { position: absolute; top: -12px; width: 8px; height: 12px; animation: hol-confetti 2.8s linear forwards; }
+@keyframes hol-confetti { to { transform: translate(30px, 110vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .hol-snow i, .hol-spark i, .hol-conf i { animation: none; }
+  .hol-conf { display: none; }
+}

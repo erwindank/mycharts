@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 581;
+const DC_CL_I18N_V = 582;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -523,6 +523,9 @@ const DC_CL_HIGHLIGHTS = [
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
 
+  { d: '2026-12-31', t: 'feature', a: 'player',
+    title: "Holiday playlists for Christmas and New Year",
+    detail: "From mid-November to January 6, Playlists has a festive card. The Christmas side has your Christmas chart for the season (with moves against last year) and the Christmas classics you come back to every December. The New Year side has a countdown of your year's Top 10 (it can even time #1 for midnight), every weekly #1 of the year, and your first song of the new year. Play, save or share any of them. A button in the top bar, a Stats tile and a few notifications point you there." },
   { d: '2026-12-24', t: 'fix', a: 'charts',
     title: "Changing weeks and tabs is much faster on phones",
     detail: "With a big library, every change of week, month or tab made a phone freeze for several seconds while it worked out your whole chart history again. That history is now worked out once and kept, so the previous or next week and going back to a tab are close to instant. Pages also load faster, and leaving Records before it finished no longer keeps the phone busy on the other tabs." },

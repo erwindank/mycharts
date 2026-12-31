@@ -290,6 +290,7 @@ function sxRenderOverview() {
       </div>
       <div class="stats-strip sx-tiles">${tiles}</div>
     </div>
+    ${typeof holStatsTileHtml === 'function' ? holStatsTileHtml() : '' /* Holiday season tile, Nov 15 – Jan 6 (holiday.js) */}
     <div class="sx-ov-grid">
       <section class="dc-card sx-ov-card sx-top5" id="sxTop5"></section>
       <div class="sx-ov-pair${prev ? '' : ' is-single'}">

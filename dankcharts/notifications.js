@@ -135,6 +135,12 @@ const NT_KINDS = {
   // on last week's finished chart) or 'thrice' (an album played through p.times times)
   // Last week's critic's report is ready (ratefun.js): p.n scored, p.week its first day
   rt_report: { emoji: '📰', cat: 'ratings', text: p => t('nt_rt_report', { n: p.n }) },
+  // Holiday season (holiday.js holWatch, 2026-12-31). Each opens the holiday
+  // card on the Playlists page at its list (link.tab 'holiday', h, s).
+  hol_xmas: { emoji: '🎄', cat: 'playlist', text: p => t('nt_hol_xmas', { title: p.title, artist: p.artist }) },
+  hol_eve: { emoji: '🎁', cat: 'playlist', text: p => t('nt_hol_eve', { n: p.n }) },
+  hol_ny: { emoji: '🎆', cat: 'playlist', text: p => t('nt_hol_ny', { y: p.y }) },
+  hol_first: { emoji: '🥂', cat: 'playlist', text: p => t('nt_hol_first', { y: p.y, title: p.title, artist: p.artist }) },
   rt_nudge: { emoji: '⭐', cat: 'ratings', text: p => t(p.why === 'no1' ? 'nt_rt_nudge_no1' : 'nt_rt_nudge_thrice', { title: p.title, artist: p.artist, n: p.times }) }
 };
 
@@ -590,6 +596,8 @@ function ntFollow(link) {
   // Find my deluxes (app.js openDeluxeFind), from the 'deluxe_find' notice
   if (link.tab === 'deluxefind') { if (typeof openDeluxeFind === 'function') openDeluxeFind(); return; }
   // A playlist: open it (app.js handles one deleted or renamed since)
+  // The holiday card (holiday.js) at the right tab and list
+  if (link.tab === 'holiday') { if (typeof holOpen === 'function') holOpen(link.h, link.s); return; }
   if (link.tab === 'playlists' && link.playlist) { dcPlOpenByName(link.playlist, false); return; }
   // A month's Soundtrack
   // (play: since the soundtrack film, 2026-12-01, the notice opens the film too)
@@ -730,6 +738,8 @@ async function ntWatch() {
       if (typeof sxSyncGamesDot === 'function') sxSyncGamesDot();
       // Rating streak, nudges and the weekly critic's report (ratefun.js)
       if (typeof rfWatch === 'function') rfWatch();
+      // Holiday season: Christmas chart, classics, countdown, first song (holiday.js)
+      if (typeof holWatch === 'function') await holWatch();
     }
     // Today's Charts Guide tip (guide.js): told once a day, also after
     // midnight; needs no library, so demo and new users get it too

@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "Holiday playlists for Christmas and New Year":
+    ["Playlists de fiestas para Navidad y Año Nuevo",
+     "De mediados de noviembre al 6 de enero, Playlists tiene una tarjeta festiva. El lado de Navidad trae tu ranking navideño de la temporada (con los cambios frente al año pasado) y los clásicos navideños a los que vuelves cada diciembre. El lado de Año Nuevo trae una cuenta regresiva de tu Top 10 del año (hasta puede hacer que el #1 suene a medianoche), cada #1 semanal del año y tu primera canción del año nuevo. Reproduce, guarda o comparte cualquiera. Un botón en la barra superior, una tarjeta en Estadísticas y algunas notificaciones te llevan ahí."],
   "Changing weeks and tabs is much faster on phones":
     ["Cambiar de semana o de pestaña es mucho más rápido en el celular",
      "Con una biblioteca grande, cada cambio de semana, mes o pestaña congelaba el celular varios segundos mientras volvía a calcular todo el historial de tus rankings. Ahora ese historial se calcula una vez y se guarda, así que la semana anterior o siguiente y volver a una pestaña son casi instantáneos. Las páginas también cargan más rápido, y salir de Récords antes de que termine ya no deja el celular ocupado en las demás pestañas."],

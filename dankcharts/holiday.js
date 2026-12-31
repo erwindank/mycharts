@@ -1,0 +1,691 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   holiday.js — the Holiday season card (2026-12-31)
+   ═══════════════════════════════════════════════════════════════════════
+   Built to the approved mockup (artifact "Holiday playlists mockup",
+   https://claude.ai/artifact/5eFahrHSYtEYZ5Fs5E54uW). From Nov 15 to Jan 6
+   a festive card sits at the top of the Playlists page, with two tabs:
+
+     🎄 Christmas   Christmas Chart     Top 25 Christmas songs played this
+                                        season (Nov 1 – Jan 6), with ▲▼ /
+                                        NEW / RE against last season's chart
+                    Christmas Classics  Christmas songs ranked by how many
+                                        Decembers you came back to them
+     🎆 New Year    Countdown           the year's Top 10 as a show, #10 → #1,
+                                        with "Land #1 at midnight" on Dec 31
+                    Auld Lang Syne      every weekly #1 of the year, in order
+                    First song          the first play of the new year next to
+                                        past years' (unlocks on Jan 1)
+
+   Around it: a 🎄 / 🎆 button in the top bar that jumps to the card
+   (#holTbBtn, index.html), four notifications (Dec 1, Dec 24, Dec 31,
+   Jan 1 — holWatch, called from notifications.js ntWatch), and a "Holiday
+   season" tile on Stats → Overview (holStatsTileHtml, stats.js).
+
+   A "Christmas song" is the Awards' holiday-word check (_isHolidayTitled in
+   app.js: Christmas, Navidad, Natal, jingle, Santa, Auld Lang Syne…, by
+   title or album). Everything is read from the loaded plays (allPlays), so
+   Last.fm, Google Sheets and CSV libraries all work the same.
+
+   Everything you save (＋ Save as playlist) is a normal playlist and stays
+   after the season. All text is in translations*.js under hol_* keys.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+// ─── THE SEASON ───────────────────────────────────────────────────────────
+/* Tests can pretend it's another day: window._holToday = '2026-12-24'.
+   Never set by the site itself. */
+function _holNow() {
+  if (window._holToday) return new Date(window._holToday + 'T12:00:00');
+  return typeof tzNow === 'function' ? tzNow() : new Date();
+}
+
+/* Where we are in the season, or null outside it.
+   y     the Christmas year (Dec 2026 and Jan 2027 are both 2026's season)
+   ny    the new year that follows (2027)
+   tab   which tab opens first: Christmas until Dec 25, New Year from Dec 26
+   eve   Dec 31 (the "Land #1 at midnight" button shows only then)
+   jan   Jan 1–6: the new year has started (first song unlocked) */
+function holSeason() {
+  const n = _holNow(), m = n.getMonth(), d = n.getDate(), y = n.getFullYear();
+  const on = (m === 10 && d >= 15) || m === 11 || (m === 0 && d <= 6);
+  if (!on) return null;
+  const sy = m === 0 ? y - 1 : y;
+  return { y: sy, ny: sy + 1, tab: (m === 11 && d >= 26) || m === 0 ? 'ny' : 'xmas', eve: m === 11 && d === 31, jan: m === 0, m, d };
+}
+
+// ─── THE DATA ─────────────────────────────────────────────────────────────
+/* One pass over every play builds all of it:
+   seasons   Christmas year → song key → { n, first, title, artist, album }
+             (Christmas songs played Nov 1 – Jan 6)
+   decs      song key → Set of years with a December play (Christmas songs)
+   totals    song key → all-time plays (Christmas songs)
+   firsts    year → the year's first play
+   Cached until the plays or the timezone/settings stamp change. */
+let _holCache = null, _holCacheGen = '';
+function _holData() {
+  const gen = (typeof _playsVersion !== 'undefined' ? _playsVersion : 0) + '|' + (typeof _stampEpoch !== 'undefined' ? _stampEpoch : 0);
+  if (_holCache && _holCacheGen === gen) return _holCache;
+  const seasons = new Map(), decs = new Map(), totals = new Map(), firsts = new Map();
+  const titled = new Map();   // song key + album → is it a Christmas song? (the regex is the slow part)
+  const plays = (typeof allPlays !== 'undefined' && allPlays) || [];
+  for (let i = 0; i < plays.length; i++) {
+    const p = plays[i];
+    const td = tzDateOf(p), yr = td.getFullYear(), m = td.getMonth();
+    // The year's first play
+    const ms = msOf(p), f = firsts.get(yr);
+    if (!f || ms < f.ms) firsts.set(yr, { ms, p });
+    const sk = songKey(p), ck = sk + '|' + (p.album || '');
+    let hol = titled.get(ck);
+    if (hol === undefined) { hol = _isHolidayTitled(p); titled.set(ck, hol); }
+    if (!hol) continue;
+    totals.set(sk, (totals.get(sk) || 0) + 1);
+    if (m === 11) { let s = decs.get(sk); if (!s) decs.set(sk, s = new Set()); s.add(yr); }
+    const sy = m === 10 || m === 11 ? yr : (m === 0 && td.getDate() <= 6) ? yr - 1 : null;
+    if (sy === null) continue;
+    let mp = seasons.get(sy); if (!mp) seasons.set(sy, mp = new Map());
+    const e = mp.get(sk);
+    if (e) { e.n++; if (ms < e.first) e.first = ms; }
+    else mp.set(sk, { k: sk, n: 1, first: ms, title: p.title, artist: p.artist, album: p.album || '' });
+  }
+  _holCache = { seasons, decs, totals, firsts, charts: new Map(), weeks: null };
+  _holCacheGen = gen;
+  return _holCache;
+}
+
+const HOL_CHART_SIZE = 25;
+// A season's Christmas chart: most plays first, then the one that got there first
+function _holChart(sy) {
+  const D = _holData();
+  if (D.charts.has(sy)) return D.charts.get(sy);
+  const mp = D.seasons.get(sy);
+  const rows = mp ? [...mp.values()].sort((a, b) => b.n - a.n || a.first - b.first).slice(0, HOL_CHART_SIZE) : [];
+  D.charts.set(sy, rows);
+  return rows;
+}
+
+/* This season's chart with its movement against last season's:
+   mv = { up: n } / { down: n } / { same } / 'new' (never on an earlier
+   Christmas chart) / 're' (on an older one, not last year's). */
+function holChristmasChart(sy) {
+  const rows = _holChart(sy);
+  const last = new Map(_holChart(sy - 1).map((r, i) => [r.k, i + 1]));
+  const before = new Set();
+  for (const y of _holData().seasons.keys()) if (y < sy - 1) for (const r of _holChart(y)) before.add(r.k);
+  return rows.map((r, i) => {
+    const was = last.get(r.k);
+    const mv = was ? (was > i + 1 ? { up: was - (i + 1) } : was < i + 1 ? { down: i + 1 - was } : { same: 1 }) : before.has(r.k) ? 're' : 'new';
+    return Object.assign({}, r, { rank: i + 1, mv });
+  });
+}
+
+/* Christmas Classics: Christmas songs played in at least two Decembers,
+   most Decembers first, then all-time plays. years = the Decembers drawn as
+   little bars (up to the last 8, ending with this season's). */
+function holClassics(sy) {
+  const D = _holData();
+  let firstDec = Infinity;
+  for (const s of D.decs.values()) for (const y of s) if (y < firstDec) firstDec = y;
+  const years = [];
+  for (let y = Math.max(firstDec, sy - 7); y <= sy; y++) years.push(y);
+  const songs = [];
+  for (const [k, s] of D.decs) {
+    if (s.size < 2) continue;
+    songs.push({ k, decs: s.size, set: s, total: D.totals.get(k) || 0 });
+  }
+  songs.sort((a, b) => b.decs - a.decs || b.total - a.total);
+  // Names from any season the song was played in (the newest one wins)
+  const info = k => { for (const y of [...D.seasons.keys()].sort((a, b) => b - a)) { const e = D.seasons.get(y).get(k); if (e) return e; } return null; };
+  const out = [];
+  for (const s of songs) {
+    const e = info(s.k);
+    if (!e) continue;
+    out.push({ k: s.k, title: e.title, artist: e.artist, album: e.album, decs: s.decs, total: s.total, marks: years.map(y => s.set.has(y)) });
+    if (out.length >= 15) break;
+  }
+  return { years, songs: out };
+}
+
+// The year's Top 10, the same ranking as the yearly chart (autoplaylists.js)
+function holTop10(year) {
+  if (typeof apChartSongs !== 'function') return [];
+  try { return apChartSongs('year', String(year), 10); } catch (e) { return []; }
+}
+
+/* Auld Lang Syne: the #1 of every finished week that starts in `year`, with
+   runs of the same song joined: [{ title, artist, album, from, weeks }]
+   (from = which week of the year it started). Built only when asked for: it
+   needs the weekly chart history. */
+function holWeeklyOnes(year) {
+  const D = _holData();
+  if (D.weeks && D.weeks.year === year) return D.weeks.runs;
+  const runs = [];
+  try {
+    const full = _crFull('week');
+    const cur = apCurrentKey('week');
+    const keys = Object.keys(full.periodMap).filter(k => k.slice(0, 4) === String(year) && k < cur).sort();
+    let wk = 0;
+    for (const k of keys) {
+      wk++;
+      const rows = _apRankPeriod('week', k);
+      if (!rows || !rows.length) continue;
+      const r = rows[0], last = runs[runs.length - 1];
+      if (last && last.k === r.k && last.to === wk - 1) { last.weeks++; last.to = wk; continue; }
+      runs.push({ k: r.k, title: r.title, artist: r.artist, album: '', from: wk, to: wk, weeks: 1 });
+    }
+  } catch (e) { console.warn('[dankcharts] weekly #1s:', e); }
+  D.weeks = { year, runs };
+  return runs;
+}
+
+// The first play of `year` (null if none yet), with its time of day
+function holFirstSong(year) {
+  const f = _holData().firsts.get(year);
+  if (!f) return null;
+  const td = tzDateOf(f.p);
+  return { year, title: f.p.title, artist: f.p.artist, album: f.p.album || '',
+           time: String(td.getHours()).padStart(2, '0') + ':' + String(td.getMinutes()).padStart(2, '0'),
+           day: td.getMonth() === 0 && td.getDate() === 1 ? '' : localDateStr(td) };
+}
+// The first songs of up to four years before `year`
+function holPastFirsts(year) {
+  const out = [];
+  for (let y = year - 1; y >= year - 6 && out.length < 4; y--) { const f = holFirstSong(y); if (f) out.push(f); }
+  return out;
+}
+
+// Christmas songs played this season (the Stats tile and notifications)
+function holSeasonPlays(sy) {
+  const mp = _holData().seasons.get(sy);
+  let n = 0;
+  if (mp) for (const e of mp.values()) n += e.n;
+  return n;
+}
+
+// ─── THE CARD ON THE PLAYLISTS PAGE ───────────────────────────────────────
+let _holTab = null;                               // null = the season's default
+const _holSub = { xmas: 'chart', ny: 'count' };   // the open list in each tab
+let _holAll = false;                              // Christmas Chart: all 25 shown
+
+function _holOn() {
+  return !!holSeason() && typeof allPlays !== 'undefined' && allPlays && allPlays.length > 0;
+}
+
+// Snowflakes (Christmas) or gold sparkles (New Year), drawn behind the card
+function _holSnow() {
+  return '<div class="hol-snow" aria-hidden="true">' + Array.from({ length: 26 }, (_, i) =>
+    `<i style="left:${(i * 37) % 100}%;animation-duration:${6 + (i % 5) * 1.6}s;animation-delay:-${(i * 0.9) % 8}s;opacity:${(0.3 + (i % 4) * 0.17).toFixed(2)};--s:${0.5 + (i % 3) * 0.3}"></i>`).join('') + '</div>';
+}
+function _holSpark() {
+  return '<div class="hol-spark" aria-hidden="true">' + Array.from({ length: 22 }, (_, i) =>
+    `<i style="left:${(i * 41) % 100}%;top:${(i * 29) % 100}%;animation-delay:-${((i * 0.37) % 2.4).toFixed(2)}s"></i>`).join('') + '</div>';
+}
+
+// The ▲ / ▼ / = / NEW / RE chip of a Christmas Chart row
+function _holMv(mv) {
+  if (mv === 'new') return `<span class="hol-mv nw">${esc(t('hol_new'))}</span>`;
+  if (mv === 're') return `<span class="hol-mv re">${esc(t('hol_re'))}</span>`;
+  if (mv.up) return `<span class="hol-mv up">▲${mv.up}</span>`;
+  if (mv.down) return `<span class="hol-mv dn">▼${mv.down}</span>`;
+  return '<span class="hol-mv eq">=</span>';
+}
+
+// Buttons: ▶ Play, ＋ Save as playlist, Share (what = which list)
+function _holActs(what, mainLabel) {
+  return `<div class="hol-acts">` +
+    `<button type="button" class="hol-btn main" onclick="holPlay('${what}')">▶ ${esc(mainLabel || t('hol_play'))}</button>` +
+    `<button type="button" class="hol-btn" onclick="holSave('${what}')">＋ ${esc(t('hol_save'))}</button>` +
+    `<button type="button" class="hol-btn" onclick="holShare('${what}')">${esc(t('hol_share'))}</button></div>`;
+}
+
+// One song row: rank, chip or cover, title/artist, right-hand note
+function _holRow(rank, left, tr, right) {
+  return `<div class="hol-row"><span class="hol-rk">${rank}</span>${left}` +
+    `<div class="hol-tx"><div class="hol-t">${esc(tr.title)}</div><div class="hol-a">${esc(tr.artist)}${tr.sub ? ' · ' + esc(tr.sub) : ''}</div></div>` +
+    `<span class="hol-p">${right}</span></div>`;
+}
+
+function _holEmpty(msg) { return `<p class="hol-empty">${esc(msg)}</p>`; }
+
+function _holXmasBody(S) {
+  if (_holSub.xmas === 'classics') {
+    const C = holClassics(S.y);
+    if (!C.songs.length) return _holEmpty(t('hol_classics_empty'));
+    return _holActs('classics') +
+      `<p class="hol-hint">${esc(t('hol_classics_hint', { from: C.years[0], to: C.years[C.years.length - 1] }))}</p>` +
+      `<div class="hol-rows">${C.songs.map((s, i) => _holRow(i + 1, dcPlArtHtml(s, 'hol-art'),
+        { title: s.title, artist: s.artist, sub: t('hol_alltime', { plays: tCount('plays', s.total) }) },
+        `<span class="hol-yrs" title="${esc(t('hol_decs_of', { n: s.decs, of: C.years.length }))}">${s.marks.map((on, j) => `<i class="${on ? 'on' : ''}" title="${C.years[j]}"></i>`).join('')}</span>${esc(t('hol_decs', { n: s.decs }))}`)).join('')}</div>`;
+  }
+  const rows = holChristmasChart(S.y);
+  if (!rows.length) return _holEmpty(t('hol_chart_empty'));
+  const list = _holAll ? rows : rows.slice(0, 10);
+  return _holActs('chart') +
+    `<p class="hol-hint">${esc(t('hol_chart_hint'))}</p>` +
+    `<div class="hol-rows">${list.map(r => _holRow(r.rank, _holMv(r.mv), r, esc(tCount('plays', r.n)))).join('')}</div>` +
+    (rows.length > 10 ? `<button type="button" class="hol-more" onclick="holToggleAll()">${esc(_holAll ? t('hol_fewer') : t('hol_see_all', { n: rows.length }))}</button>` : '');
+}
+
+function _holNyBody(S) {
+  const sub = _holSub.ny;
+  if (sub === 'als') {
+    const runs = holWeeklyOnes(S.y);
+    if (!runs.length) return _holEmpty(t('hol_als_empty'));
+    const max = Math.max(...runs.map(r => r.weeks));
+    return _holActs('als', t('hol_play_year')) +
+      `<p class="hol-hint">${esc(t('hol_als_hint', { y: S.y, runs: runs.length, songs: new Set(runs.map(r => r.k)).size }))}</p>` +
+      `<div class="hol-rows">${runs.map(r => `<div class="hol-run"><div class="hol-wk">${esc(r.weeks > 1 ? t('hol_weeks_range', { a: r.from, b: r.to }) : t('hol_week_n', { n: r.from }))}<div class="hol-bar" style="width:${(r.weeks / max * 100).toFixed(1)}%"></div></div>` +
+        `<div class="hol-tx"><div class="hol-t">${esc(r.title)}</div><div class="hol-a">${esc(r.artist)}</div></div><span class="hol-p">${esc(t(r.weeks === 1 ? 'hol_wks_one' : 'hol_wks_other', { n: r.weeks }))}</span></div>`).join('')}</div>`;
+  }
+  if (sub === 'first') {
+    const past = holPastFirsts(S.ny);
+    const pastHtml = past.length ? `<div class="hol-past">${past.map(f => `<div><span>${f.year}</span><span><b>${esc(f.title)}</b> · ${esc(f.artist)}</span><span>${esc(f.time)}</span></div>`).join('')}</div>` : '';
+    const first = S.jan ? holFirstSong(S.ny) : null;
+    if (!first) return `<div class="hol-locked"><b>🔒 ${esc(t(S.jan ? 'hol_first_wait' : 'hol_first_locked'))}</b>${esc(t('hol_first_locked_sub', { y: S.ny }))}${pastHtml}</div>`;
+    return `<div class="hol-first"><div class="hol-fcard"><span class="hol-fstk">${esc(t('hol_first_of', { y: S.ny }))}</span>` +
+      `<div class="hol-ftm">${esc(first.time)}</div><div class="hol-fttl">${esc(first.title)}</div><div>${esc(first.artist)}</div></div>` +
+      `<div><div class="hol-acts"><button type="button" class="hol-btn main" onclick="holShare('first')">${esc(t('hol_share_card'))}</button>` +
+      `<button type="button" class="hol-btn" onclick="holPlay('first')">▶ ${esc(t('hol_play_again'))}</button></div>${pastHtml}</div></div>`;
+  }
+  // Countdown
+  const top = holTop10(S.y);
+  if (!top.length) return _holEmpty(t('hol_count_empty'));
+  return `<div class="hol-acts"><button type="button" class="hol-btn main" onclick="holShowOpen(false)">▶ ${esc(t('hol_count_start'))}</button>` +
+    (S.eve ? `<button type="button" class="hol-btn" onclick="holShowOpen(true)">⏰ ${esc(t('hol_count_midnight'))}</button>` : '') +
+    `<button type="button" class="hol-btn" onclick="holSave('count')">＋ ${esc(t('hol_save'))}</button>` +
+    `<button type="button" class="hol-btn" onclick="holShare('count')">${esc(t('hol_share'))}</button></div>` +
+    `<p class="hol-hint">${esc(t(S.eve ? 'hol_count_hint_eve' : 'hol_count_hint', { y: S.y, n: top.length }))}</p>` +
+    `<div class="hol-rows">${top.map((s, i) => [i + 1, s]).reverse().map(([r, s]) => _holRow(r, dcPlArtHtml(s, 'hol-art'), s, r === 1 ? '🥇' : esc(tCount('plays', s.count || 0)))).join('')}</div>`;
+}
+
+/* The whole card, put on the Playlists page by _dcPlLibraryHtml (app.js),
+   right under the "last playing" strip. '' outside the season. */
+function holCardHtml() {
+  if (!_holOn()) return '';
+  const S = holSeason();
+  const h = _holTab || S.tab, x = h === 'xmas';
+  const title = x ? t(S.m === 11 && S.d === 24 ? 'hol_title_eve' : S.m === 11 && S.d === 25 ? 'hol_title_xmas_day' : 'hol_title_xmas', { y: S.y })
+    : t(S.jan ? 'hol_title_hny' : 'hol_title_ny', { y: S.y, ny: S.ny });
+  const subs = x ? [['chart', t('hol_tab_chart')], ['classics', t('hol_tab_classics')]]
+    : [['count', t('hol_tab_count')], ['als', t('hol_tab_als')], ['first', t('hol_tab_first') + (S.jan && holFirstSong(S.ny) ? ' ✨' : ' 🔒')]];
+  let body = '';
+  try { body = x ? _holXmasBody(S) : _holNyBody(S); }
+  catch (e) { console.warn('[dankcharts] holiday card:', e); body = _holEmpty(t('hol_chart_empty')); }
+  return `<section class="hol-card ${x ? 'is-xmas' : 'is-ny'}" id="holCard">${x ? _holSnow() : _holSpark()}` +
+    `<div class="hol-top"><div><span class="hol-stk">${esc(t(x ? 'hol_stk_xmas' : 'hol_stk_ny'))}</span>` +
+    `<h3 class="hol-h">${esc(title)}</h3><p class="hol-sub">${esc(t(x ? 'hol_sub_xmas' : 'hol_sub_ny', { ny: S.ny }))}</p></div>` +
+    `<div class="hol-tabs" role="group" aria-label="${esc(t('hol_aria'))}">` +
+    `<button type="button" aria-pressed="${x}" onclick="holSetTab('xmas')">🎄 ${esc(t('hol_xmas'))}</button>` +
+    `<button type="button" aria-pressed="${!x}" onclick="holSetTab('ny')">🎆 ${esc(t('hol_ny'))}</button></div></div>` +
+    `<div class="hol-subtabs" role="group">${subs.map(([k, l]) => `<button type="button" aria-pressed="${_holSub[h] === k}" onclick="holSetSub('${k}')">${esc(l)}</button>`).join('')}</div>` +
+    `<div class="hol-body">${body}</div></section>`;
+}
+
+// Redraws only the card (keeps the rest of the Playlists page as it is)
+function _holRedraw() {
+  const el = document.getElementById('holCard');
+  if (!el) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = holCardHtml();
+  const fresh = tmp.firstElementChild;
+  if (!fresh) { el.remove(); return; }
+  el.replaceWith(fresh);
+  if (typeof dcPlLoadArt === 'function') dcPlLoadArt(fresh);
+}
+function holSetTab(h) { _holTab = h; _holAll = false; _holRedraw(); }
+function holSetSub(s) { _holSub[_holTab || holSeason().tab] = s; _holRedraw(); }
+function holToggleAll() { _holAll = !_holAll; _holRedraw(); }
+
+/* Opens the card (top-bar button, notifications, Stats tile): the Playlists
+   page, the given tab and list, scrolled into view. */
+function holOpen(h, sub) {
+  const S = holSeason();
+  if (!S) return;
+  if (h) _holTab = h;
+  if (h && sub) _holSub[h] = sub;
+  if (typeof _dcPlExpandedName !== 'undefined') _dcPlExpandedName = null;   // back to the library, where the card is
+  if (typeof currentPeriod !== 'undefined' && currentPeriod !== 'playlists' && typeof dcGoTab === 'function') dcGoTab('playlists');
+  else if (typeof dcRenderPlaylistsView === 'function') dcRenderPlaylistsView();
+  setTimeout(() => {
+    _holRedraw();
+    const el = document.getElementById('holCard');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 120);
+}
+
+// ─── PLAY / SAVE / SHARE ──────────────────────────────────────────────────
+// The songs of one list, in the order they're shown
+function _holTracks(what) {
+  const S = holSeason();
+  if (!S) return [];
+  const pick = s => ({ title: s.title, artist: s.artist, album: s.album || '' });
+  if (what === 'chart') return holChristmasChart(S.y).map(pick);
+  if (what === 'classics') return holClassics(S.y).songs.map(pick);
+  if (what === 'count') return holTop10(S.y).map((s, i) => [i, s]).reverse().map(([, s]) => pick(s));   // #10 → #1
+  if (what === 'als') {
+    // Each song once, in the order it first reached #1
+    const seen = new Set();
+    return holWeeklyOnes(S.y).filter(r => !seen.has(r.k) && seen.add(r.k)).map(pick);
+  }
+  if (what === 'first') { const f = holFirstSong(S.ny); return f ? [pick(f)] : []; }
+  return [];
+}
+function _holName(what) {
+  const S = holSeason();
+  return t('hol_pl_' + what, { y: S.y, ny: S.ny });
+}
+
+// ▶ Play: the list goes into the site player, like playing a playlist
+function holPlay(what) {
+  const tracks = _holTracks(what);
+  if (!tracks.length || typeof openYtPlayer !== 'function') return;
+  const [first, ...rest] = tracks;
+  openYtPlayer(first.title, first.artist, first.album, null);
+  rest.forEach(tr => _ytQueue.push({ title: tr.title, artist: tr.artist, album: tr.album, btn: null }));
+  _ytUpdateQueueDisplay();
+  _ytSaveQueue();
+}
+
+// ＋ Save as playlist: a normal playlist that stays after the season
+function holSave(what) {
+  const tracks = _holTracks(what);
+  if (!tracks.length) return;
+  const name = _holName(what);
+  if (_ytPlaylists[name]) { dcPlToast(t('hol_saved_already', { name })); return; }
+  _ytPlaylists[name] = tracks;
+  _dcPickCommit(name);   // the usual save: localStorage, account, redraw
+  dcPlToast(t('hol_saved', { name }));
+}
+
+/* Share: a 1080×1350 picture of the list (or the first-song card), drawn on
+   a canvas like the Stats Overview's picture. Phones get the share sheet,
+   computers a download. */
+async function holShare(what) {
+  const S = holSeason();
+  if (!S) return;
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  const xmas = what === 'chart' || what === 'classics';
+  const g = x.createLinearGradient(0, 0, W, H);
+  if (what === 'first') { g.addColorStop(0, '#fbb738'); g.addColorStop(0.55, '#e9444b'); g.addColorStop(1, '#643992'); }
+  else if (xmas) { g.addColorStop(0, '#a3192a'); g.addColorStop(0.5, '#5c0d1a'); g.addColorStop(1, '#0f3a2a'); }
+  else { g.addColorStop(0, '#3b2a07'); g.addColorStop(0.5, '#140f2b'); g.addColorStop(1, '#06070f'); }
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  try { await document.fonts.load('800 96px "Bricolage Grotesque"'); await document.fonts.load('600 40px "IBM Plex Sans"'); } catch (e) { }
+  const disp = '"Bricolage Grotesque", sans-serif', body = '"IBM Plex Sans", sans-serif';
+  // Snow or sparkles
+  for (let i = 0; i < 70; i++) {
+    const px = (i * 157) % W, py = (i * 263) % (H - 200), r = 2 + (i % 4);
+    x.globalAlpha = 0.15 + (i % 5) * 0.08;
+    x.fillStyle = xmas || what === 'first' ? '#fff' : '#fbb738';
+    x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+  }
+  x.globalAlpha = 1;
+  const fit = (txt, max) => { let s = txt; while (x.measureText(s).width > max && s.length > 2) s = s.slice(0, -2); return s === txt ? s : s.trim() + '…'; };
+  x.fillStyle = '#fff';
+  if (what === 'first') {
+    const f = holFirstSong(S.ny);
+    if (!f) return;
+    x.font = `600 40px ${body}`; x.fillText(t('hol_first_of', { y: S.ny }).toUpperCase(), 80, 160);
+    x.font = `800 230px ${disp}`; x.fillText(f.time, 70, 560);
+    x.font = `800 84px ${disp}`; x.fillText(fit(f.title, W - 160), 80, 720);
+    x.font = `500 48px ${body}`; x.fillText(fit(f.artist, W - 160), 80, 800);
+    const past = holPastFirsts(S.ny).slice(0, 3);
+    x.font = `500 34px ${body}`; x.globalAlpha = 0.85;
+    past.forEach((p, i) => x.fillText(fit(`${p.year} · ${p.title} — ${p.artist}`, W - 160), 80, 940 + i * 60));
+    x.globalAlpha = 1;
+  } else {
+    const tracks = _holTracks(what);
+    if (!tracks.length) return;
+    x.font = `600 36px ${body}`; x.fillText(((xmas ? '🎄 ' : '🎆 ') + t(xmas ? 'hol_tile_title' : 'hol_ny')).toUpperCase(), 80, 140);   // no "until Jan 6" on a picture that's kept
+    x.font = `800 76px ${disp}`; x.fillText(fit(_holName(what), W - 160), 80, 235);
+    const rows = what === 'count' ? tracks.slice().reverse().slice(0, 10) : tracks.slice(0, 10);   // the countdown shows #1 on top
+    rows.forEach((tr, i) => {
+      const Y = 330 + i * 84;
+      x.globalAlpha = 0.16; x.fillStyle = '#000'; x.fillRect(70, Y - 54, W - 140, 74); x.globalAlpha = 1;
+      x.fillStyle = xmas ? '#fff' : '#fbb738'; x.font = `800 44px ${disp}`; x.textAlign = 'center';
+      x.fillText(String(i + 1), 130, Y); x.textAlign = 'left';
+      x.fillStyle = '#fff'; x.font = `700 36px ${body}`; x.fillText(fit(tr.title, W - 320), 190, Y - 8);
+      x.globalAlpha = 0.75; x.font = `500 26px ${body}`; x.fillText(fit(tr.artist, W - 320), 190, Y + 20); x.globalAlpha = 1;
+    });
+  }
+  x.textAlign = 'center';
+  if (typeof dcDrawBrand === 'function') dcDrawBrand(x, W / 2, H - 70, { size: 50, align: 'center', color: '#fff', accent: '#fbb738', light: false });
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  if (!blob) return;
+  const name = 'dankcharts-' + what + '-' + (what === 'first' ? S.ny : S.y) + '.png';
+  const file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.download = name; a.href = URL.createObjectURL(blob); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  dcPlToast(t('hol_share_saved'));
+}
+
+// ─── THE COUNTDOWN SHOW ───────────────────────────────────────────────────
+/* Full-screen show of the year's Top 10, #10 → #1, each place playing a 30-
+   second sample (the same store lookup as the Top N Show and the awards,
+   _ceremonyPreviewTakes — never YouTube). Normal: 8 s a place, #1 12 s,
+   then "Happy New Year!". Midnight mode (Dec 31): it waits, then starts so
+   that #1 is revealed at 00:00 exactly, with the confetti on #1. */
+const HOL_STEP_MS = 8000, HOL_ONE_MS = 12000;
+let _holShow = null;   // { top, idx, midnight, timer, tick, audio, mute }
+
+function _holEl() {
+  let el = document.getElementById('holShow');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'holShow';
+    el.className = 'hol-show';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    document.body.appendChild(el);
+    el.addEventListener('click', _holShowClick);
+  }
+  return el;
+}
+// The ms of the coming midnight
+function _holMidnight() { const n = new Date(); return +new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); }
+
+function holShowOpen(midnight) {
+  const S = holSeason();
+  const top = S ? holTop10(S.y) : [];
+  if (!top.length) return;
+  holShowClose();
+  // Unlock audio while we still have the tap (Safari): a silent sample
+  const audio = new Audio();
+  try { audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='; audio.play().catch(() => {}); } catch (e) {}
+  let mute = false;
+  try { mute = localStorage.getItem('dc_hol_mute') === '1'; } catch (e) {}
+  _holShow = { y: S.y, ny: S.ny, top, idx: top.length, midnight: !!midnight, timer: 0, tick: 0, audio, mute };
+  const el = _holEl();
+  el.classList.add('open');
+  document.body.classList.add('hol-show-lock');
+  if (midnight) {
+    // Start so that the #1 screen begins at midnight
+    const lead = (top.length - 1) * HOL_STEP_MS;
+    const startAt = _holMidnight() - lead;
+    if (Date.now() < startAt) { _holWait(startAt); return; }
+    // Too late for the full show: the places left share the time that's left
+    const left = _holMidnight() - Date.now();
+    _holShow.step = Math.max(1500, Math.floor(left / Math.max(1, top.length - 1)));
+  }
+  _holScreen();
+}
+
+// Midnight mode, before it starts: a clock counting down to the start
+function _holWait(startAt) {
+  const el = _holEl();
+  const draw = () => {
+    if (!_holShow) return;
+    const left = startAt - Date.now();
+    if (left <= 0) { clearInterval(_holShow.tick); _holShow.tick = 0; _holScreen(); return; }
+    const s = Math.ceil(left / 1000), hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+    const st = new Date(startAt);
+    el.innerHTML = `<button type="button" class="hol-x" data-c="x" aria-label="${esc(t('hol_close'))}">✕</button>` +
+      `<div class="hol-ar">${esc(t('hol_wait_title'))}</div>` +
+      `<div class="hol-clock">${hh ? hh + ':' : ''}${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}</div>` +
+      `<div class="hol-ar">${esc(t('hol_wait_sub', { time: String(st.getHours()).padStart(2, '0') + ':' + String(st.getMinutes()).padStart(2, '0') + ':' + String(st.getSeconds()).padStart(2, '0') }))}</div>` +
+      `<div class="hol-ctl"><button type="button" class="hol-btn main" data-c="now">${esc(t('hol_wait_now'))}</button></div>`;
+  };
+  draw();
+  _holShow.tick = setInterval(draw, 1000);
+}
+
+function _holScreen() {
+  const sh = _holShow, el = _holEl();
+  if (!sh) return;
+  clearTimeout(sh.timer);
+  if (sh.idx === 0) { _holFinale(); return; }
+  const s = sh.top[sh.idx - 1], one = sh.idx === 1;
+  const hny = one && sh.midnight;   // midnight mode: #1 lands at 00:00
+  const clock = sh.midnight ? `<div class="hol-clk">⏰ ${esc(t('hol_timed'))}<b>${new Date().toTimeString().slice(0, 5)}</b></div>` : '';
+  el.innerHTML = clock + (hny ? _holConfetti() : '') +
+    `<button type="button" class="hol-x" data-c="x" aria-label="${esc(t('hol_close'))}">✕</button>` +
+    `<button type="button" class="hol-mute" data-c="mute" aria-label="${esc(t('hol_mute'))}">${sh.mute ? '🔇' : '🔊'}</button>` +
+    (hny ? `<div class="hol-hny">${esc(t('hol_hny'))}</div>` : `<div class="hol-ar">${esc(t('hol_show_kicker', { y: sh.y, n: sh.top.length }))}</div>`) +
+    `<div class="hol-cover">${dcPlArtHtml(s, 'hol-show-art')}</div>` +
+    `<div class="hol-num">#${sh.idx}</div><div class="hol-st">${esc(s.title)}</div><div class="hol-ar">${esc(s.artist)}</div>` +
+    `<div class="hol-ctl"><button type="button" class="hol-btn" data-c="prev" ${sh.idx === sh.top.length ? 'disabled' : ''} aria-label="${esc(t('hol_prev'))}">◀</button>` +
+    `<button type="button" class="hol-btn main" data-c="next">${esc(one ? (sh.midnight ? t('hol_end') : t('hol_to_midnight')) : t('hol_next'))} ▶</button></div>`;
+  if (typeof dcPlLoadArt === 'function') dcPlLoadArt(el);
+  _holMusic(s);
+  const wait = one ? HOL_ONE_MS : (sh.step || HOL_STEP_MS);
+  sh.timer = setTimeout(() => { sh.idx--; _holScreen(); }, wait);
+}
+
+function _holConfetti() {
+  const cols = ['#e9444b', '#4da5eb', '#8252a4', '#fbb738', '#34d399', '#f6962c', '#ae3473', '#326a9f'];
+  return '<div class="hol-conf" aria-hidden="true">' + Array.from({ length: 60 }, (_, i) =>
+    `<i style="left:${(i * 17) % 100}%;background:${cols[i % 8]};animation-delay:${((i % 12) * 0.12).toFixed(2)}s"></i>`).join('') + '</div>';
+}
+
+function _holFinale() {
+  const sh = _holShow, el = _holEl();
+  el.innerHTML = _holConfetti() +
+    `<button type="button" class="hol-x" data-c="x" aria-label="${esc(t('hol_close'))}">✕</button>` +
+    `<div class="hol-hny">${esc(t('hol_hny'))}</div><div class="hol-st">${esc(t('hol_welcome', { ny: sh.ny }))}</div>` +
+    `<div class="hol-ctl"><button type="button" class="hol-btn main" data-c="first">${esc(t('hol_see_first'))}</button>` +
+    `<button type="button" class="hol-btn" data-c="again">${esc(t('hol_again'))}</button></div>`;
+}
+
+// The place's sample. A place without one keeps the last sample going.
+async function _holMusic(s) {
+  const sh = _holShow;
+  if (!sh || sh.mute || typeof _ceremonyPreviewTakes !== 'function') return;
+  const want = sh.idx;
+  try {
+    const takes = await _ceremonyPreviewTakes({ title: s.title, artist: s.artist, album: s.album || '' }, 'song');
+    if (!_holShow || _holShow !== sh || sh.idx !== want || sh.mute) return;
+    const url = takes && takes[0] && takes[0].url;
+    if (!url) return;
+    sh.audio.src = url;
+    sh.audio.volume = 0.8;
+    sh.audio.play().catch(() => {});
+  } catch (e) { }
+}
+
+function _holShowClick(e) {
+  const b = e.target.closest('button');
+  const sh = _holShow;
+  if (!b || !sh) return;
+  const c = b.dataset.c;
+  if (c === 'x') { holShowClose(); return; }
+  if (c === 'mute') {
+    sh.mute = !sh.mute;
+    try { localStorage.setItem('dc_hol_mute', sh.mute ? '1' : '0'); } catch (er) {}
+    if (sh.mute) sh.audio.pause(); else _holMusic(sh.top[sh.idx - 1]);
+    b.textContent = sh.mute ? '🔇' : '🔊';
+    return;
+  }
+  if (c === 'now') { clearInterval(sh.tick); sh.tick = 0; sh.midnight = false; _holScreen(); return; }
+  if (c === 'next') { sh.idx--; _holScreen(); return; }
+  if (c === 'prev') { sh.idx = Math.min(sh.top.length, sh.idx + 1); _holScreen(); return; }
+  if (c === 'again') { sh.idx = sh.top.length; sh.midnight = false; sh.step = 0; _holScreen(); return; }
+  if (c === 'first') { holShowClose(); holOpen('ny', 'first'); }
+}
+
+function holShowClose() {
+  const sh = _holShow;
+  if (sh) { clearTimeout(sh.timer); clearInterval(sh.tick); try { sh.audio.pause(); } catch (e) {} }
+  _holShow = null;
+  const el = document.getElementById('holShow');
+  if (el) { el.classList.remove('open'); el.innerHTML = ''; }
+  document.body.classList.remove('hol-show-lock');
+}
+document.addEventListener('keydown', e => {
+  if (!_holShow) return;
+  if (e.key === 'Escape') { e.stopPropagation(); holShowClose(); }
+  else if (e.key === 'ArrowRight' && _holShow.idx > 0) { _holShow.idx--; _holScreen(); }
+  else if (e.key === 'ArrowLeft' && _holShow.idx > 0 && _holShow.idx < _holShow.top.length) { _holShow.idx++; _holScreen(); }
+}, true);
+
+// ─── TOP BAR BUTTON ───────────────────────────────────────────────────────
+/* #holTbBtn (index.html) shows in the season: 🎄 Holidays, then 🎆 New Year
+   from Dec 26. Called after every data load (app.js finalizeLoad) and on a
+   language change. */
+function holRefresh() {
+  const b = document.getElementById('holTbBtn');
+  if (!b) return;
+  const S = _holOn() ? holSeason() : null;
+  const was = !b.hidden;
+  b.hidden = !S;
+  // The top bar measures itself again when the button comes or goes, so the
+  // tabs drop to their tighter look instead of running into each other
+  if (was !== !!S && typeof dcFitTopbar === 'function') requestAnimationFrame(() => dcFitTopbar());
+  if (!S) return;
+  const ny = S.tab === 'ny';
+  b.classList.toggle('is-ny', ny);
+  b.querySelector('.hol-tb-ico').textContent = ny ? '🎆' : '🎄';
+  const lbl = t(ny ? 'hol_ny' : 'hol_tb');
+  b.querySelector('.hol-tb-lbl').textContent = lbl;
+  b.title = t('hol_tb_tip');
+  b.setAttribute('aria-label', t('hol_tb_tip'));
+  if (typeof dcFitTopbar === 'function') requestAnimationFrame(() => dcFitTopbar());   // the label's width may have changed
+}
+try { new MutationObserver(() => holRefresh()).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) {}
+
+// ─── STATS → OVERVIEW TILE ────────────────────────────────────────────────
+// One "Holiday season" tile under the Overview's four tiles (stats.js)
+function holStatsTileHtml() {
+  if (!_holOn()) return '';
+  const S = holSeason();
+  let n = 0, top = null;
+  try { n = holSeasonPlays(S.y); top = holChristmasChart(S.y)[0] || null; } catch (e) { return ''; }
+  if (!n) return '';
+  const ny = S.tab === 'ny';
+  return `<button type="button" class="hol-tile ${ny ? 'is-ny' : ''}" onclick="holOpen()">${ny ? _holSpark() : _holSnow()}` +
+    `<span class="hol-tile-big" aria-hidden="true">${ny ? '🎆' : '🎄'}</span>` +
+    `<span><b>${esc(t('hol_tile_title'))}</b><small>${esc(t('hol_tile_plays', { n: n.toLocaleString() }))}` +
+    (top ? ' · ' + esc(t('hol_tile_top', { title: top.title, n: top.n.toLocaleString() })) : '') + `</small></span>` +
+    `<span class="hol-tile-go">${esc(t('hol_open'))} →</span></button>`;
+}
+
+// ─── NOTIFICATIONS ────────────────────────────────────────────────────────
+/* Called from notifications.js ntWatch (signed in, own library). Each one is
+   told once per season across the user's devices (notifyState.hol), and only
+   on its own days, so nothing is back-filled:
+     hol_xmas   Dec 1–23   your Christmas chart is here (needs a chart)
+     hol_eve    Dec 24–25  your Christmas Classics (needs 3+)
+     hol_ny     Dec 31     your countdown is ready (needs a Top 10)
+     hol_first  Jan 1–6    your first song of the new year (once played) */
+async function holWatch() {
+  const S = holSeason();
+  if (!S || typeof dcUpdateNotifyState !== 'function' || typeof dcNotify !== 'function') return;
+  const todo = [];
+  if (S.m === 11 && S.d <= 23) { const top = holChristmasChart(S.y)[0]; if (top) todo.push({ id: 'x', key: S.y, n: { kind: 'hol_xmas', title: top.title, artist: top.artist, link: { tab: 'holiday', h: 'xmas', s: 'chart' } } }); }
+  if (S.m === 11 && (S.d === 24 || S.d === 25)) { const n = holClassics(S.y).songs.length; if (n >= 3) todo.push({ id: 'e', key: S.y, n: { kind: 'hol_eve', n, link: { tab: 'holiday', h: 'xmas', s: 'classics' } } }); }
+  if (S.eve && holTop10(S.y).length) todo.push({ id: 'n', key: S.y, n: { kind: 'hol_ny', y: S.y, link: { tab: 'holiday', h: 'ny', s: 'count' } } });
+  if (S.jan) { const f = holFirstSong(S.ny); if (f) todo.push({ id: 'f', key: S.ny, n: { kind: 'hol_first', y: S.ny, title: f.title, artist: f.artist, link: { tab: 'holiday', h: 'ny', s: 'first' } } }); }
+  for (const it of todo) {
+    const tell = await dcUpdateNotifyState(cur => {
+      const hol = Object.assign({}, cur.hol || {});
+      if (hol[it.id] && hol[it.id] >= it.key) return { state: null, out: false };
+      hol[it.id] = it.key;
+      return { state: Object.assign({}, cur, { hol }), out: true };
+    });
+    if (tell === true) dcNotify(it.n);
+  }
+}
