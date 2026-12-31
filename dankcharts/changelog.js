@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 586;
+const DC_CL_I18N_V = 587;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
