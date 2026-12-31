@@ -725,21 +725,25 @@ async function _holDrawShare(what) {
     x.globalAlpha = 0.7; x.fillText(_holFitText(x, one.note, tw, 600, 28, 22, body), tx, 540);
     x.globalAlpha = 1;
     // #2 – #10
-    const top = 600, rowH = 72, gap = 8;
+    // Rows shrink to fit, so a full Top 10 always stops above the logo
+    // (9 rows at 72px used to run into it).
+    const top = 600, gap = 8, bottom = H - 112;
+    const rowH = Math.min(72, Math.floor((bottom - top) / Math.max(1, rows.length - 1)) - gap);
+    const small = rowH < 68;
     x.shadowBlur = 0;
     rows.slice(1).forEach((tr, j) => {
       const i = j + 1, Y = top + j * (rowH + gap);
       x.fillStyle = 'rgba(0,0,0,0.24)'; _holRR(x, 70, Y, W - 140, rowH, 14); x.fill();
-      x.fillStyle = xmas ? '#fff' : '#fbb738'; x.font = `800 38px ${disp}`; x.textAlign = 'center';
-      x.fillText(String(i + 1), 126, Y + rowH / 2 + 13); x.textAlign = 'left';
+      x.fillStyle = xmas ? '#fff' : '#fbb738'; x.font = `800 ${small ? 34 : 38}px ${disp}`; x.textAlign = 'center';
+      x.fillText(String(i + 1), 126, Y + rowH / 2 + 12); x.textAlign = 'left';
       _holDrawCover(x, covers[i], 170, Y + 8, rowH - 16, 10, tr, i);
       const nx = W - 96;
       x.font = `600 24px ${body}`; x.fillStyle = 'rgba(255,255,255,0.75)'; x.textAlign = 'right';
       const noteW = x.measureText(tr.note).width;
       x.fillText(tr.note, nx, Y + rowH / 2 + 8); x.textAlign = 'left';
-      const lx = 254, lw = nx - noteW - 30 - lx;
-      x.fillStyle = '#fff'; x.fillText(_holFitText(x, tr.title, lw, 700, 30, 22, body), lx, Y + 33);
-      x.fillStyle = 'rgba(255,255,255,0.72)'; x.fillText(_holFitText(x, tr.artist, lw, 500, 22, 18, body), lx, Y + 59);
+      const lx = 182 + rowH, lw = nx - noteW - 30 - lx;
+      x.fillStyle = '#fff'; x.fillText(_holFitText(x, tr.title, lw, 700, small ? 27 : 30, 20, body), lx, Y + Math.round(rowH * 0.45));
+      x.fillStyle = 'rgba(255,255,255,0.72)'; x.fillText(_holFitText(x, tr.artist, lw, 500, small ? 20 : 22, 16, body), lx, Y + Math.round(rowH * 0.8));
     });
   }
   x.shadowBlur = 0;

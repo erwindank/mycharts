@@ -106,7 +106,7 @@ const DC_CL_AREAS = {
    by id, as { title, intro, points }. A missing one shows in English.
    ------------------------------------------------------------------------- */
 const DC_CL_HIGHLIGHTS = [
-  { id: "holiday-season", d: "2026-12-31", a: "player", img: null, then: [["holOpen", null]],
+  { id: "holiday-season", d: "2026-12-31", a: "player", img: "whatsnew/holiday-season.webp", then: [["holOpen", null]],
     title: "Holiday charts and playlists",
     intro: "Until January 6, Playlists has a festive card for Christmas and New Year.",
     points: [
