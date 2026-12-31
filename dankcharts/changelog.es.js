@@ -1413,7 +1413,7 @@ window.DC_CHANGELOG_I18N['es'] = {
 
   "Calendar badges":
     ["Insignias de Calendario",
-     "El grupo Calendario en Rachas Diarias → Récords pasa de una insignia a 18: rachas en fechas especiales (Año Nuevo, San Valentín, el 29 de febrero, Halloween, las fiestas), en las estaciones (una canción del verano, una racha de invierno, las cuatro estaciones en un año), que cubren meses enteros o un año entero, y aniversarios, como el mismo artista en racha en la misma fecha en años distintos."],
+     "El grupo Calendario en Rachas Diarias → Récords pasa de una insignia a 18: rachas en fechas especiales (Año Nuevo, San Valentín, el 29 de febrero, Halloween, las fiestas de fin de año), en las estaciones (una canción del verano, una racha de invierno, las cuatro estaciones en un año), que cubren meses enteros o un año entero, y aniversarios, como el mismo artista en racha en la misma fecha en años distintos."],
 
   "Album badges for several albums":
     ["Insignias de álbumes para varios álbumes",
