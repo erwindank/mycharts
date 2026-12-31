@@ -1091,6 +1091,7 @@ function holRefresh() {
   // The top bar measures itself again when the button comes or goes, so the
   // tabs drop to their tighter look instead of running into each other
   if (was !== !!S && typeof dcFitTopbar === 'function') requestAnimationFrame(() => dcFitTopbar());
+  holBannerRender(S);
   if (!S) return;
   const ny = S.tab === 'ny';
   b.classList.toggle('is-ny', ny);
@@ -1102,6 +1103,37 @@ function holRefresh() {
   if (typeof dcFitTopbar === 'function') requestAnimationFrame(() => dcFitTopbar());   // the label's width may have changed
 }
 try { new MutationObserver(() => holRefresh()).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) {}
+
+// ─── CHARTS BANNER ────────────────────────────────────────────────────────
+/* A festive banner on the chart tabs (#holSeason, under the soundtrack one)
+   that takes people to the card on Playlists. Christmas until Dec 25, then
+   New Year. Closing it with × hides that side for this season on this
+   device, so the New Year one still comes after the Christmas one. */
+const _holBanKey = S => 'dc_hol_ban_' + S.y + '_' + S.tab;
+function holBannerRender(S) {
+  const box = document.getElementById('holSeason');
+  if (!box) return;
+  let off = false;
+  if (S) { try { off = localStorage.getItem(_holBanKey(S)) === '1'; } catch (e) {} }
+  if (!S || off) { box.hidden = true; box.innerHTML = ''; return; }
+  const ny = S.tab === 'ny';
+  const title = ny ? t(S.jan ? 'hol_title_hny' : 'hol_title_ny', { y: S.y, ny: S.ny })
+    : t(S.m === 11 && S.d === 24 ? 'hol_title_eve' : S.m === 11 && S.d === 25 ? 'hol_title_xmas_day' : 'hol_title_xmas', { y: S.y });
+  // the big 🎄 / 🎆 is already there, so a title ending in an emoji drops it
+  const clean = title.replace(/\s*[\p{Extended_Pictographic}\uFE0F\u200D]+\s*$/u, '');
+  box.innerHTML = `<div class="sf-ban hol-ban${ny ? ' is-ny' : ''}">${ny ? _holSpark() : _holSnow()}` +
+    `<span class="hol-ban-ico" aria-hidden="true">${ny ? '🎆' : '🎄'}</span>` +
+    `<div class="sf-ban-txt"><small>${esc(t('hol_tile_title'))}</small><strong>${esc(clean)}</strong>` +
+    `<span>${esc(t(ny ? 'hol_ban_sub_ny' : 'hol_ban_sub_xmas'))}</span></div>` +
+    `<button type="button" class="sf-ban-go" onclick="holOpen()">${esc(t('hol_ban_go'))}</button>` +
+    `<button type="button" class="sf-ban-x" onclick="holBannerHide()" aria-label="${esc(t('sf_ban_hide'))}" title="${esc(t('sf_ban_hide'))}">×</button></div>`;
+  box.hidden = false;
+}
+function holBannerHide() {
+  const S = holSeason();
+  if (S) { try { localStorage.setItem(_holBanKey(S), '1'); } catch (e) {} }
+  holBannerRender(S);
+}
 
 // ─── STATS → OVERVIEW TILE ────────────────────────────────────────────────
 // One "Holiday season" tile under the Overview's four tiles (stats.js)

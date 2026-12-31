@@ -56073,3 +56073,15 @@ body.hol-show-lock { overflow: hidden; }
 .hol-sh-wait { color: var(--text3); font-size: 0.875rem; padding: 0 16px; text-align: center; }
 .hol-sh-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: var(--sp-3, 12px); }
 .hol-sh-acts:empty { display: none; }
+
+/* Holiday banner on the chart tabs (holiday.js holBannerRender): the soundtrack
+   banner's layout (.sf-ban) in the holiday card's colours, with its snow or
+   sparkles behind. Chart tabs only, like #sfSeason. */
+body:not(:is([data-view="day"], [data-view="week"], [data-view="month"], [data-view="year"], [data-view="alltime"])) #holSeason { display: none !important; }
+.hol-ban { background: linear-gradient(120deg, #a3192a, #5c0d1a 55%, #0f3a2a); }
+.hol-ban.is-ny { background: linear-gradient(120deg, #3b2a07, #140f2b 55%, #06070f); }
+.hol-ban .hol-ban-ico { font-size: 2.4rem; line-height: 1; flex: none; }
+.hol-ban.is-ny .sf-ban-go { background: #fbb738; color: #1a1205; }
+@media (max-width: 600px) {
+  .hol-ban .hol-ban-ico { font-size: 1.6rem; }
+}

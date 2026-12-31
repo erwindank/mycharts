@@ -8809,6 +8809,9 @@ const TRANSLATIONS = {
     hol_pl_nysongs: "New Year Songs {{y}}",
     hol_share_making: "Making your picture with the song covers…",
     hol_download: "Download",
+    hol_ban_sub_xmas: "Your Christmas chart and the classics you play every December.",
+    hol_ban_sub_ny: "Count down your year's Top 10, see your New Year's Eve chart and your first song of the year.",
+    hol_ban_go: "See them",
     // ── end holiday season ──
   },
 

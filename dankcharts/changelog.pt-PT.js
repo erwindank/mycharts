@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "A holiday banner on the charts":
+    ["Um aviso das festas nas tabelas",
+     "Até 6 de janeiro, as páginas das tabelas mostram um aviso festivo que te leva diretamente às tuas tabelas e playlists das festas: Natal até 25 de dezembro e depois Ano Novo. Fecha-o com o × se não o quiseres."],
   "Song covers on the holiday lists and a sharper share picture":
     ["Capas nas listas das festas e uma imagem para partilhar mais nítida",
      "A Tabela de Natal, a Tabela da Passagem de Ano, Músicas de Ano Novo e Os teus #1 do ano mostram agora a capa de cada música. Partilhar cria uma imagem muito mais nítida, também com as capas e o #1 em destaque no topo, e vês a imagem antes de a partilhares ou descarregares."],

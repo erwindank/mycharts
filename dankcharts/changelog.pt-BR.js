@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
+  "A holiday banner on the charts":
+    ["Um aviso de fim de ano nos rankings",
+     "Até 6 de janeiro, as páginas de rankings mostram um aviso festivo que leva direto aos seus rankings e playlists de fim de ano: Natal até 25 de dezembro e depois Ano-Novo. Feche com o × se não quiser."],
   "Song covers on the holiday lists and a sharper share picture":
     ["Capas nas listas de fim de ano e uma imagem para compartilhar mais nítida",
      "O Ranking de Natal, o Ranking do Réveillon, Músicas de Ano-Novo e Seus #1 do ano agora mostram a capa de cada música. Compartilhar gera uma imagem bem mais nítida, também com as capas e o #1 em destaque no topo, e você vê a imagem antes de compartilhar ou baixar."],

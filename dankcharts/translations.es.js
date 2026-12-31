@@ -8617,6 +8617,9 @@ TRANSLATIONS['es'] = Object.assign({
     hol_pl_nysongs: "Canciones de Año Nuevo {{y}}",
     hol_share_making: "Preparando tu imagen con las portadas…",
     hol_download: "Descargar",
+    hol_ban_sub_xmas: "Tu ranking navideño y los clásicos que escuchas cada diciembre.",
+    hol_ban_sub_ny: "La cuenta regresiva de tu Top 10 del año, tu ranking de Nochevieja y tu primera canción del año.",
+    hol_ban_go: "Ver",
     // ── end holiday season ──
 }, TRANSLATIONS['es']);
 DC_I18N_LOADED['es'] = true;

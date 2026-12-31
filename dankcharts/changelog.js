@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 588;
+const DC_CL_I18N_V = 589;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -115,7 +115,7 @@ const DC_CL_HIGHLIGHTS = [
       "Play, save or share any of them as a picture.",
     ],
     also: ["Holiday playlists for Christmas and New Year", "Add or take out songs on your Christmas chart",
-           "A New Year's Eve chart and New Year songs", "Song covers on the holiday lists and a sharper share picture"] },
+           "A New Year's Eve chart and New Year songs", "Song covers on the holiday lists and a sharper share picture", "A holiday banner on the charts"] },
   { id: "soundtrack-film", d: "2026-12-01", a: "soundtrack", img: "whatsnew/soundtrack-film.webp", go: "soundtrack", then: [["stStoryOpen", null]],
     title: "Play your year as the soundtrack of your life",
     intro: "Play your year in Your Soundtrack now walks you through your year, month or whole history as the soundtrack of your life, one track at a time.",
@@ -533,6 +533,9 @@ const DC_CL_HIGHLIGHTS = [
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
 
+  { d: '2026-12-31', t: 'feature', a: 'player',
+    title: "A holiday banner on the charts",
+    detail: "Until January 6, the chart pages show a festive banner that takes you straight to your holiday charts and playlists: Christmas until December 25, then New Year. Close it with the \u00d7 if you don't want it." },
   { d: '2026-12-31', t: 'change', a: 'player',
     title: "Song covers on the holiday lists and a sharper share picture",
     detail: "The Christmas Chart, the New Year's Eve Chart, New Year songs and your #1s of the year now show each song's cover. Share makes a much sharper picture with the covers too, the #1 big at the top, and you see it before you share or download it." },
