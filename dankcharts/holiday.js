@@ -21,9 +21,9 @@
    Jan 1 — holWatch, called from notifications.js ntWatch), and a "Holiday
    season" tile on Stats → Overview (holStatsTileHtml, stats.js).
 
-   A "Christmas song" is the Awards' holiday-word check (_isHolidayTitled in
-   app.js: Christmas, Navidad, Natal, jingle, Santa, Auld Lang Syne…, by
-   title or album). Everything is read from the loaded plays (allPlays), so
+   A "Christmas song" has a Christmas word in its title (the Awards' check,
+   _isHolidayTitled: Christmas, Navidad, Natal, jingle, Santa, Auld Lang
+   Syne…) or was played from a Christmas album (see _holData). Everything is read from the loaded plays (allPlays), so
    Last.fm, Google Sheets and CSV libraries all work the same.
 
    Everything you save (＋ Save as playlist) is a normal playlist and stays
@@ -53,30 +53,80 @@ function holSeason() {
 }
 
 // ─── THE DATA ─────────────────────────────────────────────────────────────
-/* One pass over every play builds all of it:
+/* What counts as a Christmas song (2026-12-31, second pass): its title has
+   a Christmas word (_isHolidayTitled), OR it was played from a Christmas
+   album, even if the song's own name says nothing ("Underneath the Tree" on
+   "Wrapped in Red"). An album is a Christmas album when:
+     - its name has a Christmas word ("Merry Christmas"), or
+     - its own genres say so: your pick in the Genre Library, your sheet's
+       album genres, or MusicBrainz's for that album (Christmas Music /
+       holiday) — never the artist's, or every Michael Bublé album would
+       count, or
+     - its songs are mostly Christmas songs: 3 or more with Christmas
+       titles, or 2 that are at least a third of the songs you played from
+       it (so a pop album or a compilation with one Christmas song isn't).
+   A song that's a Christmas song counts on every play, from any album
+   (the single too), like the Awards' holiday category does.
+
+   Then one more pass over every play builds the rest:
    seasons   Christmas year → song key → { n, first, title, artist, album }
              (Christmas songs played Nov 1 – Jan 6)
    decs      song key → Set of years with a December play (Christmas songs)
    totals    song key → all-time plays (Christmas songs)
    firsts    year → the year's first play
-   Cached until the plays or the timezone/settings stamp change. */
+   Cached until the plays, the timezone/settings stamp or your genre picks
+   change. */
+const HOL_GENRE_RE = /christmas|holiday|xmas|navidad|natal/i;
+function _holAlbumGenreSaysXmas(p) {
+  if (!p.album || p.album === '—') return false;
+  let g;
+  try {
+    g = (typeof genreEditGet === 'function' && genreEditGet('album', p))
+      || (typeof _awardsAlbumSheetTags === 'function' && _awardsAlbumSheetTags(p))
+      || (typeof _genreAlbumOutside === 'function' && _genreAlbumOutside(p));
+  } catch (e) { return false; }
+  return Array.isArray(g) && g.some(x => HOL_GENRE_RE.test(String(x)));
+}
 let _holCache = null, _holCacheGen = '';
 function _holData() {
-  const gen = (typeof _playsVersion !== 'undefined' ? _playsVersion : 0) + '|' + (typeof _stampEpoch !== 'undefined' ? _stampEpoch : 0);
+  const gen = (typeof _playsVersion !== 'undefined' ? _playsVersion : 0) + '|' + (typeof _stampEpoch !== 'undefined' ? _stampEpoch : 0) +
+    '|' + (typeof _genreEditCount !== 'undefined' ? _genreEditCount : 0) + '|' + (typeof _mbGenreStore !== 'undefined' ? Object.keys(_mbGenreStore).length : 0);
   if (_holCache && _holCacheGen === gen) return _holCache;
-  const seasons = new Map(), decs = new Map(), totals = new Map(), firsts = new Map();
-  const titled = new Map();   // song key + album → is it a Christmas song? (the regex is the slow part)
   const plays = (typeof allPlays !== 'undefined' && allPlays) || [];
+
+  // ── Pass 1: which songs are Christmas songs ──
+  const titled = new Map();   // song key + album → Christmas word in title or album name? (the regex is the slow part)
+  const albums = new Map();   // album key → { p, songs: Set, xsongs: Set, named }
+  for (let i = 0; i < plays.length; i++) {
+    const p = plays[i];
+    const sk = songKey(p), ck = sk + '|' + (p.album || '');
+    let hol = titled.get(ck);
+    if (hol === undefined) { hol = _isHolidayTitled(p); titled.set(ck, hol); }
+    if (!p.album || p.album === '—') continue;
+    const ak = albumKeyOf(p);
+    let a = albums.get(ak);
+    if (!a) albums.set(ak, a = { p, songs: new Set(), xsongs: new Set(), named: AWARDS_HOLIDAY_RE.test(p.album) });
+    a.songs.add(sk);
+    if (hol) a.xsongs.add(sk);
+  }
+  const xmasSongs = new Set();
+  for (const [ck, hol] of titled) if (hol) xmasSongs.add(ck.slice(0, ck.lastIndexOf('|')));
+  for (const a of albums.values()) {
+    const x = a.xsongs.size;
+    const isXmas = a.named || x >= 3 || (x >= 2 && x * 3 >= a.songs.size) || _holAlbumGenreSaysXmas(a.p);
+    if (isXmas) for (const sk of a.songs) xmasSongs.add(sk);
+  }
+
+  // ── Pass 2: the counts ──
+  const seasons = new Map(), decs = new Map(), totals = new Map(), firsts = new Map();
   for (let i = 0; i < plays.length; i++) {
     const p = plays[i];
     const td = tzDateOf(p), yr = td.getFullYear(), m = td.getMonth();
     // The year's first play
     const ms = msOf(p), f = firsts.get(yr);
     if (!f || ms < f.ms) firsts.set(yr, { ms, p });
-    const sk = songKey(p), ck = sk + '|' + (p.album || '');
-    let hol = titled.get(ck);
-    if (hol === undefined) { hol = _isHolidayTitled(p); titled.set(ck, hol); }
-    if (!hol) continue;
+    const sk = songKey(p);
+    if (!xmasSongs.has(sk)) continue;
     totals.set(sk, (totals.get(sk) || 0) + 1);
     if (m === 11) { let s = decs.get(sk); if (!s) decs.set(sk, s = new Set()); s.add(yr); }
     const sy = m === 10 || m === 11 ? yr : (m === 0 && td.getDate() <= 6) ? yr - 1 : null;
