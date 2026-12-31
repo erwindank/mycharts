@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['es'] = {
+  "A New Year's Eve chart and New Year songs":
+    ["Un ranking de Nochevieja y canciones de Año Nuevo",
+     "El lado de Año Nuevo de la tarjeta de fiestas tiene dos listas nuevas. El Ranking de Nochevieja ordena lo que escuchas desde las 6 p. m. del 31 de diciembre hasta las 6 a. m. del 1 de enero, lo compara con la fiesta del año pasado y muestra la canción que sonaba al empezar el año. Canciones de Año Nuevo reúne canciones como Auld Lang Syne, que ahora tienen su propia lista en vez de estar en el ranking navideño, y ahí también puedes agregar o quitar canciones."],
   "Add or take out songs on your Christmas chart":
     ["Agrega o quita canciones de tu ranking navideño",
      "Ahora puedes agregar a mano canciones que no dicen Navidad en el nombre: toca ＋ Agregar canciones en el Ranking navideño para ver lo que escuchaste esta temporada y agregar cualquiera. La ✕ de cada fila quita una canción que no es navideña. Lo que elijas se guarda en tu cuenta, cuenta todos los años y también para los premios de fiestas."],

@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 583;
+const DC_CL_I18N_V = 584;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -523,6 +523,9 @@ const DC_CL_HIGHLIGHTS = [
    ------------------------------------------------------------------------- */
 const DC_CHANGELOG = [
 
+  { d: '2026-12-31', t: 'feature', a: 'player',
+    title: "A New Year's Eve chart and New Year songs",
+    detail: "The New Year side of the holiday card has two new lists. The New Year's Eve Chart ranks what you play from 6 pm on December 31 until 6 am on January 1, compares it with last year's party, and shows the song playing as the new year began. New Year songs collects songs like Auld Lang Syne, which now have their own list instead of sitting in the Christmas chart, and you can add or take out songs there too." },
   { d: '2026-12-31', t: 'feature', a: 'player',
     title: "Add or take out songs on your Christmas chart",
     detail: "Songs that don't have Christmas in the name can now be added by hand: tap \uff0b Add songs on the Christmas Chart to see what you played this season and add any of them. A \u2715 on each row takes out a song that isn't a Christmas song. Your picks are saved to your account, count every year, and also count for the holiday awards." },

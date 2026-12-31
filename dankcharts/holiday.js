@@ -55,12 +55,13 @@ function holSeason() {
 // ─── YOUR OWN PICKS ───────────────────────────────────────────────────────
 /* Songs you added by hand (＋ Add songs) or took out (✕ "Not a Christmas
    song"), by song key (songKey: lower-case title|||artist). Kept for every
-   year in localStorage dc_hol_picks = { a: [keys], r: [keys] }, which
+   year in localStorage dc_hol_picks = { a, r, na, nr } (lists of keys:
+   Christmas added / taken out, New Year songs added / taken out), which
    firebase.js AUTO_SAVE_KEYS sends to the account, so every device has
    them. They also count for the Awards' Best Holiday Season Song/Album
    (_awardsHolidayPlay, app.js). */
 const HOL_PICKS_KEY = 'dc_hol_picks';
-let _holPicksRaw = null, _holPicksObj = { a: new Set(), r: new Set() };
+let _holPicksRaw = null, _holPicksObj = { a: new Set(), r: new Set(), na: new Set(), nr: new Set() };
 function _holPicks() {
   let raw = null;
   try { raw = localStorage.getItem(HOL_PICKS_KEY); } catch (e) {}
@@ -68,17 +69,21 @@ function _holPicks() {
     _holPicksRaw = raw;
     let o = {};
     try { o = JSON.parse(raw || '{}') || {}; } catch (e) {}
-    _holPicksObj = { a: new Set(Array.isArray(o.a) ? o.a : []), r: new Set(Array.isArray(o.r) ? o.r : []) };
+    const set = k => new Set(Array.isArray(o[k]) ? o[k] : []);
+    _holPicksObj = { a: set('a'), r: set('r'), na: set('na'), nr: set('nr') };
   }
   return _holPicksObj;
 }
 function _holPicksSave(pk) {
-  try { localStorage.setItem(HOL_PICKS_KEY, JSON.stringify({ a: [...pk.a], r: [...pk.r] })); } catch (e) {}
+  try { localStorage.setItem(HOL_PICKS_KEY, JSON.stringify({ a: [...pk.a], r: [...pk.r], na: [...pk.na], nr: [...pk.nr] })); } catch (e) {}
 }
-// 1 = added by you, -1 = taken out by you, 0 = left to the automatic check
+// The two lists of one kind: 'xmas' → a / r, 'ny' → na / nr
+function _holPickSets(mode) { const pk = _holPicks(); return mode === 'ny' ? { add: pk.na, out: pk.nr } : { add: pk.a, out: pk.r }; }
+/* For the Awards' holiday categories (Christmas and New Year songs both):
+   1 = added by you, -1 = taken out by you, 0 = left to the automatic check */
 function holPick(sk) {
   const pk = _holPicks();
-  return pk.a.has(sk) ? 1 : pk.r.has(sk) ? -1 : 0;
+  return pk.a.has(sk) || pk.na.has(sk) ? 1 : pk.r.has(sk) || pk.nr.has(sk) ? -1 : 0;
 }
 
 // ─── THE DATA ─────────────────────────────────────────────────────────────
@@ -103,9 +108,18 @@ function holPick(sk) {
    decs      song key → Set of years with a December play (Christmas songs)
    totals    song key → all-time plays (Christmas songs)
    firsts    year → the year's first play
+   nySeasons the same as seasons, for New Year songs
+   party     year → song key → { … } for plays from Dec 31, 6 pm to Jan 1,
+             6 am (the New Year's Eve Chart, any song)
+   midnight  year → { before, after }: the last play in the 10 minutes
+             before midnight and the first in the 10 after (your song at
+             midnight is the one playing as the year turned)
    Cached until the plays, the timezone/settings stamp or your genre picks
    change. */
 const HOL_GENRE_RE = /christmas|holiday|xmas|navidad|natal/i;
+/* New Year songs (by title): they get their own list on the New Year tab
+   and stay out of the Christmas ones, even on a Christmas album */
+const HOL_NY_RE = /\b(new year'?s?|happy new year|a[nñ]o nuevo|ano novo|feliz a[nñ]o|auld lang syne|nochevieja|fin de a[nñ]o|r[eé]veillon)\b/i;
 function _holAlbumGenreSaysXmas(p) {
   if (!p.album || p.album === '—') return false;
   let g;
@@ -139,62 +153,87 @@ function _holData() {
     a.songs.add(sk);
     if (hol) a.xsongs.add(sk);
   }
-  const xmasSongs = new Set();
+  const xmasSongs = new Set(), nySongs = new Set();
   for (const [ck, hol] of titled) if (hol) xmasSongs.add(ck.slice(0, ck.lastIndexOf('|')));
   for (const a of albums.values()) {
     const x = a.xsongs.size;
     const isXmas = a.named || x >= 3 || (x >= 2 && x * 3 >= a.songs.size) || _holAlbumGenreSaysXmas(a.p);
     if (isXmas) for (const sk of a.songs) xmasSongs.add(sk);
   }
+  // New Year songs move to their own list
+  for (const sk of xmasSongs) if (HOL_NY_RE.test(sk.slice(0, sk.indexOf('|||')))) nySongs.add(sk);
+  for (const sk of nySongs) xmasSongs.delete(sk);
   // Your own picks win over the automatic check
-  const auto = new Set(xmasSongs);
+  const auto = new Set(xmasSongs), nyAuto = new Set(nySongs);
   const pk = _holPicks();
   for (const sk of pk.a) xmasSongs.add(sk);
   for (const sk of pk.r) xmasSongs.delete(sk);
+  for (const sk of pk.na) nySongs.add(sk);
+  for (const sk of pk.nr) nySongs.delete(sk);
 
   // ── Pass 2: the counts ──
   const seasons = new Map(), decs = new Map(), totals = new Map(), firsts = new Map();
+  const nySeasons = new Map(), party = new Map(), midnight = new Map();
+  const tally = (map, y, sk, p, ms) => {
+    let mp = map.get(y); if (!mp) map.set(y, mp = new Map());
+    const e = mp.get(sk);
+    if (e) { e.n++; if (ms < e.first) e.first = ms; }
+    else mp.set(sk, { k: sk, n: 1, first: ms, title: p.title, artist: p.artist, album: p.album || '' });
+  };
   for (let i = 0; i < plays.length; i++) {
     const p = plays[i];
-    const td = tzDateOf(p), yr = td.getFullYear(), m = td.getMonth();
+    const td = tzDateOf(p), yr = td.getFullYear(), m = td.getMonth(), dd = td.getDate(), hh = td.getHours();
     // The year's first play
     const ms = msOf(p), f = firsts.get(yr);
     if (!f || ms < f.ms) firsts.set(yr, { ms, p });
     const sk = songKey(p);
+    // New Year's Eve: Dec 31 from 6 pm to Jan 1 at 6 am (any song)
+    const py = m === 11 && dd === 31 && hh >= 18 ? yr : m === 0 && dd === 1 && hh < 6 ? yr - 1 : null;
+    if (py !== null) {
+      tally(party, py, sk, p, ms);
+      // minutes from midnight: −10…−1 before, 0…9 after
+      const mins = m === 11 ? (hh - 24) * 60 + td.getMinutes() : hh * 60 + td.getMinutes();
+      if (mins >= -10 && mins < 10) {
+        let mn = midnight.get(py); if (!mn) midnight.set(py, mn = {});
+        if (mins < 0) { if (!mn.before || ms > mn.before.ms) mn.before = { ms, p }; }
+        else if (!mn.after || ms < mn.after.ms) mn.after = { ms, p };
+      }
+    }
+    const sy = m === 10 || m === 11 ? yr : (m === 0 && dd <= 6) ? yr - 1 : null;
+    if (nySongs.has(sk) && sy !== null) tally(nySeasons, sy, sk, p, ms);   // a song can be in both lists if you add it
     if (!xmasSongs.has(sk)) continue;
     totals.set(sk, (totals.get(sk) || 0) + 1);
     if (m === 11) { let s = decs.get(sk); if (!s) decs.set(sk, s = new Set()); s.add(yr); }
-    const sy = m === 10 || m === 11 ? yr : (m === 0 && td.getDate() <= 6) ? yr - 1 : null;
-    if (sy === null) continue;
-    let mp = seasons.get(sy); if (!mp) seasons.set(sy, mp = new Map());
-    const e = mp.get(sk);
-    if (e) { e.n++; if (ms < e.first) e.first = ms; }
-    else mp.set(sk, { k: sk, n: 1, first: ms, title: p.title, artist: p.artist, album: p.album || '' });
+    if (sy !== null) tally(seasons, sy, sk, p, ms);
   }
-  _holCache = { seasons, decs, totals, firsts, auto, charts: new Map(), weeks: null };
+  _holCache = { seasons, decs, totals, firsts, auto, nySeasons, nyAuto, party, midnight, charts: new Map(), weeks: null };
   _holCacheGen = gen;
   return _holCache;
 }
 
 const HOL_CHART_SIZE = 25;
-// A season's Christmas chart: most plays first, then the one that got there first
-function _holChart(sy) {
-  const D = _holData();
-  if (D.charts.has(sy)) return D.charts.get(sy);
-  const mp = D.seasons.get(sy);
-  const rows = mp ? [...mp.values()].sort((a, b) => b.n - a.n || a.first - b.first).slice(0, HOL_CHART_SIZE) : [];
-  D.charts.set(sy, rows);
+// Which tallies each chart reads, and its size: Christmas, New Year songs, New Year's Eve
+const HOL_CHARTS = { xmas: ['seasons', 25], ny: ['nySeasons', 25], party: ['party', 20] };
+// One year's chart: most plays first, then the one that got there first
+function _holChart(sy, kind = 'xmas') {
+  const D = _holData(), ck = kind + sy;
+  if (D.charts.has(ck)) return D.charts.get(ck);
+  const [field, size] = HOL_CHARTS[kind];
+  const mp = D[field].get(sy);
+  const rows = mp ? [...mp.values()].sort((a, b) => b.n - a.n || a.first - b.first).slice(0, size) : [];
+  D.charts.set(ck, rows);
   return rows;
 }
 
-/* This season's chart with its movement against last season's:
+/* This year's chart with its movement against last year's:
    mv = { up: n } / { down: n } / { same } / 'new' (never on an earlier
-   Christmas chart) / 're' (on an older one, not last year's). */
-function holChristmasChart(sy) {
-  const rows = _holChart(sy);
-  const last = new Map(_holChart(sy - 1).map((r, i) => [r.k, i + 1]));
+   chart of that kind) / 're' (on an older one, not last year's). */
+function holChristmasChart(sy) { return holChartMoves(sy, 'xmas'); }
+function holChartMoves(sy, kind) {
+  const rows = _holChart(sy, kind);
+  const last = new Map(_holChart(sy - 1, kind).map((r, i) => [r.k, i + 1]));
   const before = new Set();
-  for (const y of _holData().seasons.keys()) if (y < sy - 1) for (const r of _holChart(y)) before.add(r.k);
+  for (const y of _holData()[HOL_CHARTS[kind][0]].keys()) if (y < sy - 1) for (const r of _holChart(y, kind)) before.add(r.k);
   return rows.map((r, i) => {
     const was = last.get(r.k);
     const mv = was ? (was > i + 1 ? { up: was - (i + 1) } : was < i + 1 ? { down: i + 1 - was } : { same: 1 }) : before.has(r.k) ? 're' : 'new';
@@ -285,6 +324,16 @@ function holSeasonPlays(sy) {
   return n;
 }
 
+// The song playing as `year` turned into the next one (null if none):
+// the last one started in the 10 minutes before, else the first after
+function holMidnightSong(year) {
+  const mn = _holData().midnight.get(year);
+  const hit = mn && (mn.before || mn.after);
+  return hit ? { title: hit.p.title, artist: hit.p.artist, album: hit.p.album || '' } : null;
+}
+// Has New Year's Eve (Dec 31, 6 pm) started?
+function _holPartyOn(S) { return S.jan || (S.m === 11 && S.d === 31 && _holNow().getHours() >= 18); }
+
 // ─── THE CARD ON THE PLAYLISTS PAGE ───────────────────────────────────────
 let _holTab = null;                               // null = the season's default
 const _holSub = { xmas: 'chart', ny: 'count' };   // the open list in each tab
@@ -319,26 +368,28 @@ function _holActs(what, mainLabel) {
     `<button type="button" class="hol-btn main" onclick="holPlay('${what}')">▶ ${esc(mainLabel || t('hol_play'))}</button>` +
     `<button type="button" class="hol-btn" onclick="holSave('${what}')">＋ ${esc(t('hol_save'))}</button>` +
     `<button type="button" class="hol-btn" onclick="holShare('${what}')">${esc(t('hol_share'))}</button>` +
-    (what === 'chart' || what === 'classics' ? _holAddBtn(true) : '') + `</div>`;
+    (what === 'chart' || what === 'classics' ? _holAddBtn(true) : what === 'nysongs' ? _holAddBtn(true, 'ny') : '') + `</div>`;
 }
 // ＋ Add songs (the Christmas lists): opens the picker
-function _holAddBtn(inRow) {
-  const b = `<button type="button" class="hol-btn" onclick="holPickOpen()">＋ ${esc(t('hol_add_songs'))}</button>`;
+function _holAddBtn(inRow, mode) {
+  const b = `<button type="button" class="hol-btn" onclick="holPickOpen('${mode === 'ny' ? 'ny' : 'xmas'}')">＋ ${esc(t('hol_add_songs'))}</button>`;
   return inRow ? b : `<div class="hol-acts">${b}</div>`;
 }
 
 // One song row: rank, chip or cover, title/artist, right-hand note
-function _holRow(rank, left, tr, right, k) {
-  // Christmas lists (k given): an "added by you" tag that undoes the add,
-  // and a ✕ that takes the song out ("Not a Christmas song")
-  const mine = k && holPick(k) === 1 && !_holData().auto.has(k);
-  const kj = k ? esc(JSON.stringify(k)) : '';
+function _holRow(rank, left, tr, right, k, mode = 'xmas') {
+  // Christmas / New Year song lists (k given): an "added by you" tag that
+  // undoes the add, and a ✕ that takes the song out
+  const D = _holData();
+  const mine = k && _holPickSets(mode).add.has(k) && !(mode === 'ny' ? D.nyAuto : D.auto).has(k);
+  const kj = k ? esc(JSON.stringify(k)) : '', mj = `'${mode === 'ny' ? 'ny' : 'xmas'}'`;
+  const notTxt = t(mode === 'ny' ? 'hol_not_ny' : 'hol_not_xmas');
   return `<div class="hol-row${k ? ' has-x' : ''}"><span class="hol-rk">${rank}</span>${left}` +
     `<div class="hol-tx"><div class="hol-t">${esc(tr.title)}</div><div class="hol-a">${esc(tr.artist)}${tr.sub ? ' · ' + esc(tr.sub) : ''}</div>` +
     // the tag on its own line, so a long artist name can't cut it off
-    (mine ? `<button type="button" class="hol-mine" onclick="holPickUndo(${kj})" title="${esc(t('hol_mine_tip'))}">${esc(t('hol_mine'))}</button>` : '') + `</div>` +
+    (mine ? `<button type="button" class="hol-mine" onclick="holPickUndo(${kj},${mj})" title="${esc(t('hol_mine_tip'))}">${esc(t('hol_mine'))}</button>` : '') + `</div>` +
     `<span class="hol-p">${right}</span>` +
-    (k ? `<button type="button" class="hol-x-row" onclick="holPickOut(${kj})" title="${esc(t('hol_not_xmas'))}" aria-label="${esc(t('hol_not_xmas'))}">✕</button>` : '') + `</div>`;
+    (k ? `<button type="button" class="hol-x-row" onclick="holPickOut(${kj},${mj})" title="${esc(notTxt)}" aria-label="${esc(notTxt)}">✕</button>` : '') + `</div>`;
 }
 
 function _holEmpty(msg) { return `<p class="hol-empty">${esc(msg)}</p>`; }
@@ -364,6 +415,29 @@ function _holXmasBody(S) {
 
 function _holNyBody(S) {
   const sub = _holSub.ny;
+  if (sub === 'party') {
+    const on = _holPartyOn(S);
+    const midHtml = (y, label) => { const m = holMidnightSong(y); return m ? `<div class="hol-mid">🕛 <span>${esc(label)}</span> <b>${esc(m.title)}</b> · ${esc(m.artist)}</div>` : ''; };
+    if (!on) {
+      const last = holChartMoves(S.y - 1, 'party');
+      return `<div class="hol-locked"><b>🔒 ${esc(t('hol_party_locked'))}</b>${esc(t('hol_party_locked_sub', { y: S.y }))}</div>` +
+        (last.length ? `<p class="hol-hint">${esc(t('hol_party_last', { y: S.y - 1 }))}</p>` + midHtml(S.y - 1, t('hol_mid_last')) +
+          `<div class="hol-rows">${last.slice(0, 10).map(r => _holRow(r.rank, dcPlArtHtml(r, 'hol-art'), r, tCountHtml('plays', r.n))).join('')}</div>` : '');
+    }
+    const rows = holChartMoves(S.y, 'party');
+    if (!rows.length) return `<div class="hol-locked"><b>🎉 ${esc(t('hol_party_wait'))}</b>${esc(t('hol_party_wait_sub'))}</div>`;
+    const list = _holAll ? rows : rows.slice(0, 10);
+    return _holActs('party') + `<p class="hol-hint">${esc(t('hol_party_hint'))}</p>` +
+      (S.jan ? midHtml(S.y, t('hol_mid_now', { ny: S.ny })) : '') +
+      `<div class="hol-rows">${list.map(r => _holRow(r.rank, _holMv(r.mv), r, tCountHtml('plays', r.n))).join('')}</div>` +
+      (rows.length > 10 ? `<button type="button" class="hol-more" onclick="holToggleAll()">${esc(_holAll ? t('hol_fewer') : t('hol_see_all', { n: rows.length }))}</button>` : '');
+  }
+  if (sub === 'nysongs') {
+    const rows = holChartMoves(S.y, 'ny');
+    if (!rows.length) return _holEmpty(t('hol_nysongs_empty')) + _holAddBtn(false, 'ny');
+    return _holActs('nysongs') + `<p class="hol-hint">${esc(t('hol_nysongs_hint'))}</p>` +
+      `<div class="hol-rows">${rows.map(r => _holRow(r.rank, _holMv(r.mv), r, tCountHtml('plays', r.n), r.k, 'ny')).join('')}</div>`;
+  }
   if (sub === 'als') {
     const runs = holWeeklyOnes(S.y);
     if (!runs.length) return _holEmpty(t('hol_als_empty'));
@@ -403,7 +477,7 @@ function holCardHtml() {
   const title = x ? t(S.m === 11 && S.d === 24 ? 'hol_title_eve' : S.m === 11 && S.d === 25 ? 'hol_title_xmas_day' : 'hol_title_xmas', { y: S.y })
     : t(S.jan ? 'hol_title_hny' : 'hol_title_ny', { y: S.y, ny: S.ny });
   const subs = x ? [['chart', t('hol_tab_chart')], ['classics', t('hol_tab_classics')]]
-    : [['count', t('hol_tab_count')], ['als', t('hol_tab_als')], ['first', t('hol_tab_first') + (S.jan && holFirstSong(S.ny) ? ' ✨' : ' 🔒')]];
+    : [['count', t('hol_tab_count')], ['party', t('hol_tab_party')], ['nysongs', t('hol_tab_nysongs')], ['als', t('hol_tab_als')], ['first', t('hol_tab_first') + (S.jan && holFirstSong(S.ny) ? ' ✨' : ' 🔒')]];
   let body = '';
   try { body = x ? _holXmasBody(S) : _holNyBody(S); }
   catch (e) { console.warn('[dankcharts] holiday card:', e); body = _holEmpty(t('hol_chart_empty')); }
@@ -429,7 +503,7 @@ function _holRedraw() {
   if (typeof dcPlLoadArt === 'function') dcPlLoadArt(fresh);
 }
 function holSetTab(h) { _holTab = h; _holAll = false; _holRedraw(); }
-function holSetSub(s) { _holSub[_holTab || holSeason().tab] = s; _holRedraw(); }
+function holSetSub(s) { _holSub[_holTab || holSeason().tab] = s; _holAll = false; _holRedraw(); }
 function holToggleAll() { _holAll = !_holAll; _holRedraw(); }
 
 /* Opens the card (top-bar button, notifications, Stats tile): the Playlists
@@ -456,6 +530,8 @@ function _holTracks(what) {
   if (!S) return [];
   const pick = s => ({ title: s.title, artist: s.artist, album: s.album || '' });
   if (what === 'chart') return holChristmasChart(S.y).map(pick);
+  if (what === 'party') return holChartMoves(S.y, 'party').map(pick);
+  if (what === 'nysongs') return holChartMoves(S.y, 'ny').map(pick);
   if (what === 'classics') return holClassics(S.y).songs.map(pick);
   if (what === 'count') return holTop10(S.y).map((s, i) => [i, s]).reverse().map(([, s]) => pick(s));   // #10 → #1
   if (what === 'als') {
@@ -724,35 +800,33 @@ document.addEventListener('keydown', e => {
 /* ✕ on a Christmas row: an automatic song is remembered as taken out; one
    you added is simply un-added. Either way it can be put back from the
    picker's "Taken out by you" list (or the "added by you" tag). */
-function holPickOut(sk) {
-  const pk = _holPicks();
-  if (pk.a.has(sk)) pk.a.delete(sk); else pk.r.add(sk);
-  _holPicksSave(pk);
+function holPickOut(sk, mode) {
+  const ps = _holPickSets(mode);
+  if (ps.add.has(sk)) ps.add.delete(sk); else ps.out.add(sk);
+  _holPicksSave(_holPicks());
   _holRedraw();
   dcPlToast(t('hol_out_toast'));
 }
 // The "added by you" tag: undo the add
-function holPickUndo(sk) {
-  const pk = _holPicks();
-  pk.a.delete(sk);
-  _holPicksSave(pk);
+function holPickUndo(sk, mode) {
+  _holPickSets(mode || _holPickMode).add.delete(sk);
+  _holPicksSave(_holPicks());
   _holRedraw();
   if (document.getElementById('holPick')?.classList.contains('open')) _holPickRender();
 }
 // ＋ in the picker
 function holPickAdd(sk) {
-  const pk = _holPicks();
-  pk.r.delete(sk);
-  if (!_holData().auto.has(sk)) pk.a.add(sk);
-  _holPicksSave(pk);
+  const ps = _holPickSets(_holPickMode), D = _holData();
+  ps.out.delete(sk);
+  if (!(_holPickMode === 'ny' ? D.nyAuto : D.auto).has(sk)) ps.add.add(sk);
+  _holPicksSave(_holPicks());
   _holPickRender();
   _holRedraw();
 }
 // ↩ Put back (a song you took out)
 function holPickBack(sk) {
-  const pk = _holPicks();
-  pk.r.delete(sk);
-  _holPicksSave(pk);
+  _holPickSets(_holPickMode).out.delete(sk);
+  _holPicksSave(_holPicks());
   _holPickRender();
   _holRedraw();
 }
@@ -761,7 +835,7 @@ function holPickBack(sk) {
    first, that isn't counted as a Christmas song yet, with a search box;
    then the ones you took out. A site window (.modal-overlay / .dc-modal),
    not a festive one. */
-let _holPickQ = '', _holPickSongs = null;
+let _holPickQ = '', _holPickSongs = null, _holPickMode = 'xmas';   // 'xmas' or 'ny' (New Year songs)
 function _holPickData() {
   const S = holSeason();
   const by = new Map();
@@ -775,8 +849,10 @@ function _holPickData() {
   }
   return [...by.values()].sort((a, b) => b.n - a.n);
 }
-function holPickOpen() {
+function holPickOpen(mode) {
   if (!holSeason()) return;
+  _holPickMode = mode === 'ny' ? 'ny' : 'xmas';
+  const ny = _holPickMode === 'ny';
   let el = document.getElementById('holPick');
   if (!el) {
     el = document.createElement('div');
@@ -791,8 +867,8 @@ function holPickOpen() {
   _holPickQ = '';
   _holPickSongs = _holPickData();
   el.innerHTML = `<div class="dc-modal dc-frame hol-pk-box">` +
-    `<div class="dc-frame-head"><span class="hol-pk-ico" aria-hidden="true">🎄</span><div class="dc-frame-titles">` +
-    `<h3 class="dc-frame-title" id="holPickTitle">${esc(t('hol_pick_title'))}</h3><p class="dc-frame-sub">${esc(t('hol_pick_sub'))}</p></div>` +
+    `<div class="dc-frame-head"><span class="hol-pk-ico" aria-hidden="true">${ny ? '🎆' : '🎄'}</span><div class="dc-frame-titles">` +
+    `<h3 class="dc-frame-title" id="holPickTitle">${esc(t(ny ? 'hol_pick_title_ny' : 'hol_pick_title'))}</h3><p class="dc-frame-sub">${esc(t('hol_pick_sub'))}</p></div>` +
     `<button type="button" class="dc-btn dc-btn-plain dc-btn-icon dc-modal-close" onclick="holPickClose()" aria-label="${esc(t('hol_close'))}">✕</button></div>` +
     `<div class="dc-frame-body"><label class="hol-pk-search"><input type="search" class="dc-input" id="holPickQ" placeholder="${esc(t('hol_pick_search'))}" aria-label="${esc(t('hol_pick_search'))}"></label>` +
     `<div class="hol-pk-body" id="holPickBody"></div></div></div>`;
@@ -805,12 +881,13 @@ const HOL_PICK_SHOW = 60;   // rows shown at once (search to find the rest)
 function _holPickRender() {
   const body = document.getElementById('holPickBody');
   if (!body || !_holPickSongs) return;
-  const D = _holData(), pk = _holPicks();
+  const D = _holData(), ps = _holPickSets(_holPickMode), auto = _holPickMode === 'ny' ? D.nyAuto : D.auto;
+  const pk = { a: ps.add, r: ps.out };
   const q = _holPickQ.trim().toLowerCase();
   const fits = s => !q || s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q);
   const kj = k => esc(JSON.stringify(k));
   // Songs not counted (or added just now, so the ✓ stays where it was tapped)
-  const list = _holPickSongs.filter(s => fits(s) && !(D.auto.has(s.k) && !pk.r.has(s.k)) && !pk.r.has(s.k));
+  const list = _holPickSongs.filter(s => fits(s) && !(auto.has(s.k) && !pk.r.has(s.k)) && !pk.r.has(s.k));
   const row = (s, btn) => `<div class="hol-pk-row">${dcPlArtHtml(s, 'hol-pk-art')}<div class="hol-tx"><div class="hol-pk-t">${esc(s.title)}</div>` +
     `<div class="hol-pk-a">${esc(s.artist)} · ${esc(tCount('plays', s.n))}</div></div>${btn}</div>`;
   let html = list.length

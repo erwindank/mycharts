@@ -13,6 +13,9 @@
 
 window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
+  "A New Year's Eve chart and New Year songs":
+    ["Uma tabela da Passagem de Ano e músicas de Ano Novo",
+     "O lado do Ano Novo do cartão das festas tem duas listas novas. A Tabela da Passagem de Ano ordena o que ouves das 18h de 31 de dezembro até às 6h de 1 de janeiro, compara com a festa do ano passado e mostra a música que tocava na entrada do ano. Músicas de Ano Novo junta músicas como Auld Lang Syne, que agora têm a sua própria lista em vez de estarem na tabela de Natal, e aí também podes adicionar ou tirar músicas."],
   "Add or take out songs on your Christmas chart":
     ["Adiciona ou tira músicas da tua tabela de Natal",
      "Agora podes adicionar à mão músicas que não têm Natal no nome: toca em ＋ Adicionar músicas na Tabela de Natal para veres o que ouviste nesta época e adicionares qualquer uma. O ✕ de cada linha tira uma música que não é de Natal. As tuas escolhas ficam guardadas na tua conta, contam todos os anos e também para os prémios das festas."],

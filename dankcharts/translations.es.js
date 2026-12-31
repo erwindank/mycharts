@@ -8599,6 +8599,22 @@ TRANSLATIONS['es'] = Object.assign({
     hol_pick_none_q: "Ninguna canción coincide con esa búsqueda.",
     hol_pick_out: "Quitadas por ti",
     hol_pick_back: "Volver a poner",
+    hol_tab_party: "Ranking de Nochevieja",
+    hol_tab_nysongs: "Canciones de Año Nuevo",
+    hol_party_locked: "Empieza el 31 de diciembre a las 6 p. m.",
+    hol_party_locked_sub: "Desde las 6 p. m. del 31 de diciembre hasta las 6 a. m. del 1 de enero, cada canción que escuches cuenta para tu Ranking de Nochevieja {{y}}.",
+    hol_party_last: "La fiesta del año pasado ({{y}}):",
+    hol_mid_last: "Tu canción a medianoche el año pasado:",
+    hol_party_wait: "La fiesta empieza ya",
+    hol_party_wait_sub: "Pon música y tu Ranking de Nochevieja se irá llenando durante la noche.",
+    hol_party_hint: "Canciones que escuchaste del 31 de diciembre a las 6 p. m. al 1 de enero a las 6 a. m. ▲▼ comparan con la fiesta del año pasado.",
+    hol_mid_now: "Tu canción al empezar {{ny}}:",
+    hol_nysongs_empty: "No escuchaste canciones de Año Nuevo esta temporada. Canciones como Auld Lang Syne aparecen aquí, o agrega las tuyas.",
+    hol_nysongs_hint: "Canciones sobre el Año Nuevo que escuchaste esta temporada. ▲▼ comparan con el año pasado.",
+    hol_not_ny: "No es una canción de Año Nuevo",
+    hol_pick_title_ny: "Agregar canciones de Año Nuevo",
+    hol_pl_party: "Ranking de Nochevieja {{y}}",
+    hol_pl_nysongs: "Canciones de Año Nuevo {{y}}",
     // ── end holiday season ──
 }, TRANSLATIONS['es']);
 DC_I18N_LOADED['es'] = true;
