@@ -43,7 +43,7 @@
    only the English fallback.
    =========================================================================== */
 
-const DC_CL_I18N_V = 585;
+const DC_CL_I18N_V = 586;
 
 /* Type badges. Order here is the order the filter pills appear in. */
 const DC_CL_TYPES = {
@@ -535,7 +535,7 @@ const DC_CHANGELOG = [
 
   { d: '2026-12-31', t: 'change', a: 'player',
     title: "Song covers on the holiday lists and a sharper share picture",
-    detail: "The Christmas Chart, the New Year's Eve Chart, New Year songs and Auld Lang Syne now show each song's cover. Share makes a much sharper picture with the covers too, the #1 big at the top, and you see it before you share or download it." },
+    detail: "The Christmas Chart, the New Year's Eve Chart, New Year songs and your #1s of the year now show each song's cover. Share makes a much sharper picture with the covers too, the #1 big at the top, and you see it before you share or download it." },
   { d: '2026-12-31', t: 'feature', a: 'player',
     title: "A New Year's Eve chart and New Year songs",
     detail: "The New Year side of the holiday card has two new lists. The New Year's Eve Chart ranks what you play from 6 pm on December 31 until 6 am on January 1, compares it with last year's party, and shows the song playing as the new year began. New Year songs collects songs like Auld Lang Syne, which now have their own list instead of sitting in the Christmas chart, and you can add or take out songs there too." },

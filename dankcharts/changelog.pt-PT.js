@@ -15,7 +15,7 @@ window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-PT'] = {
   "Song covers on the holiday lists and a sharper share picture":
     ["Capas nas listas das festas e uma imagem para partilhar mais nítida",
-     "A Tabela de Natal, a Tabela da Passagem de Ano, Músicas de Ano Novo e Auld Lang Syne mostram agora a capa de cada música. Partilhar cria uma imagem muito mais nítida, também com as capas e o #1 em destaque no topo, e vês a imagem antes de a partilhares ou descarregares."],
+     "A Tabela de Natal, a Tabela da Passagem de Ano, Músicas de Ano Novo e Os teus #1 do ano mostram agora a capa de cada música. Partilhar cria uma imagem muito mais nítida, também com as capas e o #1 em destaque no topo, e vês a imagem antes de a partilhares ou descarregares."],
   "A New Year's Eve chart and New Year songs":
     ["Uma tabela da Passagem de Ano e músicas de Ano Novo",
      "O lado do Ano Novo do cartão das festas tem duas listas novas. A Tabela da Passagem de Ano ordena o que ouves das 18h de 31 de dezembro até às 6h de 1 de janeiro, compara com a festa do ano passado e mostra a música que tocava na entrada do ano. Músicas de Ano Novo junta músicas como Auld Lang Syne, que agora têm a sua própria lista em vez de estarem na tabela de Natal, e aí também podes adicionar ou tirar músicas."],

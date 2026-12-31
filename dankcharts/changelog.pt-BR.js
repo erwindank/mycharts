@@ -15,7 +15,7 @@ window.DC_CHANGELOG_I18N = window.DC_CHANGELOG_I18N || {};
 window.DC_CHANGELOG_I18N['pt-BR'] = {
   "Song covers on the holiday lists and a sharper share picture":
     ["Capas nas listas de fim de ano e uma imagem para compartilhar mais nítida",
-     "O Ranking de Natal, o Ranking do Réveillon, Músicas de Ano-Novo e Auld Lang Syne agora mostram a capa de cada música. Compartilhar gera uma imagem bem mais nítida, também com as capas e o #1 em destaque no topo, e você vê a imagem antes de compartilhar ou baixar."],
+     "O Ranking de Natal, o Ranking do Réveillon, Músicas de Ano-Novo e Seus #1 do ano agora mostram a capa de cada música. Compartilhar gera uma imagem bem mais nítida, também com as capas e o #1 em destaque no topo, e você vê a imagem antes de compartilhar ou baixar."],
   "A New Year's Eve chart and New Year songs":
     ["Um ranking do Réveillon e músicas de Ano-Novo",
      "O lado do Ano-Novo do cartão de fim de ano ganhou duas listas. O Ranking do Réveillon ordena o que você ouve das 18h de 31 de dezembro até as 6h de 1º de janeiro, compara com a festa do ano passado e mostra a música que tocava na virada. Músicas de Ano-Novo reúne músicas como Auld Lang Syne, que agora têm sua própria lista em vez de ficar no ranking de Natal, e lá você também pode adicionar ou tirar músicas."],

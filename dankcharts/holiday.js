@@ -12,7 +12,7 @@
                                         Decembers you came back to them
      🎆 New Year    Countdown           the year's Top 10 as a show, #10 → #1,
                                         with "Land #1 at midnight" on Dec 31
-                    Auld Lang Syne      every weekly #1 of the year, in order
+                    #1s of the year     every weekly #1 of the year, in order (was "Auld Lang Syne")
                     First song          the first play of the new year next to
                                         past years' (unlocks on Jan 1)
 
@@ -274,7 +274,7 @@ function holTop10(year) {
   try { return apChartSongs('year', String(year), 10); } catch (e) { return []; }
 }
 
-/* Auld Lang Syne: the #1 of every finished week that starts in `year`, with
+/* #1s of the year: the #1 of every finished week that starts in `year`, with
    runs of the same song joined: [{ title, artist, album, from, weeks }]
    (from = which week of the year it started). Built only when asked for: it
    needs the weekly chart history. */
